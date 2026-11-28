@@ -1,5 +1,6 @@
 import { BannerErrorIcon } from '@/components/core/Icons';
 import { Button } from '@/components/core/Button';
+import { Image } from '@/components/core/Image';
 import { PROFILE_TEXTS } from '@/constants/Profile';
 import { ProfileCard } from '@/components/profile/ProfileCard';
 import { ProfileForm } from '@/components/profile/ProfileForm';
@@ -220,7 +221,11 @@ export function ProfileContent({
         <main class="profile-page__main">
           <header class="profile-page__header">
             ${Button({
-              text: `<img src="/design-assets/63b18.svg" alt="" width="20" height="20">`,
+              text: Image({
+                src: '/design-assets/63b18.svg',
+                alt: '',
+                className: 'profile-menu-hub__back-icon',
+              }),
               mode: 'unstyled',
               className: 'profile-menu-hub__back',
               ariaLabel: 'Назад к чатам',

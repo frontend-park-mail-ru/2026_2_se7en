@@ -82,6 +82,10 @@
     cursor: pointer;
   }
 
+  &__back-icon {
+    @include size(20px);
+  }
+
   &__item {
     @include flex;
     @include flex-align-center;

@@ -225,7 +225,7 @@ export class ChatArea {
           <div>
             <h2>Нет подключения к интернету</h2>
             <p>Проверьте подключение и попробуйте ещё раз.</p>
-            ${Button({ text: 'Попробовать ещё раз', id: 'retry-connection-btn', mode: 'unstyled' })}
+            ${Button({ text: 'Попробовать ещё раз', mode: 'unstyled', attrs: { 'data-retry-connection': '' } })}
           </div>
         </section>
       `;
