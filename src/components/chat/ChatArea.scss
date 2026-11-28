@@ -492,7 +492,6 @@
       font-size: 20px;
       line-height: 26px;
       font-weight: 700;
-      overflow-wrap: anywhere;
     }
 
     p {
@@ -505,8 +504,8 @@
   }
 
   &__modal .chat-area__modal-error {
+    @include wrap-long-words;
     color: #c22735;
-    overflow-wrap: anywhere;
   }
 
   &__modal-actions {
