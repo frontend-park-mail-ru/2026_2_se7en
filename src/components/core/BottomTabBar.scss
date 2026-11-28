@@ -40,8 +40,7 @@
     cursor: pointer;
 
     .icon {
-      width: 24px;
-      height: 24px;
+      @include size(24px);
     }
   }
 
@@ -85,8 +84,7 @@
     cursor: pointer;
 
     .icon {
-      width: 20px;
-      height: 20px;
+      @include size(20px);
     }
 
     &:hover {
@@ -170,6 +168,11 @@
 
   // Меню создания перекрывает таб-бар.
   .layout_menu-open.layout_chat-list .bottom-bar {
+    display: none;
+  }
+
+  // Открытый чат на странице контактов во весь экран, без таб-бара.
+  .layout_contacts-open .bottom-bar {
     display: none;
   }
 }

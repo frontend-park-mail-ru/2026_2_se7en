@@ -29,10 +29,14 @@ export class BottomTabBar {
           ${ContactsIcon}
           <span>Контакты</span>
         </a>
-        <button type="button" class="bottom-bar__tab bottom-bar__tab_profile" id="${TOGGLE_ID}" aria-haspopup="menu" aria-expanded="false">
-          ${UserIcon}
-          <span>Профиль</span>
-        </button>
+        ${Button({
+          text: 'Профиль',
+          mode: 'unstyled',
+          className: 'bottom-bar__tab bottom-bar__tab_profile',
+          id: TOGGLE_ID,
+          iconBefore: UserIcon,
+          attrs: { 'aria-haspopup': 'menu', 'aria-expanded': 'false' },
+        })}
         <div class="bottom-bar__menu" role="menu" aria-label="Меню профиля">
           <a href="${ROUTES.PROFILE_MENU}" class="bottom-bar__menu-item" role="menuitem" data-menu-close>
             Профиль
@@ -50,8 +54,8 @@ export class BottomTabBar {
           <h3 id="logout-confirm-title">Выйти из аккаунта?</h3>
           <p>Вы покинете приложение и вернётесь на экран входа.</p>
           <div class="bottom-bar__modal-actions">
-            <button type="button" class="bottom-bar__modal-cancel" data-logout-cancel>Отмена</button>
-            <button type="button" class="bottom-bar__modal-confirm" data-logout-confirm>Выйти</button>
+            ${Button({ text: 'Отмена', mode: 'unstyled', className: 'bottom-bar__modal-cancel', attrs: { 'data-logout-cancel': '' } })}
+            ${Button({ text: 'Выйти', mode: 'unstyled', className: 'bottom-bar__modal-confirm', attrs: { 'data-logout-confirm': '' } })}
           </div>
         </div>
       </nav>

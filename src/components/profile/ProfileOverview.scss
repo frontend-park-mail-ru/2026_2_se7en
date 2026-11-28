@@ -62,6 +62,17 @@
     @include wrap-long-words;
   }
 
+  &__nickname-row {
+    @include flex-align-center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  &__copy {
+    flex: 0 0 auto;
+    font-size: 0.75rem;
+  }
+
   &__actions {
     display: flex;
     flex-wrap: wrap;

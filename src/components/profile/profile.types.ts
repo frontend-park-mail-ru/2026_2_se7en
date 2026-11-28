@@ -38,6 +38,7 @@ export interface FormFieldParams {
   error?: string;
   isPassword?: boolean;
   multiline?: boolean;
+  copy?: boolean;
 }
 
 export interface FormRenderOptions {

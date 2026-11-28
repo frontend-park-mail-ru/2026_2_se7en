@@ -45,6 +45,7 @@ function renderPublicForm({ values, errors, isSubmitting, formError }: FormRende
       label: PROFILE_TEXTS.LABEL_NICKNAME,
       value: values.nickname,
       error: getProfileErrorMessage(errors.nickname),
+      copy: true,
     },
     {
       id: 'bio',
@@ -205,7 +206,14 @@ export function ProfileContent({
         <aside class="profile-page__sidebar">${ProfileMenu(activeTab)}</aside>
         <main class="profile-page__main">
           <header class="profile-page__header">
-            <h1 class="profile-page__title">Мой профиль</h1>
+            <div class="profile-page__mobile-bar">
+              <a href="${ROUTES.PROFILE_MENU}" class="profile-page__mobile-back" aria-label="Назад к разделам">
+                ${Image({ src: '/design-assets/63b18.svg', alt: '', className: 'profile-page__mobile-back-icon' })}
+              </a>
+              <h2 class="profile-page__mobile-title">Профиль</h2>
+              <a href="${ROUTES.PROFILE_PUBLIC}" class="button button_primary profile-page__mobile-edit">Редактировать</a>
+            </div>
+            <h1 class="profile-page__title profile-page__title_desktop">Мой профиль</h1>
           </header>
           ${ProfileOverview(profile)}
         </main>
@@ -293,6 +301,12 @@ export function ProfileContent({
   }
 
   const displayName = profile.first_name || PROFILE_TEXTS.FALLBACK_NAME;
+  const mobileBackHref =
+    activeTab === 'public'
+      ? ROUTES.PROFILE
+      : activeTab === 'security'
+        ? ROUTES.PROFILE_MENU
+        : ROUTES.PROFILE_SECURITY;
 
   return `
     <div class="profile-page">
@@ -301,7 +315,13 @@ export function ProfileContent({
       </aside>
       <main class="profile-page__main">
         <header class="profile-page__header">
-          <h1 class="profile-page__title">${headerTitle}</h1>
+          <div class="profile-page__mobile-bar">
+            <a href="${mobileBackHref}" class="profile-page__mobile-back" aria-label="Назад">
+              ${Image({ src: '/design-assets/63b18.svg', alt: '', className: 'profile-page__mobile-back-icon' })}
+            </a>
+            <h2 class="profile-page__mobile-title">${escapeHtml(headerTitle)}</h2>
+          </div>
+          <h1 class="profile-page__title profile-page__title_desktop">${headerTitle}</h1>
         </header>
 
         <div class="profile-page__content">

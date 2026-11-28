@@ -44,10 +44,12 @@
   }
 }
 
-@media (max-width: 42rem) {
+// Мобильная версия: список во всю ширину.
+@media (max-width: 700px) {
   .layout_users .users-list {
-    flex: 0 0 min(45%, 17.0625rem);
-    width: min(45%, 17.0625rem);
+    flex: 1 1 auto;
+    width: 100%;
+    padding-bottom: 72px;
 
     &__header {
       padding: 0 12px;
@@ -56,5 +58,9 @@
     .contacts-list__search {
       padding: 0 8px 12px;
     }
+  }
+
+  .users-page__detail {
+    display: none;
   }
 }
