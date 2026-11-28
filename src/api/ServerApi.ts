@@ -6,10 +6,6 @@ import { CSRF_HEADER, CSRF_URL, SAFE_METHODS } from '@/api/csrf.constants.ts';
 import { ERROR_CODES, ERROR_MESSAGES } from '@/api/error.constants.ts';
 import { LOGIN_URL, REGISTER_URL } from '@/api/auth/auth.constants.ts';
 
-interface CSRFTokenResponse {
-  csrf_token: string;
-}
-
 interface ApiRequestOptions extends Omit<RequestInit, 'body' | 'headers' | 'credentials'> {
   body?: unknown;
   headers?: HeadersInit;
@@ -41,7 +37,10 @@ export class ServerApi {
     const generation = this.csrfGeneration;
     const request = (async () => {
       try {
-        const response = await fetch(`${BASE_URL}${CSRF_URL}`, { credentials: 'include' });
+        const response = await fetch(`${BASE_URL}${CSRF_URL}`, {
+          credentials: 'include',
+          cache: 'no-store',
+        });
         if (!response.ok) return null;
         const data = (await response.json()) as Partial<CSRFTokenResponse> | null;
         if (!data || typeof data.csrf_token !== 'string') {
@@ -84,12 +83,6 @@ export class ServerApi {
     }
 
     const { body, skipAuthRedirect, skipCsrf, ...restOptions } = options;
-
-    const method = (options.method ?? 'GET').toUpperCase();
-    if (!skipCsrf && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
-      const token = await this.getCsrfToken();
-      if (token) headers.set('X-CSRF-Token', token);
-    }
 
     const config: RequestInit = {
       ...restOptions,
