@@ -1,4 +1,5 @@
 import './BottomTabBar.scss';
+import { Button } from '@/components/core/Button.ts';
 import { ROUTES } from '@/constants/Routes.ts';
 import { router } from '@/helpers/Router.ts';
 import { user } from '@/store/User';
@@ -36,10 +37,13 @@ export class BottomTabBar {
           <a href="${ROUTES.PROFILE_MENU}" class="bottom-bar__menu-item" role="menuitem" data-menu-close>
             Профиль
           </a>
-          <button type="button" class="bottom-bar__menu-item" role="menuitem" data-logout-open>
-            ${LogoutIcon}
-            Выход
-          </button>
+          ${Button({
+            text: 'Выход',
+            mode: 'unstyled',
+            className: 'bottom-bar__menu-item',
+            iconBefore: LogoutIcon,
+            attrs: { role: 'menuitem', 'data-logout-open': '' },
+          })}
         </div>
         <div class="bottom-bar__modal-backdrop" data-logout-cancel role="presentation"></div>
         <div class="bottom-bar__modal" role="dialog" aria-modal="true" aria-labelledby="logout-confirm-title">

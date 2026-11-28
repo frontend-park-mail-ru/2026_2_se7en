@@ -11,6 +11,13 @@ import { escapeHtml } from '@/helpers/EscapeHtml';
 import { getProfileErrorMessage } from '@/pages/ProfilePage/profile.helpers';
 import type { FormFieldParams, FormRenderOptions, ProfileContentParams } from './profile.types';
 
+/** Разделы мобильного экрана выбора раздела профиля (таб menu). */
+const PROFILE_MENU_SECTIONS = [
+  { path: ROUTES.PROFILE, label: 'Профиль' },
+  { path: ROUTES.PROFILE_PUBLIC, label: 'Публичная информация' },
+  { path: ROUTES.PROFILE_SECURITY, label: 'Аккаунт и безопасность' },
+];
+
 /**
  * Генерирует HTML разметку формы публичного профиля.
  */
@@ -207,33 +214,29 @@ export function ProfileContent({
 
   // Мобильный экран выбора раздела профиля.
   if (activeTab === 'menu') {
-    const sections = [
-      { path: ROUTES.PROFILE, label: 'Профиль' },
-      { path: ROUTES.PROFILE_PUBLIC, label: 'Публичная информация' },
-      { path: ROUTES.PROFILE_SECURITY, label: 'Аккаунт и безопасность' },
-    ];
-
     return `
       <div class="profile-page">
         <aside class="profile-page__sidebar">${ProfileMenu(activeTab)}</aside>
         <main class="profile-page__main">
           <header class="profile-page__header">
-            <button type="button" class="profile-menu-hub__back" data-profile-menu-back aria-label="Назад к чатам">
-              <img src="/design-assets/63b18.svg" alt="" width="20" height="20">
-            </button>
+            ${Button({
+              text: `<img src="/design-assets/63b18.svg" alt="" width="20" height="20">`,
+              mode: 'unstyled',
+              className: 'profile-menu-hub__back',
+              ariaLabel: 'Назад к чатам',
+              attrs: { 'data-profile-menu-back': '' },
+            })}
             <h1 class="profile-page__title">Профиль</h1>
           </header>
           <nav class="profile-menu-hub" aria-label="Разделы профиля">
-            ${sections
-              .map(
-                (section) => `
+            ${PROFILE_MENU_SECTIONS.map(
+              (section) => `
               <a href="${section.path}" class="profile-menu-hub__item">
                 <span>${escapeHtml(section.label)}</span>
                 <span class="profile-menu-hub__chevron" aria-hidden="true"></span>
               </a>
             `,
-              )
-              .join('')}
+            ).join('')}
           </nav>
         </main>
       </div>

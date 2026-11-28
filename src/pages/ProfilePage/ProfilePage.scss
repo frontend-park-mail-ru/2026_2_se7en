@@ -74,8 +74,7 @@
 
   &__back {
     @include flex-center;
-    width: 40px;
-    height: 40px;
+    @include size(40px);
     margin-right: 0.75rem;
     background: $gray-50;
     border: 0;
