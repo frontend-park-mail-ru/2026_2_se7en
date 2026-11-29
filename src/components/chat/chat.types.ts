@@ -22,6 +22,17 @@ export interface ChatAreaOptions {
   menuOpen?: boolean;
   deleteConfirmOpen?: boolean;
   deleteError?: string;
+  messageMenuId?: string | number;
+  editingMessageId?: string | number;
+  messageEditDraft?: string;
+  messageEditError?: string;
+  messageDelete?: {
+    confirmOpen?: boolean;
+    confirmId?: string | number;
+    deleteForEveryone?: boolean;
+    error?: string;
+    scope?: 'me' | 'everyone';
+  };
 }
 
 /** Доступные фильтры списка чатов. */

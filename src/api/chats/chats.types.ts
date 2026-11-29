@@ -130,4 +130,10 @@ export interface Message {
   isRead?: boolean;
   time: string;
   authorName?: string;
+  dateLabel?: string;
+  canEdit?: boolean;
+  canDelete?: boolean;
+  canCopy?: boolean;
+  isDeleted?: boolean;
+  deletedScope?: 'me' | 'everyone';
 }
