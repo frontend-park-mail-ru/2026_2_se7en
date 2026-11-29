@@ -301,12 +301,18 @@ export function ProfileContent({
   }
 
   const displayName = profile.first_name || PROFILE_TEXTS.FALLBACK_NAME;
-  const mobileBackHref =
-    activeTab === 'public'
-      ? ROUTES.PROFILE
-      : activeTab === 'security'
-        ? ROUTES.PROFILE_MENU
-        : ROUTES.PROFILE_SECURITY;
+
+  let mobileBackHref: string;
+  switch (activeTab) {
+    case 'public':
+      mobileBackHref = ROUTES.PROFILE;
+      break;
+    case 'security':
+      mobileBackHref = ROUTES.PROFILE_MENU;
+      break;
+    default:
+      mobileBackHref = ROUTES.PROFILE_SECURITY;
+  }
 
   return `
     <div class="profile-page">
