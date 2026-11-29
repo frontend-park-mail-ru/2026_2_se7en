@@ -26,11 +26,13 @@ export interface ChatAreaOptions {
   editingMessageId?: string | number;
   messageEditDraft?: string;
   messageEditError?: string;
-  messageDeleteConfirmOpen?: boolean;
-  messageDeleteConfirmId?: string | number;
-  messageDeleteDeleteForEveryone?: boolean;
-  messageDeleteError?: string;
-  messageDeleteScope?: 'me' | 'everyone';
+  messageDelete?: {
+    confirmOpen?: boolean;
+    confirmId?: string | number;
+    deleteForEveryone?: boolean;
+    error?: string;
+    scope?: 'me' | 'everyone';
+  };
 }
 
 /** Доступные фильтры списка чатов. */

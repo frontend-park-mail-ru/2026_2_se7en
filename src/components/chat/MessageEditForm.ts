@@ -1,0 +1,21 @@
+import { Button } from '@/components/core/Button.ts';
+import { escapeHtml } from '@/helpers/EscapeHtml.ts';
+
+interface MessageEditFormOptions {
+  draft?: string;
+  error?: string;
+}
+
+export function MessageEditForm({ draft = '', error }: MessageEditFormOptions): string {
+  return `
+    <form class="chat-area__composer chat-area__composer_edit" data-message-edit-form>
+      <div class="chat-area__edit-header">
+        <span class="chat-area__edit-label">Редактирование сообщения</span>
+        ${Button({ text: 'Отмена', mode: 'unstyled', className: 'chat-area__edit-cancel', attrs: { type: 'button', 'data-cancel-message-edit': '' } })}
+      </div>
+      <textarea name="message-edit" rows="1" maxlength="4096" placeholder="Текст сообщения…" aria-label="Редактируемое сообщение" data-message-edit-input>${escapeHtml(draft)}</textarea>
+      ${error ? `<span class="chat-area__edit-error" role="alert">${escapeHtml(error)}</span>` : '<span class="chat-area__edit-hint">Изменения появятся после сохранения.</span>'}
+      ${Button({ text: error ? 'Повторить' : 'Сохранить', type: 'submit', mode: 'unstyled', className: 'chat-area__edit-save', disabled: !draft.trim(), attrs: { 'data-save-message-edit': '' } })}
+    </form>
+  `;
+}

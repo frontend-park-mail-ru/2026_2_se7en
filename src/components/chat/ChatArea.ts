@@ -1,6 +1,8 @@
 import './ChatArea.scss';
 import { Button } from '@/components/core/Button.ts';
 import type { ChatAreaOptions } from './chat.types.ts';
+import { MessageEditForm } from './MessageEditForm.ts';
+import { MessageSendForm } from './MessageSendForm.ts';
 import { PanelSearch } from '@/components/core/PanelSearch.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { renderPageControl } from '@/helpers/PagedScroll.ts';
@@ -362,31 +364,15 @@ export class ChatArea {
 
         ${
           editing
-            ? `
-          <form class="chat-area__composer chat-area__composer_edit" data-message-edit-form>
-            <div class="chat-area__edit-header">
-              <span class="chat-area__edit-label">Редактирование сообщения</span>
-              ${Button({ text: 'Отмена', mode: 'unstyled', className: 'chat-area__edit-cancel', attrs: { type: 'button', 'data-cancel-message-edit': '' } })}
-            </div>
-            <textarea name="message-edit" rows="1" maxlength="4096" placeholder="Текст сообщения…" aria-label="Редактируемое сообщение" data-message-edit-input>${escapeHtml(options.messageEditDraft ?? '')}</textarea>
-            ${options.messageEditError ? `<span class="chat-area__edit-error" role="alert">${escapeHtml(options.messageEditError)}</span>` : '<span class="chat-area__edit-hint">Изменения появятся после сохранения.</span>'}
-            ${Button({ text: options.messageEditError ? 'Повторить' : 'Сохранить', type: 'submit', mode: 'unstyled', className: 'chat-area__edit-save', disabled: !(options.messageEditDraft ?? '').trim(), attrs: { 'data-save-message-edit': '' } })}
-          </form>
-        `
-            : `
-          <form class="chat-area__composer" data-message-form>
-            ${Button({ text: `<img src="${asset('f4e99.svg')}" alt="" width="19" height="19">`, mode: 'unstyled', className: 'chat-area__attach', ariaLabel: 'Прикрепить файл', title: 'Вложения скоро появятся', disabled: true, attrs: { 'data-message-attach': '' } })}
-            <div class="chat-area__input-wrap">
-              <input name="message" type="text" maxlength="4096" value="${escapeHtml(draft)}" placeholder="Напишите сообщение…" autocomplete="off" aria-label="Сообщение" data-message-input>
-              ${Button({ text: `<img src="${asset('5a40e.svg')}" alt="" width="19" height="19">`, mode: 'unstyled', className: 'chat-area__emoji', ariaLabel: 'Добавить эмодзи', title: 'Выбор эмодзи скоро появится', disabled: true, attrs: { 'data-message-emoji': '' } })}
-            </div>
-            ${Button({ text: `<img src="${asset('1dc80.svg')}" alt="" width="20" height="20">`, type: 'submit', mode: 'unstyled', className: 'chat-area__send', ariaLabel: 'Отправить сообщение', disabled: !draft.trim() || Boolean(options.sending) })}
-          </form>
-        `
+            ? MessageEditForm({
+                draft: options.messageEditDraft,
+                error: options.messageEditError,
+              })
+            : MessageSendForm({ draft, sending: options.sending })
         }
         ${options.sendError ? `<p class="chat-area__send-error" role="alert">${escapeHtml(options.sendError)}</p>` : ''}
         ${options.deleteConfirmOpen ? this.renderDeleteConfirm(chat.name ?? '', isGroup, options.deleteError) : ''}
-        ${options.messageDeleteConfirmOpen ? this.renderMessageDeleteConfirm(options.messageDeleteDeleteForEveryone, options.messageDeleteError) : ''}
+        ${options.messageDelete?.confirmOpen ? this.renderMessageDeleteConfirm(options.messageDelete.deleteForEveryone, options.messageDelete.error) : ''}
       </section>
     `;
   }
