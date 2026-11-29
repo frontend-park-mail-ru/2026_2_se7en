@@ -23,7 +23,7 @@ import type {
   GroupMemberView,
 } from '@/components/chat/chat.types.ts';
 import { SEARCH_SECTIONS, type SearchSection } from '@/components/chat/SidebarSearch.ts';
-import { formatMessageTime, getChatInitials } from '@/helpers/chat.ts';
+import { formatMessageDate, formatMessageTime, getChatInitials } from '@/helpers/chat.ts';
 import {
   groupSelectionCountText,
   renderGroupCreateDetails,
@@ -174,7 +174,7 @@ export class ChatsPage extends Page {
     const messages: Message[] = messageItems.map((message) => {
       const isOutgoing = message.user_id === currentUserId;
       const authorName =
-        !isOutgoing && chat?.type === 'group'
+        !isOutgoing && (chat?.type === 'group' || chat?.type === 'channel')
           ? groupMembers.find((member) => member.id === message.user_id)?.name
           : undefined;
       return {
@@ -184,6 +184,10 @@ export class ChatsPage extends Page {
         isRead: message.is_read,
         time: formatMessageTime(new Date(message.created_at)),
         authorName,
+        dateLabel: formatMessageDate(new Date(message.created_at)),
+        canEdit: isOutgoing,
+        canDelete: isOutgoing,
+        canCopy: true,
       };
     });
     const chatContent = this.chatArea.render(chat, chats, loading, networkError, {

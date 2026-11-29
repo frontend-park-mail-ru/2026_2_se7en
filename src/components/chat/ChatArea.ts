@@ -89,7 +89,26 @@ export class ChatArea {
     this.historyReadTimer = undefined;
   }
 
-  private renderMessage(message: Message, pattern?: RegExp, current = false): string {
+  private renderMessage(
+    message: Message,
+    pattern?: RegExp,
+    current = false,
+    menuOpen = false,
+  ): string {
+    const canEdit = message.canEdit ?? message.isOutgoing;
+    const canDelete = message.canDelete ?? message.isOutgoing;
+    const canCopy = message.canCopy ?? true;
+    if (message.isDeleted) {
+      return `
+        <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}">
+          <div class="chat-area__deleted-message">
+            <span>${escapeHtml(message.deletedScope === 'me' ? 'Сообщение удалено у меня' : 'Сообщение удалено у всех')}</span>
+            <span class="chat-area__deleted-message-time">${escapeHtml(message.time)}</span>
+          </div>
+        </div>
+      `;
+    }
+
     const messageHtml = pattern
       ? message.text
           .split(pattern)
@@ -102,6 +121,17 @@ export class ChatArea {
 
     return `
       <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}" ${!message.isOutgoing && !message.isRead ? 'data-unread-message' : ''}>
+        ${
+          (canEdit || canDelete || canCopy) && !menuOpen
+            ? `
+          <div class="chat-area__message-actions" data-message-actions>
+            ${canEdit ? Button({ text: 'Редактировать', mode: 'unstyled', attrs: { 'data-message-edit': escapeHtml(String(message.id)) } }) : ''}
+            ${canDelete ? Button({ text: 'Удалить', mode: 'unstyled', className: 'chat-area__message-action-danger', attrs: { 'data-message-delete': escapeHtml(String(message.id)) } }) : ''}
+            ${canCopy ? Button({ text: 'Копировать', mode: 'unstyled', attrs: { 'data-message-copy': escapeHtml(String(message.id)) } }) : ''}
+          </div>
+        `
+            : ''
+        }
         <div class="chat-area__message${message.isOutgoing ? ' chat-area__message_outgoing' : ''}${message.authorName ? ' chat-area__message_group' : ''}">
           ${message.authorName ? `<span class="chat-area__message-author" data-tooltip="${escapeHtml(message.authorName)}">${escapeHtml(message.authorName)}</span>` : ''}
           <span class="chat-area__message-text">${messageHtml}</span>
@@ -109,6 +139,36 @@ export class ChatArea {
             ${escapeHtml(message.time)}
             ${message.isOutgoing ? (message.isRead ? MessageReadIcon : MessageSentIcon) : ''}
           </span>
+        </div>
+        ${
+          menuOpen
+            ? `
+          <div class="chat-area__message-context" role="menu" data-message-context>
+            ${canEdit ? Button({ text: 'Редактировать', mode: 'unstyled', attrs: { role: 'menuitem', 'data-message-edit': escapeHtml(String(message.id)) } }) : ''}
+            ${canDelete ? Button({ text: 'Удалить', mode: 'unstyled', className: 'chat-area__message-context-danger', attrs: { role: 'menuitem', 'data-message-delete': escapeHtml(String(message.id)) } }) : ''}
+            ${canCopy ? Button({ text: 'Копировать', mode: 'unstyled', attrs: { role: 'menuitem', 'data-message-copy': escapeHtml(String(message.id)) } }) : ''}
+          </div>
+        `
+            : ''
+        }
+      </div>
+    `;
+  }
+
+  private renderMessageDeleteConfirm(deleteForEveryone = false, error = ''): string {
+    return `
+      <div class="chat-area__modal-backdrop" role="presentation">
+        <div class="chat-area__modal chat-area__message-delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-message-title">
+          <h2 id="delete-message-title">Удалить сообщение?</h2>
+          <p>${error ? escapeHtml(error) : 'Удаление нельзя отменить. Выберите, у кого удалить сообщение.'}</p>
+          <label class="chat-area__delete-everyone">
+            <input type="checkbox" ${deleteForEveryone ? 'checked' : ''} data-message-delete-everyone>
+            <span>Также удалить у собеседника</span>
+          </label>
+          <div class="chat-area__modal-actions">
+            ${Button({ text: 'Отмена', mode: 'unstyled', attrs: { 'data-cancel-message-delete': '' } })}
+            ${Button({ text: error ? 'Повторить удаление' : 'Удалить у себя', mode: 'unstyled', className: 'chat-area__modal-danger', attrs: { 'data-confirm-message-delete': '' } })}
+          </div>
         </div>
       </div>
     `;
@@ -237,6 +297,7 @@ export class ChatArea {
     );
     const hasMessages = messages.length > 0;
     const draft = options.draft ?? '';
+    const editing = options.editingMessageId !== undefined;
 
     return `
       <section class="chat-area chat-area_open" aria-label="Переписка">
@@ -255,15 +316,25 @@ export class ChatArea {
                   ? `
             ${pagination ? renderPageControl('next', pagination, 'Предыдущие сообщения', 'chat-area__load-more') : ''}
             ${options.moreSearchResults ? Button({ text: 'Загрузить ещё совпадения', mode: 'unstyled', className: 'chat-area__load-more', attrs: { 'data-message-search-more': '' } }) : ''}
-            ${options.dateLabel ? `<span class="chat-area__date">${escapeHtml(options.dateLabel)}</span>` : ''}
+            ${options.dateLabel && !messages.some((message) => message.dateLabel) ? `<span class="chat-area__date">${escapeHtml(options.dateLabel)}</span>` : ''}
             <div class="chat-area__messages">
               ${messages
-                .map(
-                  (message, index) => `
-                ${!query && message.id === options.firstUnreadId ? '<div class="chat-area__unread" data-unread-separator>Непрочитанные сообщения</div>' : ''}
-                ${this.renderMessage(message, pattern, Boolean(query) && index === currentIndex)}
-              `,
-                )
+                .map((message, index) => {
+                  const previousDate = index > 0 ? messages[index - 1].dateLabel : undefined;
+                  const dateChanged =
+                    Boolean(message.dateLabel) &&
+                    (index === 0 || message.dateLabel !== previousDate);
+                  return `
+                    ${dateChanged ? `<span class="chat-area__date">${escapeHtml(message.dateLabel ?? '')}</span>` : ''}
+                    ${!query && message.id === options.firstUnreadId ? '<div class="chat-area__unread" data-unread-separator>Непрочитанные сообщения</div>' : ''}
+                    ${this.renderMessage(
+                      message,
+                      pattern,
+                      Boolean(query) && index === currentIndex,
+                      String(options.messageMenuId) === String(message.id),
+                    )}
+                  `;
+                })
                 .join('')}
             </div>
             ${pagination ? renderPageControl('previous', pagination, 'Следующие сообщения', 'chat-area__load-more') : ''}
@@ -289,16 +360,33 @@ export class ChatArea {
           }
         </div>
 
-        <form class="chat-area__composer" data-message-form>
-          ${Button({ text: `<img src="${asset('f4e99.svg')}" alt="" width="19" height="19">`, mode: 'unstyled', className: 'chat-area__attach', ariaLabel: 'Прикрепить файл', title: 'Вложения скоро появятся', disabled: true, attrs: { 'data-message-attach': '' } })}
-          <div class="chat-area__input-wrap">
-            <input name="message" type="text" maxlength="4096" value="${escapeHtml(draft)}" placeholder="Напишите сообщение…" autocomplete="off" aria-label="Сообщение" data-message-input>
-            ${Button({ text: `<img src="${asset('5a40e.svg')}" alt="" width="19" height="19">`, mode: 'unstyled', className: 'chat-area__emoji', ariaLabel: 'Добавить эмодзи', title: 'Выбор эмодзи скоро появится', disabled: true, attrs: { 'data-message-emoji': '' } })}
-          </div>
-          ${Button({ text: `<img src="${asset('1dc80.svg')}" alt="" width="20" height="20">`, type: 'submit', mode: 'unstyled', className: 'chat-area__send', ariaLabel: 'Отправить сообщение', disabled: !draft.trim() || Boolean(options.sending) })}
-        </form>
+        ${
+          editing
+            ? `
+          <form class="chat-area__composer chat-area__composer_edit" data-message-edit-form>
+            <div class="chat-area__edit-header">
+              <span class="chat-area__edit-label">Редактирование сообщения</span>
+              ${Button({ text: 'Отмена', mode: 'unstyled', className: 'chat-area__edit-cancel', attrs: { type: 'button', 'data-cancel-message-edit': '' } })}
+            </div>
+            <textarea name="message-edit" rows="1" maxlength="4096" placeholder="Текст сообщения…" aria-label="Редактируемое сообщение" data-message-edit-input>${escapeHtml(options.messageEditDraft ?? '')}</textarea>
+            ${options.messageEditError ? `<span class="chat-area__edit-error" role="alert">${escapeHtml(options.messageEditError)}</span>` : '<span class="chat-area__edit-hint">Изменения появятся после сохранения.</span>'}
+            ${Button({ text: options.messageEditError ? 'Повторить' : 'Сохранить', type: 'submit', mode: 'unstyled', className: 'chat-area__edit-save', disabled: !(options.messageEditDraft ?? '').trim(), attrs: { 'data-save-message-edit': '' } })}
+          </form>
+        `
+            : `
+          <form class="chat-area__composer" data-message-form>
+            ${Button({ text: `<img src="${asset('f4e99.svg')}" alt="" width="19" height="19">`, mode: 'unstyled', className: 'chat-area__attach', ariaLabel: 'Прикрепить файл', title: 'Вложения скоро появятся', disabled: true, attrs: { 'data-message-attach': '' } })}
+            <div class="chat-area__input-wrap">
+              <input name="message" type="text" maxlength="4096" value="${escapeHtml(draft)}" placeholder="Напишите сообщение…" autocomplete="off" aria-label="Сообщение" data-message-input>
+              ${Button({ text: `<img src="${asset('5a40e.svg')}" alt="" width="19" height="19">`, mode: 'unstyled', className: 'chat-area__emoji', ariaLabel: 'Добавить эмодзи', title: 'Выбор эмодзи скоро появится', disabled: true, attrs: { 'data-message-emoji': '' } })}
+            </div>
+            ${Button({ text: `<img src="${asset('1dc80.svg')}" alt="" width="20" height="20">`, type: 'submit', mode: 'unstyled', className: 'chat-area__send', ariaLabel: 'Отправить сообщение', disabled: !draft.trim() || Boolean(options.sending) })}
+          </form>
+        `
+        }
         ${options.sendError ? `<p class="chat-area__send-error" role="alert">${escapeHtml(options.sendError)}</p>` : ''}
         ${options.deleteConfirmOpen ? this.renderDeleteConfirm(chat.name ?? '', isGroup, options.deleteError) : ''}
+        ${options.messageDeleteConfirmOpen ? this.renderMessageDeleteConfirm(options.messageDeleteDeleteForEveryone, options.messageDeleteError) : ''}
       </section>
     `;
   }

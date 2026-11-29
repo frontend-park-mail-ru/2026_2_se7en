@@ -15,7 +15,7 @@ import type { PublicProfileView } from '@/components/profile/PublicProfileModal.
 import { ROUTES } from '@/constants/Routes.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
 import { user } from '@/store/User.ts';
-import { formatMessageTime, getChatInitials } from '@/helpers/chat.ts';
+import { formatMessageDate, formatMessageTime, getChatInitials } from '@/helpers/chat.ts';
 
 /**
  * View страницы контактов.
@@ -93,6 +93,10 @@ export class ContactsPage extends Page {
       isOutgoing: message.user_id === user.getId(),
       isRead: message.is_read,
       time: formatMessageTime(new Date(message.created_at)),
+      dateLabel: formatMessageDate(new Date(message.created_at)),
+      canEdit: message.user_id === user.getId(),
+      canDelete: message.user_id === user.getId(),
+      canCopy: true,
     }));
     const rightPanel = chat
       ? this.chatArea.render(chat, this.chatModel.chats.value, false, false, {

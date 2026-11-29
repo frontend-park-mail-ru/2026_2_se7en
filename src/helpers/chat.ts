@@ -7,7 +7,6 @@ export function formatMessageTime(messageDate: Date | null): string {
   if (!messageDate || Number.isNaN(messageDate.getTime())) {
     return '';
   }
-
   const now = new Date();
 
   const isSameDay = (left: Date, right: Date): boolean =>
@@ -49,6 +48,29 @@ export function formatMessageTime(messageDate: Date | null): string {
     day: '2-digit',
     month: '2-digit',
     ...(messageDate.getFullYear() !== now.getFullYear() ? { year: 'numeric' as const } : {}),
+  });
+}
+
+/** Форматирует разделитель дня в истории переписки. */
+export function formatMessageDate(messageDate: Date | null): string {
+  if (!messageDate || Number.isNaN(messageDate.getTime())) return '';
+
+  const today = new Date();
+  const isSameDay = (left: Date, right: Date): boolean =>
+    left.getFullYear() === right.getFullYear() &&
+    left.getMonth() === right.getMonth() &&
+    left.getDate() === right.getDate();
+
+  if (isSameDay(messageDate, today)) return 'Сегодня';
+
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (isSameDay(messageDate, yesterday)) return 'Вчера';
+
+  return messageDate.toLocaleDateString('ru-RU', {
+    day: '2-digit',
+    month: 'long',
+    ...(messageDate.getFullYear() !== today.getFullYear() ? { year: 'numeric' as const } : {}),
   });
 }
 
