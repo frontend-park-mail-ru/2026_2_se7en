@@ -447,3 +447,67 @@
     }
   }
 }
+
+// Мобильная версия каналов.
+@media (max-width: 700px) {
+  .layout_channel-screen .chat-panel {
+    display: none;
+  }
+
+  .channel-view {
+    border-left: 0;
+
+    &__header {
+      position: relative;
+      justify-content: center;
+      flex-basis: 64px;
+      padding: 0 10px;
+      border-bottom: 0;
+
+      h2 {
+        font-size: 18px;
+        line-height: 24px;
+      }
+    }
+
+    &__back {
+      position: absolute;
+      left: 10px;
+      background: none;
+    }
+
+    &__header-edit {
+      position: absolute;
+      right: 10px;
+      min-width: 0;
+      height: 36px;
+      padding: 0 14px;
+      font-size: 12px;
+    }
+
+    &__form,
+    &__body {
+      padding: 8px 16px 24px;
+    }
+
+    &__field,
+    &__setting {
+      margin-top: 14px;
+    }
+
+    &__footer {
+      padding-bottom: 12px;
+    }
+
+    &__leave {
+      align-self: center;
+      padding: 14px 0;
+    }
+
+    &__channel-subscribe {
+      max-width: none;
+      width: calc(100% - 48px);
+      margin: 0 auto 16px;
+    }
+  }
+}

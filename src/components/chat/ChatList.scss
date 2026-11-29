@@ -385,6 +385,10 @@ $chat-text-color: #142033;
     display: none;
   }
 
+  .layout_channel-screen .chat-panel {
+    display: none;
+  }
+
   .chat-panel__create-menu {
     position: fixed;
     top: auto;

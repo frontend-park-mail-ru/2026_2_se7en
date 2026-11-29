@@ -917,5 +917,20 @@
         height: 42px;
       }
     }
+
+    // Нижняя панель канала на мобилке.
+    &__channel-bar {
+      flex-basis: 70px;
+      padding: 10px 12px;
+    }
+
+    &__channel-hint {
+      font-size: 12px;
+    }
+
+    &__channel-action {
+      height: 44px;
+      font-size: 13px;
+    }
   }
 }
