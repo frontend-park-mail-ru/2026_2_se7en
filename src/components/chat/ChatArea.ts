@@ -122,7 +122,7 @@ export class ChatArea {
       : escapeHtml(message.text);
 
     return `
-      <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}" ${!message.isOutgoing && !message.isRead ? 'data-unread-message' : ''}>
+      <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}${menuOpen ? ' chat-area__message-row_context-open' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}" ${!message.isOutgoing && !message.isRead ? 'data-unread-message' : ''}>
         ${
           (canEdit || canDelete || canCopy) && !menuOpen
             ? `
@@ -138,6 +138,7 @@ export class ChatArea {
           ${message.authorName ? `<span class="chat-area__message-author" data-tooltip="${escapeHtml(message.authorName)}">${escapeHtml(message.authorName)}</span>` : ''}
           <span class="chat-area__message-text">${messageHtml}</span>
           <span class="chat-area__message-meta">
+            ${message.isEdited ? '<span class="chat-area__message-edited">Ред.</span>' : ''}
             ${escapeHtml(message.time)}
             ${message.isOutgoing ? (message.isRead ? MessageReadIcon : MessageSentIcon) : ''}
           </span>
@@ -157,19 +158,27 @@ export class ChatArea {
     `;
   }
 
-  private renderMessageDeleteConfirm(deleteForEveryone = false, error = ''): string {
+  private renderMessageDeleteConfirm(
+    deleteForEveryone = false,
+    canDeleteForEveryone = false,
+    error = '',
+    pending = false,
+  ): string {
+    const deleteForEveryoneOption = canDeleteForEveryone
+      ? `<label class="chat-area__delete-everyone">
+            <input type="checkbox" ${deleteForEveryone ? 'checked' : ''} ${pending ? 'disabled' : ''} data-message-delete-everyone>
+            <span>Также удалить у всех</span>
+          </label>`
+      : '';
     return `
       <div class="chat-area__modal-backdrop" role="presentation">
         <div class="chat-area__modal chat-area__message-delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-message-title">
           <h2 id="delete-message-title">Удалить сообщение?</h2>
           <p>${error ? escapeHtml(error) : 'Удаление нельзя отменить. Выберите, у кого удалить сообщение.'}</p>
-          <label class="chat-area__delete-everyone">
-            <input type="checkbox" ${deleteForEveryone ? 'checked' : ''} data-message-delete-everyone>
-            <span>Также удалить у собеседника</span>
-          </label>
+          ${deleteForEveryoneOption}
           <div class="chat-area__modal-actions">
-            ${Button({ text: 'Отмена', mode: 'unstyled', attrs: { 'data-cancel-message-delete': '' } })}
-            ${Button({ text: error ? 'Повторить удаление' : 'Удалить у себя', mode: 'unstyled', className: 'chat-area__modal-danger', attrs: { 'data-confirm-message-delete': '' } })}
+            ${Button({ text: 'Отмена', mode: 'unstyled', disabled: pending, attrs: { 'data-cancel-message-delete': '' } })}
+            ${Button({ text: pending ? 'Удаление…' : error ? 'Повторить удаление' : deleteForEveryone ? 'Удалить у всех' : 'Удалить у себя', mode: 'unstyled', className: 'chat-area__modal-danger', disabled: pending, attrs: { 'data-confirm-message-delete': '' } })}
           </div>
         </div>
       </div>
@@ -367,12 +376,13 @@ export class ChatArea {
             ? MessageEditForm({
                 draft: options.messageEditDraft,
                 error: options.messageEditError,
+                pending: options.messageActionPending,
               })
             : MessageSendForm({ draft, sending: options.sending })
         }
         ${options.sendError ? `<p class="chat-area__send-error" role="alert">${escapeHtml(options.sendError)}</p>` : ''}
         ${options.deleteConfirmOpen ? this.renderDeleteConfirm(chat.name ?? '', isGroup, options.deleteError) : ''}
-        ${options.messageDelete?.confirmOpen ? this.renderMessageDeleteConfirm(options.messageDelete.deleteForEveryone, options.messageDelete.error) : ''}
+        ${options.messageDelete?.confirmOpen ? this.renderMessageDeleteConfirm(options.messageDelete.deleteForEveryone, options.messageDelete.canDeleteForEveryone, options.messageDelete.error, options.messageActionPending) : ''}
       </section>
     `;
   }

@@ -78,9 +78,14 @@ export interface ChatMessage {
   user_id: string;
   chat_id: string;
   chat_name?: string;
+  reply_to_message_id?: string | null;
+  sticker_id?: string | null;
   content?: string | null;
   type: MessageType;
+  is_edited: boolean;
   is_read: boolean;
+  is_deleted: boolean;
+  deleted_for_me: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -136,4 +141,5 @@ export interface Message {
   canCopy?: boolean;
   isDeleted?: boolean;
   deletedScope?: 'me' | 'everyone';
+  isEdited?: boolean;
 }

@@ -1,6 +1,7 @@
 import './ContactsPage.scss';
 import { ApiError } from '@/api/ApiResponse.ts';
 import { ChatArea } from '@/components/chat/ChatArea.ts';
+import { ChatMessageActions } from '@/components/chat/ChatMessageActions.ts';
 import { ChatsPageModel } from '@/pages/ChatsPage/ChatsPage.model.ts';
 import { ContactDialog } from '@/components/contacts/ContactDialog.ts';
 import { ContactsApi } from '@/api/contacts/ContactsApi.ts';
@@ -32,6 +33,11 @@ export class ContactsPage extends Page {
   private readonly contactDialog = new ContactDialog();
   private readonly chatModel = new ChatsPageModel();
   private readonly chatArea = new ChatArea();
+  private readonly messageActions = new ChatMessageActions(
+    this.chatModel,
+    () => this.chatModel.messages.value,
+    () => this.update(),
+  );
   private readonly messageScroll = new PagedScroll(
     '[data-message-history]',
     (direction) => {
@@ -94,9 +100,12 @@ export class ContactsPage extends Page {
       isRead: message.is_read,
       time: formatMessageTime(new Date(message.created_at)),
       dateLabel: formatMessageDate(new Date(message.created_at)),
-      canEdit: message.user_id === user.getId(),
-      canDelete: message.user_id === user.getId(),
-      canCopy: true,
+      canEdit: message.user_id === user.getId() && message.type === 'text' && !message.is_deleted,
+      canDelete: !message.is_deleted,
+      canCopy: !message.is_deleted && message.type === 'text' && Boolean(message.content),
+      isDeleted: message.is_deleted,
+      deletedScope: message.deleted_for_me ? 'me' : 'everyone',
+      isEdited: message.is_edited,
     }));
     const rightPanel = chat
       ? this.chatArea.render(chat, this.chatModel.chats.value, false, false, {
@@ -112,6 +121,7 @@ export class ContactsPage extends Page {
           peerUserId,
           menuOpen: this.dialogMenuOpen,
           deleteConfirmOpen: this.deleteConfirmOpen,
+          ...this.messageActions.getOptions(user.getId()),
         })
       : this.contactDialog.render();
 
@@ -190,13 +200,16 @@ export class ContactsPage extends Page {
   bindEvents(): void {
     this.layout.bindEvents();
     this.container?.addEventListener('click', this.handleContainerClick);
+    this.container?.addEventListener('contextmenu', this.handleContainerContextMenu);
     this.container?.addEventListener('keydown', this.handleContainerKeydown);
     this.container?.addEventListener('input', this.handleContainerInput);
+    this.container?.addEventListener('change', this.handleContainerChange);
     this.container?.addEventListener('submit', this.handleContainerSubmit);
   }
 
   private readonly handleContainerInput = (event: Event): void => {
-    const input = event.target as HTMLInputElement;
+    const input = event.target as HTMLInputElement | HTMLTextAreaElement;
+    if (this.messageActions.handleInput(event)) return;
     if (input.matches('[data-message-input]')) {
       this.messageDraft = input.value;
       this.chatModel.updateTyping(input.value);
@@ -213,7 +226,12 @@ export class ContactsPage extends Page {
     }, 250);
   };
 
+  private readonly handleContainerChange = (event: Event): void => {
+    this.messageActions.handleChange(event);
+  };
+
   private readonly handleContainerKeydown = (event: KeyboardEvent): void => {
+    if (this.messageActions.handleKeydown(event)) return;
     if (event.key === 'Escape' && this.publicProfile) {
       this.closePublicProfile();
     }
@@ -222,6 +240,7 @@ export class ContactsPage extends Page {
   private readonly handleContainerClick = (event: MouseEvent): void => {
     const target = event.target as HTMLElement | null;
     if (!target) return;
+    if (this.messageActions.handleClick(target)) return;
 
     if (target.closest('[data-public-profile-close]')) {
       this.closePublicProfile();
@@ -318,8 +337,16 @@ export class ContactsPage extends Page {
     }
   };
 
+  private readonly handleContainerContextMenu = (event: MouseEvent): void => {
+    if (!this.messageActions.handleContextMenu(event)) return;
+    this.dialogMenuOpen = false;
+    this.update();
+  };
+
   private readonly handleContainerSubmit = (event: SubmitEvent): void => {
-    if (!(event.target as HTMLElement).matches('[data-message-form]')) return;
+    if (this.messageActions.handleSubmit(event)) return;
+    const form = event.target as HTMLElement;
+    if (!form.matches('[data-message-form]')) return;
     event.preventDefault();
     const text = this.messageDraft.trim();
     if (!text || this.chatModel.sending.value) return;
@@ -339,6 +366,7 @@ export class ContactsPage extends Page {
     this.messageDraft = '';
     this.dialogMenuOpen = false;
     this.deleteConfirmOpen = false;
+    this.messageActions.reset();
     this.contactMenuOpenId = null;
     void this.chatModel.createDialog(peerId).then((result) => {
       if (this.model.activeContact.value?.id !== peerId) return;
@@ -433,8 +461,10 @@ export class ContactsPage extends Page {
   unmount(): void {
     window.clearInterval(this.presenceTimer ?? undefined);
     this.container?.removeEventListener('click', this.handleContainerClick);
+    this.container?.removeEventListener('contextmenu', this.handleContainerContextMenu);
     this.container?.removeEventListener('keydown', this.handleContainerKeydown);
     this.container?.removeEventListener('input', this.handleContainerInput);
+    this.container?.removeEventListener('change', this.handleContainerChange);
     this.container?.removeEventListener('submit', this.handleContainerSubmit);
     if (this.searchTimer !== null) window.clearTimeout(this.searchTimer);
     super.unmount();

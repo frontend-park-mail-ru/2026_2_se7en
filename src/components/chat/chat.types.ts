@@ -30,9 +30,11 @@ export interface ChatAreaOptions {
     confirmOpen?: boolean;
     confirmId?: string | number;
     deleteForEveryone?: boolean;
+    canDeleteForEveryone?: boolean;
     error?: string;
     scope?: 'me' | 'everyone';
   };
+  messageActionPending?: boolean;
 }
 
 /** Доступные фильтры списка чатов. */

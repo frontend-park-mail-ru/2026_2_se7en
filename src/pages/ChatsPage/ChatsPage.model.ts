@@ -30,6 +30,7 @@ export class ChatsPageModel {
   readonly activeChat = new Signal<DisplayChat | null>(null);
   readonly role = new Signal<'creator' | 'admin' | 'member' | null>(null);
   readonly messages = new Signal<ChatMessage[]>([]);
+  readonly messageMutation = new Signal<ChatMessage | null>(null);
   readonly firstUnreadId = new Signal<string | undefined>(undefined);
   readonly members = new Signal<ChatMember[]>([]);
   readonly typingUsers = new Signal<string[]>([]);
@@ -410,6 +411,36 @@ export class ChatsPageModel {
     return result.data ?? null;
   }
 
+  async updateMessage(messageId: string, content: string): Promise<ApiResult<ChatMessage> | null> {
+    const chatId = this.selectedChatId;
+    if (!chatId) return null;
+
+    const current = this.messages.value.find((message) => message.id === messageId);
+    if (current?.content === content) return null;
+
+    const result = await ChatsApi.updateMessage(chatId, messageId, content);
+    if (!(result instanceof ApiError) && result.data) {
+      this.applyMessageUpdate(result.data);
+      this.scheduleActivityRefresh();
+    }
+    return result;
+  }
+
+  async deleteMessage(
+    messageId: string,
+    scope: 'me' | 'everyone',
+  ): Promise<ApiResult<ChatMessage> | null> {
+    const chatId = this.selectedChatId;
+    if (!chatId) return null;
+
+    const result = await ChatsApi.deleteMessage(chatId, messageId, scope);
+    if (!(result instanceof ApiError) && result.data) {
+      this.applyMessageUpdate(result.data);
+      this.scheduleActivityRefresh();
+    }
+    return result;
+  }
+
   updateTyping(value: string): void {
     const chatId = this.selectedChatId;
     if (!chatId || !value.trim()) {
@@ -720,6 +751,40 @@ export class ChatsPageModel {
     });
   }
 
+  private applyMessageUpdate(message: ChatMessage): void {
+    this.messageMutation.value = message;
+    if (message.is_deleted && this.firstUnreadId.value === message.id) {
+      this.firstUnreadId.value = undefined;
+    }
+    if (this.selectedChatId === message.chat_id) {
+      this.messagePagination.updateItems((current) =>
+        current.id === message.id ? message : current,
+      );
+      this.pendingMessages = this.pendingMessages.map((current) =>
+        current.id === message.id ? message : current,
+      );
+    }
+
+    if (message.is_deleted) return;
+    this.chatPagination.updateItems((chat) => {
+      if (chat.id !== message.chat_id || chat.last_message?.id !== message.id) return chat;
+      return {
+        ...toDisplayChat({
+          ...chat,
+          is_online: chat.isOnline,
+          unread_count: chat.unreadCount,
+          last_message: {
+            ...chat.last_message,
+            content: message.content,
+            type: message.type,
+            created_at: message.created_at,
+          },
+        }),
+        id: chat.id,
+      };
+    });
+  }
+
   private handleSocketEvent(event: WsServerEvent): void {
     if (event.type === 'typing.started' || event.type === 'typing.stopped') {
       const payload = event.payload;
@@ -767,6 +832,24 @@ export class ChatsPageModel {
         typeof payload.chat_id === 'string'
       ) {
         this.acceptMessage(payload as ChatMessage);
+      }
+      return;
+    }
+
+    if (event.type === 'message.updated' || event.type === 'message.deleted') {
+      const payload = event.payload;
+      if (
+        payload &&
+        typeof payload === 'object' &&
+        'id' in payload &&
+        'chat_id' in payload &&
+        'is_deleted' in payload &&
+        typeof payload.id === 'string' &&
+        typeof payload.chat_id === 'string' &&
+        typeof payload.is_deleted === 'boolean'
+      ) {
+        this.applyMessageUpdate(payload as ChatMessage);
+        this.scheduleActivityRefresh();
       }
       return;
     }

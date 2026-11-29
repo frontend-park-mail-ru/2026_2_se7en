@@ -16,7 +16,6 @@
       color: #142033;
       font-size: 20px;
     }
-
     p {
       margin-top: 8px;
       color: #6c7b91;
@@ -335,6 +334,10 @@
     @include flex;
     justify-content: flex-start;
 
+    &:focus {
+      outline: none;
+    }
+
     &_outgoing {
       justify-content: flex-end;
     }
@@ -345,7 +348,8 @@
     position: absolute;
     z-index: 8;
     top: calc(100% + 6px);
-    right: 0;
+    right: auto;
+    left: 0;
     @include flex-column;
     width: 190px;
     padding: 6px;
@@ -374,16 +378,19 @@
     }
   }
 
-  &__message-actions {
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 120ms ease;
+  &__message-context {
+    top: calc(100% + 8px);
   }
 
-  &__message-row_outgoing:hover &__message-actions,
-  &__message-row_outgoing:focus-within &__message-actions {
-    opacity: 1;
-    pointer-events: auto;
+  &__message-row_outgoing &__message-actions,
+  &__message-row_outgoing &__message-context {
+    right: 0;
+    left: auto;
+  }
+
+  &__message-actions {
+    display: none;
+    top: calc(100% - 2px);
   }
 
   &__message {
@@ -396,6 +403,7 @@
     background: #fff;
     border-radius: 6px 16px 16px 16px;
     box-shadow: 0 10px 28px -8px rgba(34, 108, 165, 0.1);
+    transition: background-color 120ms ease;
 
     &_outgoing {
       color: #fff;
@@ -409,6 +417,14 @@
       align-items: flex-start;
       gap: 4px;
     }
+  }
+
+  .chat-area__message-row_context-open &__message {
+    background: #f0f3f6;
+  }
+
+  .chat-area__message-row_outgoing.chat-area__message-row_context-open &__message {
+    background: #383838;
   }
 
   &__message-text {
@@ -435,6 +451,10 @@
     color: #9aa8ba;
     font-size: 9px;
     white-space: nowrap;
+  }
+
+  &__message-edited {
+    color: inherit;
   }
 
   &__message_outgoing &__message-meta {
@@ -769,12 +789,6 @@
       padding: 10px 10px 7px;
     }
 
-    &__message-row_outgoing &__message-actions,
-    &__message-row_outgoing:focus-within &__message-actions {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
     &__message-actions {
       width: 178px;
     }
@@ -861,9 +875,4 @@
       }
     }
   }
-}
-
-.chat-area__message-row:focus .chat-area__message {
-  outline: 2px solid #307df4;
-  outline-offset: 2px;
 }
