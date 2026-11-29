@@ -17,6 +17,7 @@ import type {
   ChatMessage,
   DisplayChat,
   MessageCursor,
+  MessageDeleteScope,
 } from '@/api/chats/chats.types.ts';
 import { REMOTE_TYPING_TIMEOUT_MS, TYPING_IDLE_MS } from './chats.constants.ts';
 import { sortChatsByLastMessage, toDisplayChat } from '@/helpers/chat.ts';
@@ -428,7 +429,7 @@ export class ChatsPageModel {
 
   async deleteMessage(
     messageId: string,
-    scope: 'me' | 'everyone',
+    scope: MessageDeleteScope,
   ): Promise<ApiResult<ChatMessage> | null> {
     const chatId = this.selectedChatId;
     if (!chatId) return null;

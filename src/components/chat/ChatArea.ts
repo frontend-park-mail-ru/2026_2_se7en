@@ -374,8 +374,8 @@ export class ChatArea {
         ${
           editing
             ? MessageEditForm({
-                draft: options.messageEditDraft,
-                error: options.messageEditError,
+                draft: options.messageEdit?.draft,
+                error: options.messageEdit?.error,
                 pending: options.messageActionPending,
               })
             : MessageSendForm({ draft, sending: options.sending })

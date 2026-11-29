@@ -1,8 +1,22 @@
 import { ApiError } from '@/api/ApiResponse.ts';
 import type { ChatAreaOptions } from './chat.types.ts';
-import type { ChatMessage } from '@/api/chats/chats.types.ts';
 import { debugError } from '@/helpers/DebugError.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
+import type { ChatMessage, MessageDeleteScope } from '@/api/chats/chats.types.ts';
+
+interface MessageEditState {
+  messageId: string | null;
+  draft: string;
+  original: string;
+  error: string;
+}
+
+interface MessageDeleteState {
+  confirmOpen: boolean;
+  confirmId: string | null;
+  deleteForEveryone: boolean;
+  error: string;
+}
 
 interface MessageActionsModel {
   readonly activeChat: { value: { id?: string } | null };
@@ -12,34 +26,30 @@ interface MessageActionsModel {
   ): Promise<{ data: ChatMessage } | ApiError | null>;
   deleteMessage(
     messageId: string,
-    scope: 'me' | 'everyone',
+    scope: MessageDeleteScope,
   ): Promise<{ data: ChatMessage } | ApiError | null>;
 }
 
 type MessageActionOptions = Pick<
   ChatAreaOptions,
-  | 'messageMenuId'
-  | 'editingMessageId'
-  | 'messageEditDraft'
-  | 'messageEditError'
-  | 'messageDeleteConfirmOpen'
-  | 'messageDeleteConfirmId'
-  | 'messageDeleteDeleteForEveryone'
-  | 'messageDeleteCanDeleteForEveryone'
-  | 'messageDeleteError'
-  | 'messageActionPending'
+  'messageMenuId' | 'editingMessageId' | 'messageEdit' | 'messageDelete' | 'messageActionPending'
 >;
 
+/** Управляет меню и действиями редактирования и удаления сообщений. */
 export class ChatMessageActions {
   private messageMenuId: string | null = null;
-  private editingMessageId: string | null = null;
-  private messageEditDraft = '';
-  private messageEditOriginal = '';
-  private messageEditError = '';
-  private messageDeleteConfirmOpen = false;
-  private messageDeleteConfirmId: string | null = null;
-  private messageDeleteDeleteForEveryone = false;
-  private messageDeleteError = '';
+  private editState: MessageEditState = {
+    messageId: null,
+    draft: '',
+    original: '',
+    error: '',
+  };
+  private deleteState: MessageDeleteState = {
+    confirmOpen: false,
+    confirmId: null,
+    deleteForEveryone: false,
+    error: '',
+  };
   private pending = false;
 
   constructor(
@@ -50,33 +60,36 @@ export class ChatMessageActions {
 
   getOptions(userId: string | null): MessageActionOptions {
     const deleteTarget = this.getMessages().find(
-      (message) => message.id === this.messageDeleteConfirmId,
+      (message) => message.id === this.deleteState.confirmId,
     );
     return {
       messageMenuId: this.messageMenuId ?? undefined,
-      editingMessageId: this.editingMessageId ?? undefined,
-      messageEditDraft: this.messageEditDraft,
-      messageEditError: this.messageEditError,
-      messageDeleteConfirmOpen: this.messageDeleteConfirmOpen,
-      messageDeleteConfirmId: this.messageDeleteConfirmId ?? undefined,
-      messageDeleteDeleteForEveryone: this.messageDeleteDeleteForEveryone,
-      messageDeleteCanDeleteForEveryone:
-        deleteTarget?.user_id === userId && !deleteTarget.is_deleted,
-      messageDeleteError: this.messageDeleteError,
+      editingMessageId: this.editState.messageId ?? undefined,
+      messageEdit: {
+        draft: this.editState.draft,
+        error: this.editState.error,
+      },
+      messageDelete: {
+        confirmOpen: this.deleteState.confirmOpen,
+        confirmId: this.deleteState.confirmId ?? undefined,
+        deleteForEveryone: this.deleteState.deleteForEveryone,
+        canDeleteForEveryone: deleteTarget?.user_id === userId && !deleteTarget.is_deleted,
+        error: this.deleteState.error,
+        scope: this.deleteState.deleteForEveryone ? 'everyone' : 'me',
+      },
       messageActionPending: this.pending,
     };
   }
 
   reset(): void {
     this.messageMenuId = null;
-    this.editingMessageId = null;
-    this.messageEditDraft = '';
-    this.messageEditOriginal = '';
-    this.messageEditError = '';
-    this.messageDeleteConfirmOpen = false;
-    this.messageDeleteConfirmId = null;
-    this.messageDeleteDeleteForEveryone = false;
-    this.messageDeleteError = '';
+    this.editState = { messageId: null, draft: '', original: '', error: '' };
+    this.deleteState = {
+      confirmOpen: false,
+      confirmId: null,
+      deleteForEveryone: false,
+      error: '',
+    };
     this.pending = false;
   }
 
@@ -92,10 +105,10 @@ export class ChatMessageActions {
       const message = this.findMessage(editMessageId);
       if (!message || message.is_deleted || message.type !== 'text') return true;
       this.messageMenuId = null;
-      this.editingMessageId = editMessageId;
-      this.messageEditDraft = message.content ?? '';
-      this.messageEditOriginal = this.messageEditDraft;
-      this.messageEditError = '';
+      this.editState.messageId = editMessageId;
+      this.editState.draft = message.content ?? '';
+      this.editState.original = this.editState.draft;
+      this.editState.error = '';
       this.update();
       document.querySelector<HTMLTextAreaElement>('[data-message-edit-input]')?.focus();
       return true;
@@ -107,10 +120,10 @@ export class ChatMessageActions {
       const message = this.findMessage(deleteMessageId);
       if (!message || message.is_deleted) return true;
       this.messageMenuId = null;
-      this.messageDeleteConfirmId = deleteMessageId;
-      this.messageDeleteConfirmOpen = true;
-      this.messageDeleteDeleteForEveryone = false;
-      this.messageDeleteError = '';
+      this.deleteState.confirmId = deleteMessageId;
+      this.deleteState.confirmOpen = true;
+      this.deleteState.deleteForEveryone = false;
+      this.deleteState.error = '';
       this.update();
       return true;
     }
@@ -155,7 +168,7 @@ export class ChatMessageActions {
   handleInput(event: Event): boolean {
     const input = event.target as HTMLInputElement | HTMLTextAreaElement | null;
     if (!input?.matches('[data-message-edit-input]')) return false;
-    this.messageEditDraft = input.value;
+    this.editState.draft = input.value;
     const saveButton = document.querySelector<HTMLButtonElement>('[data-save-message-edit]');
     if (saveButton) saveButton.disabled = !input.value.trim() || this.pending;
     return true;
@@ -164,19 +177,19 @@ export class ChatMessageActions {
   handleChange(event: Event): boolean {
     const input = event.target as HTMLInputElement | null;
     if (!input?.matches('[data-message-delete-everyone]')) return false;
-    this.messageDeleteDeleteForEveryone = input.checked;
+    this.deleteState.deleteForEveryone = input.checked;
     this.update();
     return true;
   }
 
   handleKeydown(event: KeyboardEvent): boolean {
     if (event.key !== 'Escape') return false;
-    if (this.messageDeleteConfirmOpen) {
+    if (this.deleteState.confirmOpen) {
       event.preventDefault();
       this.closeDelete();
       return true;
     }
-    if (this.editingMessageId) {
+    if (this.editState.messageId) {
       event.preventDefault();
       this.closeEdit();
       return true;
@@ -203,71 +216,69 @@ export class ChatMessageActions {
 
   private closeEdit(): void {
     if (this.pending) return;
-    this.editingMessageId = null;
-    this.messageEditDraft = '';
-    this.messageEditOriginal = '';
-    this.messageEditError = '';
+    this.editState = { messageId: null, draft: '', original: '', error: '' };
     this.update();
   }
 
   private async saveEdit(): Promise<void> {
-    const messageId = this.editingMessageId;
+    const messageId = this.editState.messageId;
     if (!messageId || this.pending) return;
-    if (!this.messageEditDraft.trim()) {
-      this.messageEditError = 'Сообщение не может быть пустым.';
+    if (!this.editState.draft.trim()) {
+      this.editState.error = 'Сообщение не может быть пустым.';
       this.update();
       return;
     }
-    if (this.messageEditDraft === this.messageEditOriginal) {
+    if (this.editState.draft === this.editState.original) {
       this.closeEdit();
       return;
     }
 
     this.pending = true;
-    this.messageEditError = '';
+    this.editState.error = '';
     const chatId = this.getActiveChatId();
     this.update();
-    const result = await this.model.updateMessage(messageId, this.messageEditDraft);
-    if (this.getActiveChatId() !== chatId || this.editingMessageId !== messageId) return;
+    const result = await this.model.updateMessage(messageId, this.editState.draft);
+    if (this.getActiveChatId() !== chatId || this.editState.messageId !== messageId) return;
     this.pending = false;
     if (result instanceof ApiError) {
-      this.messageEditError = result.message;
+      this.editState.error = result.message;
     } else {
-      this.editingMessageId = null;
-      this.messageEditDraft = '';
-      this.messageEditOriginal = '';
-      this.messageEditError = '';
+      this.editState = { messageId: null, draft: '', original: '', error: '' };
     }
     this.update();
   }
 
   private closeDelete(): void {
     if (this.pending) return;
-    this.messageDeleteConfirmOpen = false;
-    this.messageDeleteConfirmId = null;
-    this.messageDeleteDeleteForEveryone = false;
-    this.messageDeleteError = '';
+    this.deleteState = {
+      confirmOpen: false,
+      confirmId: null,
+      deleteForEveryone: false,
+      error: '',
+    };
     this.update();
   }
 
   private async confirmDelete(): Promise<void> {
-    const messageId = this.messageDeleteConfirmId;
+    const messageId = this.deleteState.confirmId;
     if (!messageId || this.pending) return;
     this.pending = true;
-    this.messageDeleteError = '';
+    this.deleteState.error = '';
     const chatId = this.getActiveChatId();
     this.update();
-    const scope = this.messageDeleteDeleteForEveryone ? 'everyone' : 'me';
+    const scope: MessageDeleteScope = this.deleteState.deleteForEveryone ? 'everyone' : 'me';
     const result = await this.model.deleteMessage(messageId, scope);
-    if (this.getActiveChatId() !== chatId || this.messageDeleteConfirmId !== messageId) return;
+    if (this.getActiveChatId() !== chatId || this.deleteState.confirmId !== messageId) return;
     this.pending = false;
     if (result instanceof ApiError) {
-      this.messageDeleteError = result.message;
+      this.deleteState.error = result.message;
     } else {
-      this.messageDeleteConfirmOpen = false;
-      this.messageDeleteConfirmId = null;
-      this.messageDeleteDeleteForEveryone = false;
-      this.messageDeleteError = '';
+      this.deleteState = {
+        confirmOpen: false,
+        confirmId: null,
+        deleteForEveryone: false,
+        error: '',
+      };
     }
     this.update();
   }

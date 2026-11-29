@@ -13,6 +13,7 @@ import type {
   ListMembersResponse,
   ListMessagesResponse,
   MessageCursor,
+  MessageDeleteScope,
   UpdateGroupRequest,
 } from '@/api/chats/chats.types.ts';
 import {
@@ -86,7 +87,7 @@ export class ChatsApi extends ServerApi {
   static deleteMessage(
     chatId: string,
     messageId: string,
-    scope: 'me' | 'everyone',
+    scope: MessageDeleteScope,
   ): Promise<ApiResult<ChatMessage>> {
     const query = new URLSearchParams({ scope });
     return this._request<ChatMessage>(

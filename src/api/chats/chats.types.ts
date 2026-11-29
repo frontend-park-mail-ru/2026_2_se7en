@@ -1,5 +1,6 @@
 export type ChatType = 'dialog' | 'group' | 'channel';
 export type MessageType = 'text' | 'sticker';
+export type MessageDeleteScope = 'me' | 'everyone';
 
 /**
  * Предварительный просмотр последнего сообщения.
@@ -140,6 +141,6 @@ export interface Message {
   canDelete?: boolean;
   canCopy?: boolean;
   isDeleted?: boolean;
-  deletedScope?: 'me' | 'everyone';
+  deletedScope?: MessageDeleteScope;
   isEdited?: boolean;
 }
