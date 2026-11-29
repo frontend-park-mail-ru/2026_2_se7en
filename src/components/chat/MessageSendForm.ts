@@ -8,6 +8,7 @@ interface MessageSendFormOptions {
 
 const asset = (name: string): string => `/design-assets/${name}`;
 
+/** Формирует HTML-разметку формы отправки сообщения. */
 export function MessageSendForm({ draft = '', sending }: MessageSendFormOptions): string {
   return `
     <form class="chat-area__composer" data-message-form>

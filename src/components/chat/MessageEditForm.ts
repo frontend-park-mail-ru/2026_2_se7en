@@ -6,6 +6,7 @@ interface MessageEditFormOptions {
   error?: string;
 }
 
+/** Формирует HTML-разметку формы редактирования сообщения. */
 export function MessageEditForm({ draft = '', error }: MessageEditFormOptions): string {
   return `
     <form class="chat-area__composer chat-area__composer_edit" data-message-edit-form>
