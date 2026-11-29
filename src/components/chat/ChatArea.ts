@@ -138,16 +138,30 @@ export class ChatArea {
         }
         ${
           hasGroupAuthor
-            ? `<button class="chat-area__message-author-avatar" type="button" data-open-user-profile="${escapeHtml(author?.id ?? '')}" aria-label="Открыть профиль ${escapeHtml(author?.name ?? '')}">
-                ${author?.avatarUrl ? `<img src="${escapeHtml(author.avatarUrl)}" alt="">` : escapeHtml(author?.initials ?? '')}
-              </button>`
+            ? Button({
+                text: author?.avatarUrl
+                  ? `<img src="${escapeHtml(author.avatarUrl)}" alt="">`
+                  : escapeHtml(author?.initials ?? ''),
+                mode: 'unstyled',
+                className: 'chat-area__message-author-avatar',
+                ariaLabel: `Открыть профиль ${author?.name ?? ''}`,
+                attrs: { 'data-open-user-profile': author?.id ?? '' },
+              })
             : ''
         }
         <div class="chat-area__message${message.isOutgoing ? ' chat-area__message_outgoing' : ''}${author?.name ? ' chat-area__message_group' : ''}">
           ${
             author?.name
               ? hasGroupAuthor
-                ? `<button class="chat-area__message-author" type="button" data-open-user-profile="${escapeHtml(author?.id ?? '')}" data-tooltip="${escapeHtml(author.name)}">${escapeHtml(author.name)}</button>`
+                ? Button({
+                    text: escapeHtml(author.name),
+                    mode: 'unstyled',
+                    className: 'chat-area__message-author',
+                    attrs: {
+                      'data-open-user-profile': author.id ?? '',
+                      'data-tooltip': author.name,
+                    },
+                  })
                 : `<span class="chat-area__message-author" data-tooltip="${escapeHtml(author.name)}">${escapeHtml(author.name)}</span>`
               : ''
           }

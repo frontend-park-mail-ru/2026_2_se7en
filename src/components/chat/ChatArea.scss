@@ -1,3 +1,6 @@
+$chat-area-author-avatar-size: 43px;
+$chat-area-author-avatar-size-mobile: 37px;
+
 .chat-area {
   position: relative;
   @include flex;
@@ -425,15 +428,15 @@
   }
 
   &__message-row_group &__message {
-    max-width: min(360px, calc(78% - 51px));
+    max-width: min(360px, calc(78% - #{$chat-area-author-avatar-size} - 8px));
   }
 
   &__message-author-avatar {
     display: grid;
-    flex: 0 0 43px;
+    flex: 0 0 $chat-area-author-avatar-size;
     place-items: center;
-    width: 43px;
-    height: 43px;
+    width: $chat-area-author-avatar-size;
+    height: $chat-area-author-avatar-size;
     overflow: hidden;
     padding: 0;
     color: #35516f;
@@ -853,13 +856,13 @@
     }
 
     &__message-row_group &__message {
-      max-width: min(360px, calc(78% - 43px));
+      max-width: min(360px, calc(78% - #{$chat-area-author-avatar-size-mobile} - 6px));
     }
 
     &__message-author-avatar {
-      flex-basis: 37px;
-      width: 37px;
-      height: 37px;
+      flex-basis: $chat-area-author-avatar-size-mobile;
+      width: $chat-area-author-avatar-size-mobile;
+      height: $chat-area-author-avatar-size-mobile;
       font-size: 12px;
     }
 
