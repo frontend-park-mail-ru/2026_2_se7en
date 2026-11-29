@@ -1,5 +1,19 @@
-import type { Message } from '@/api/chats/chats.types.ts';
 import type { PaginationState } from '@/helpers/PagedWindow.ts';
+import type { Message, MessageDeleteScope } from '@/api/chats/chats.types.ts';
+
+export interface MessageEditView {
+  draft?: string;
+  error?: string;
+}
+
+export interface MessageDeleteView {
+  confirmOpen?: boolean;
+  confirmId?: string | number;
+  deleteForEveryone?: boolean;
+  canDeleteForEveryone?: boolean;
+  error?: string;
+  scope?: MessageDeleteScope;
+}
 
 /** Настройки отображения области диалога. */
 export interface ChatAreaOptions {
@@ -24,15 +38,9 @@ export interface ChatAreaOptions {
   deleteError?: string;
   messageMenuId?: string | number;
   editingMessageId?: string | number;
-  messageEditDraft?: string;
-  messageEditError?: string;
-  messageDelete?: {
-    confirmOpen?: boolean;
-    confirmId?: string | number;
-    deleteForEveryone?: boolean;
-    error?: string;
-    scope?: 'me' | 'everyone';
-  };
+  messageEdit?: MessageEditView;
+  messageDelete?: MessageDeleteView;
+  messageActionPending?: boolean;
 }
 
 /** Доступные фильтры списка чатов. */

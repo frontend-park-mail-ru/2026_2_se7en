@@ -1,6 +1,7 @@
 import './ChatsPage.scss';
 import { ApiError } from '@/api/ApiResponse.ts';
 import { ChatArea } from '@/components/chat/ChatArea.ts';
+import { ChatMessageActions } from '@/components/chat/ChatMessageActions.ts';
 import { ChatsPageModel } from './ChatsPage.model.ts';
 import type { ChatsView } from './ChatsPage.types.ts';
 import type { Contact } from '@/api/contacts/contacts.types.ts';
@@ -63,6 +64,11 @@ export class ChatsPage extends Page {
     void this.model.loadMoreChats(direction);
   });
   private readonly chatArea = new ChatArea();
+  private readonly messageActions = new ChatMessageActions(
+    this.model,
+    () => (this.messageSearch?.query.trim() ? this.messageSearch.items : this.model.messages.value),
+    () => this.update(),
+  );
   private readonly messageScroll = new PagedScroll(
     '[data-message-history]',
     (direction) => {
@@ -141,7 +147,15 @@ export class ChatsPage extends Page {
       ],
       () => this.update(),
     );
+    this.model.messageMutation.subscribe(this.handleMessageMutation);
   }
+
+  private readonly handleMessageMutation = (): void => {
+    const message = this.model.messageMutation.value;
+    if (!message || this.messageSearch?.chatId !== message.chat_id) return;
+    this.updateSearchMessage(message);
+    this.update();
+  };
 
   render(): string {
     const chat = this.model.activeChat.value;
@@ -185,9 +199,12 @@ export class ChatsPage extends Page {
         time: formatMessageTime(new Date(message.created_at)),
         authorName,
         dateLabel: formatMessageDate(new Date(message.created_at)),
-        canEdit: isOutgoing,
-        canDelete: isOutgoing,
-        canCopy: true,
+        canEdit: isOutgoing && message.type === 'text' && !message.is_deleted,
+        canDelete: !message.is_deleted,
+        canCopy: !message.is_deleted && message.type === 'text' && Boolean(message.content),
+        isDeleted: message.is_deleted,
+        deletedScope: message.deleted_for_me ? 'me' : 'everyone',
+        isEdited: message.is_edited,
       };
     });
     const chatContent = this.chatArea.render(chat, chats, loading, networkError, {
@@ -217,6 +234,7 @@ export class ChatsPage extends Page {
       menuOpen: this.dialogMenuOpen,
       deleteConfirmOpen: this.deleteConfirmOpen,
       deleteError: this.deleteError,
+      ...this.messageActions.getOptions(currentUserId),
     });
 
     if (
@@ -533,6 +551,7 @@ export class ChatsPage extends Page {
       this.messageDraft = '';
       this.dialogMenuOpen = false;
       this.deleteConfirmOpen = false;
+      this.messageActions.reset();
     }
 
     this.update();
@@ -552,6 +571,7 @@ export class ChatsPage extends Page {
     this.openMemberMenuId = null;
     this.createMenuOpen = false;
     this.dialogMenuOpen = false;
+    this.messageActions.reset();
 
     if (!messageId) {
       eventBus.emit('chats:select', { id: chatId });
@@ -585,6 +605,8 @@ export class ChatsPage extends Page {
     if (!target) {
       return;
     }
+
+    if (this.messageActions.handleClick(target)) return;
 
     if (target.closest('[data-public-profile-close]')) {
       this.closePublicProfile();
@@ -1025,6 +1047,19 @@ export class ChatsPage extends Page {
     }
   };
 
+  private updateSearchMessage(message: ChatMessage): void {
+    if (this.messageSearch?.chatId !== message.chat_id) return;
+    this.messageSearch.items = this.messageSearch.items.map((item) =>
+      item.id === message.id ? message : item,
+    );
+  }
+
+  private readonly handleContainerContextMenu = (event: MouseEvent): void => {
+    if (!this.messageActions.handleContextMenu(event)) return;
+    this.dialogMenuOpen = false;
+    this.update();
+  };
+
   private closeDeleteConfirm(): void {
     if (this.actionPending) return;
     this.deleteConfirmOpen = false;
@@ -1035,6 +1070,7 @@ export class ChatsPage extends Page {
   }
 
   private readonly handleContainerKeydown = (event: KeyboardEvent): void => {
+    if (this.messageActions.handleKeydown(event)) return;
     if (event.key === 'Escape' && this.publicProfile) {
       this.closePublicProfile();
     } else if (this.deleteConfirmOpen && event.key === 'Escape') {
@@ -1109,6 +1145,8 @@ export class ChatsPage extends Page {
       return;
     }
 
+    if (this.messageActions.handleInput(event)) return;
+
     const form = input.closest<HTMLFormElement>('[data-group-create-form], [data-group-edit-form]');
     if (!form) {
       return;
@@ -1124,6 +1162,7 @@ export class ChatsPage extends Page {
   };
 
   private readonly handleContainerChange = (event: Event): void => {
+    if (this.messageActions.handleChange(event)) return;
     const input = event.target as HTMLInputElement | null;
     if (!input?.matches('[data-group-avatar]')) {
       return;
@@ -1154,6 +1193,7 @@ export class ChatsPage extends Page {
   };
 
   private readonly handleContainerSubmit = (event: SubmitEvent): void => {
+    if (this.messageActions.handleSubmit(event)) return;
     const form = event.target as HTMLFormElement | null;
     if (!form) {
       return;
@@ -1352,6 +1392,7 @@ export class ChatsPage extends Page {
 
   async afterMount(): Promise<void> {
     this.container?.addEventListener('click', this.handleContainerClick);
+    this.container?.addEventListener('contextmenu', this.handleContainerContextMenu);
     this.container?.addEventListener('keydown', this.handleContainerKeydown);
     this.container?.addEventListener('input', this.handleContainerInput);
     this.container?.addEventListener('change', this.handleContainerChange);
@@ -1366,10 +1407,12 @@ export class ChatsPage extends Page {
     window.clearTimeout(this.messageSearchTimer);
     this.messageSearchVersion += 1;
     this.container?.removeEventListener('click', this.handleContainerClick);
+    this.container?.removeEventListener('contextmenu', this.handleContainerContextMenu);
     this.container?.removeEventListener('keydown', this.handleContainerKeydown);
     this.container?.removeEventListener('input', this.handleContainerInput);
     this.container?.removeEventListener('change', this.handleContainerChange);
     this.container?.removeEventListener('submit', this.handleContainerSubmit);
+    this.model.messageMutation.unsubscribe(this.handleMessageMutation);
     if (this.createAvatarObjectUrl) {
       URL.revokeObjectURL(this.createAvatarObjectUrl);
     }
