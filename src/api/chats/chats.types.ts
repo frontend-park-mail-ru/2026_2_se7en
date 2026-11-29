@@ -135,7 +135,12 @@ export interface Message {
   isOutgoing: boolean;
   isRead?: boolean;
   time: string;
-  authorName?: string;
+  author?: {
+    id?: string;
+    name: string;
+    avatarUrl?: string;
+    initials?: string;
+  };
   dateLabel?: string;
   canEdit?: boolean;
   canDelete?: boolean;

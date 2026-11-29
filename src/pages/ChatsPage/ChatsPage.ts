@@ -44,6 +44,7 @@ function toGroupMemberView(member: ChatMember): GroupMemberView {
   return {
     id: member.user_id,
     name,
+    nickname: member.profile.nickname,
     initials,
     status: member.is_online ? 'в сети' : member.profile.nickname,
     avatarUrl: member.profile.icon_url ?? undefined,
@@ -187,17 +188,27 @@ export class ChatsPage extends Page {
       : this.model.messages.value;
     const messages: Message[] = messageItems.map((message) => {
       const isOutgoing = message.user_id === currentUserId;
-      const authorName =
-        !isOutgoing && (chat?.type === 'group' || chat?.type === 'channel')
-          ? groupMembers.find((member) => member.id === message.user_id)?.name
-          : undefined;
+      const author = !isOutgoing
+        ? groupMembers.find((member) => member.id === message.user_id)
+        : undefined;
+      const messageAuthor =
+        chat?.type === 'group' && author?.nickname
+          ? {
+              id: author.id,
+              name: author.nickname,
+              avatarUrl: author.avatarUrl,
+              initials: getChatInitials(author.nickname),
+            }
+          : chat?.type === 'channel' && author
+            ? { name: author.name }
+            : undefined;
       return {
         id: message.id,
         text: message.content ?? '',
         isOutgoing,
         isRead: message.is_read,
         time: formatMessageTime(new Date(message.created_at)),
-        authorName,
+        author: messageAuthor,
         dateLabel: formatMessageDate(new Date(message.created_at)),
         canEdit: isOutgoing && message.type === 'text' && !message.is_deleted,
         canDelete: !message.is_deleted,

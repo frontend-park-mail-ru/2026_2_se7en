@@ -100,6 +100,8 @@ export class ChatArea {
     const canEdit = message.canEdit ?? message.isOutgoing;
     const canDelete = message.canDelete ?? message.isOutgoing;
     const canCopy = message.canCopy ?? true;
+    const author = message.author;
+    const hasGroupAuthor = Boolean(author?.id && author.name);
     if (message.isDeleted) {
       return `
         <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}">
@@ -122,7 +124,7 @@ export class ChatArea {
       : escapeHtml(message.text);
 
     return `
-      <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}${menuOpen ? ' chat-area__message-row_context-open' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}" ${!message.isOutgoing && !message.isRead ? 'data-unread-message' : ''}>
+      <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}${hasGroupAuthor ? ' chat-area__message-row_group' : ''}${menuOpen ? ' chat-area__message-row_context-open' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}" ${!message.isOutgoing && !message.isRead ? 'data-unread-message' : ''}>
         ${
           (canEdit || canDelete || canCopy) && !menuOpen
             ? `
@@ -134,8 +136,21 @@ export class ChatArea {
         `
             : ''
         }
-        <div class="chat-area__message${message.isOutgoing ? ' chat-area__message_outgoing' : ''}${message.authorName ? ' chat-area__message_group' : ''}">
-          ${message.authorName ? `<span class="chat-area__message-author" data-tooltip="${escapeHtml(message.authorName)}">${escapeHtml(message.authorName)}</span>` : ''}
+        ${
+          hasGroupAuthor
+            ? `<button class="chat-area__message-author-avatar" type="button" data-open-user-profile="${escapeHtml(author?.id ?? '')}" aria-label="Открыть профиль ${escapeHtml(author?.name ?? '')}">
+                ${author?.avatarUrl ? `<img src="${escapeHtml(author.avatarUrl)}" alt="">` : escapeHtml(author?.initials ?? '')}
+              </button>`
+            : ''
+        }
+        <div class="chat-area__message${message.isOutgoing ? ' chat-area__message_outgoing' : ''}${author?.name ? ' chat-area__message_group' : ''}">
+          ${
+            author?.name
+              ? hasGroupAuthor
+                ? `<button class="chat-area__message-author" type="button" data-open-user-profile="${escapeHtml(author?.id ?? '')}" data-tooltip="${escapeHtml(author.name)}">${escapeHtml(author.name)}</button>`
+                : `<span class="chat-area__message-author" data-tooltip="${escapeHtml(author.name)}">${escapeHtml(author.name)}</span>`
+              : ''
+          }
           <span class="chat-area__message-text">${messageHtml}</span>
           <span class="chat-area__message-meta">
             ${message.isEdited ? '<span class="chat-area__message-edited">Ред.</span>' : ''}
