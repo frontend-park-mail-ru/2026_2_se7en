@@ -42,13 +42,8 @@ export class ServerApi {
           cache: 'no-store',
         });
         if (!response.ok) return null;
-        const data: unknown = await response.json();
-        if (
-          !data ||
-          typeof data !== 'object' ||
-          !('csrf_token' in data) ||
-          typeof data.csrf_token !== 'string'
-        ) {
+        const data = (await response.json()) as Partial<CSRFTokenResponse> | null;
+        if (!data || typeof data.csrf_token !== 'string') {
           return null;
         }
         if (generation !== this.csrfGeneration) return null;
@@ -103,9 +98,16 @@ export class ServerApi {
       const method = (options.method ?? 'GET').toUpperCase();
       const isPublicAuthRequest =
         method === 'POST' && (endpoint === LOGIN_URL || endpoint === REGISTER_URL);
-      if (!skipCsrf && !SAFE_METHODS.includes(method) && !isPublicAuthRequest) {
-        const token = await this.getCsrfToken();
-        if (token) headers.set(CSRF_HEADER, token);
+      if (!SAFE_METHODS.includes(method) && !isPublicAuthRequest) {
+        const csrf = await ServerApi.getCsrfToken();
+        if (!csrf) {
+          return new ApiError(
+            ERROR_CODES.UNKNOWN_ERROR,
+            ERROR_MESSAGES[ERROR_CODES.UNKNOWN_ERROR],
+            STATUSES.INTERNAL_SERVER_ERROR,
+          );
+        }
+        headers.set(CSRF_HEADER, csrf);
       }
 
       const response = await fetch(url, config);

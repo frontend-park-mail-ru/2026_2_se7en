@@ -96,4 +96,9 @@
     font-size: 0.75rem;
     color: $red-500;
   }
+
+  &__copy {
+    flex: 0 0 auto;
+    align-self: center;
+  }
 }

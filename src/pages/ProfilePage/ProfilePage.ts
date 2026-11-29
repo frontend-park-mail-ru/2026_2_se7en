@@ -5,6 +5,7 @@ import { ProfileContent } from '@/components/profile/ProfileContent';
 import type { ProfileField } from '@/api/profile/profile.types';
 import type { ProfileTab } from '@/components/profile/profile.types';
 import { ROUTES } from '@/constants/Routes';
+import { bindCopyValue } from '@/helpers/CopyValue';
 import { bindPasswordToggles } from '@/helpers/PasswordToggle';
 import { eventBus } from '@/helpers/EventBus';
 import { renderFieldError } from '@/helpers/FieldError';
@@ -91,6 +92,12 @@ export class ProfilePage extends Page {
     this.container?.querySelector('[data-profile-retry]')?.addEventListener('click', () => {
       void this.model.loadProfile();
     });
+
+    this.container?.querySelector('[data-profile-menu-back]')?.addEventListener('click', () => {
+      void router.goTo(ROUTES.HOME);
+    });
+
+    bindCopyValue(this.container);
 
     const form = document.getElementById(PROFILE_FORM_ID);
     form?.addEventListener('submit', (event: SubmitEvent) => {

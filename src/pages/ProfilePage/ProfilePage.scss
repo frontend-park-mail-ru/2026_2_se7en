@@ -65,6 +65,94 @@
     padding: 2rem;
     color: $gray-500;
   }
+
+  // Мобильная шапка экрана: «назад + заголовок (+ действие)».
+  &__mobile {
+    &-bar {
+      @include flex-align-center;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+
+    &-back {
+      @include flex-center;
+      @include size(40px);
+      background: $gray-50;
+      border-radius: $radius-full;
+    }
+
+    &-back-icon {
+      @include size(20px);
+    }
+
+    &-title {
+      flex: 1;
+      color: $gray-900;
+      font-size: 1.125rem;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    &-edit {
+      @include wrap-long-words;
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+  }
+}
+
+// Мобильный экран выбора раздела профиля.
+.profile-menu-hub {
+  width: min(100%, 36rem);
+  padding: 0 1rem 1.5rem;
+
+  &__back {
+    @include flex-center;
+    @include size(40px);
+    margin-right: 0.75rem;
+    background: $gray-50;
+    border: 0;
+    border-radius: $radius-full;
+    cursor: pointer;
+  }
+
+  &__back-icon {
+    @include size(20px);
+  }
+
+  &__item {
+    @include flex;
+    @include flex-align-center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 1.125rem 1.25rem;
+    color: $gray-900;
+    background: $white;
+    border-bottom: 1px solid $gray-100;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:first-child {
+      border-top-left-radius: $radius-xl;
+      border-top-right-radius: $radius-xl;
+    }
+
+    &:last-child {
+      border-bottom: 0;
+      border-bottom-left-radius: $radius-xl;
+      border-bottom-right-radius: $radius-xl;
+    }
+  }
+
+  // Шеврон из двух сторон рамки, без отдельной иконки.
+  &__chevron {
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid $gray-400;
+    border-bottom: 2px solid $gray-400;
+    transform: rotate(-45deg);
+  }
 }
 
 @media (max-width: 900px) {
@@ -83,5 +171,28 @@
     &__content {
       padding: 1.25rem;
     }
+  }
+}
+
+.profile-page__mobile-bar {
+  display: none;
+}
+
+// Хаб профиля предназначен для мобильной навигации.
+@media (min-width: 701px) {
+  .profile-menu-hub__back {
+    display: none;
+  }
+}
+
+// Мобильные экраны профиля.
+@media (max-width: 700px) {
+  .profile-page__sidebar,
+  .profile-page__title_desktop {
+    display: none;
+  }
+
+  .profile-page__mobile-bar {
+    @include flex;
   }
 }

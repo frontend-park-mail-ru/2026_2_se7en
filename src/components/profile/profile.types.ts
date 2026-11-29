@@ -4,7 +4,8 @@ import type {
   ProfileFormValues,
 } from '@/api/profile/profile.types';
 
-export type ProfileTab = 'overview' | 'public' | 'security' | 'email' | 'phone' | 'password';
+export type ProfileTab =
+  'overview' | 'public' | 'security' | 'email' | 'phone' | 'password' | 'menu';
 
 export interface ProfileCardParams {
   name: string;
@@ -37,6 +38,7 @@ export interface FormFieldParams {
   error?: string;
   isPassword?: boolean;
   multiline?: boolean;
+  copy?: boolean;
 }
 
 export interface FormRenderOptions {

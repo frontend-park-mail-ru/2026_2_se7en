@@ -1,6 +1,7 @@
 import './ChatList.scss';
 import { Button } from '@/components/core/Button.ts';
 import type { ChatFilter } from './chat.types.ts';
+import { ChatsIcon } from '@/components/core/Icons.ts';
 import type { DisplayChat } from '@/api/chats/chats.types.ts';
 import type { PaginationState } from '@/helpers/PagedWindow.ts';
 import { PanelSearch } from '@/components/core/PanelSearch.ts';
@@ -43,12 +44,12 @@ export class ChatList {
     `;
   }
 
-  private renderHeader(isCreateMenuOpen: boolean): string {
+  private renderHeader(isCreateMenuOpen: boolean, networkError: boolean): string {
     return `
       <div class="chat-panel__header">
         <div>
           <h2 class="chat-panel__title">Чаты</h2>
-          <p class="chat-panel__status">В сети</p>
+          <p class="chat-panel__status${networkError ? ' chat-panel__status_error' : ''}">${networkError ? 'Нет подключения' : 'В сети'}</p>
         </div>
         ${Button({ text: `<img src="${asset('f1f87.svg')}" alt="" width="19" height="19">`, id: 'new-chat-button', mode: 'unstyled', className: 'chat-panel__new', ariaLabel: 'Создать чат', attrs: { 'aria-haspopup': 'menu', 'aria-expanded': String(isCreateMenuOpen) } })}
       </div>
@@ -78,6 +79,21 @@ export class ChatList {
     `;
   }
 
+  /** Заглушка на время первой загрузки списка. */
+  private renderSkeletonRows(): string {
+    const row = `
+      <div class="chat-panel__skeleton-row">
+        <span class="chat-panel__skeleton-avatar"></span>
+        <span class="chat-panel__skeleton-lines">
+          <span class="chat-panel__skeleton-line chat-panel__skeleton-line_short"></span>
+          <span class="chat-panel__skeleton-line"></span>
+        </span>
+        <span class="chat-panel__skeleton-time"></span>
+      </div>
+    `;
+    return row.repeat(6);
+  }
+
   private renderChatItems(
     chats: DisplayChat[],
     activeChat: DisplayChat | null,
@@ -85,7 +101,7 @@ export class ChatList {
     filter: ChatFilter,
   ): string {
     if (isLoading && chats.length === 0) {
-      return '';
+      return this.renderSkeletonRows();
     }
 
     const visibleChats = chats.filter((chat) => {
@@ -105,10 +121,21 @@ export class ChatList {
       return visibleChats.map((chat) => this.renderChatItem(chat, activeChat?.id ?? null)).join('');
     }
 
+    if (chats.length === 0) {
+      return `
+        <div class="chat-panel__notice">
+          <span class="chat-panel__notice-icon">${ChatsIcon}</span>
+          <h3>Начните первый разговор</h3>
+          <p>Найдите человека в контактах или создайте новый чат.</p>
+          ${Button({ text: 'Новый чат', mode: 'unstyled', className: 'chat-panel__notice-button', attrs: { 'data-new-chat-toggle': '' } })}
+        </div>
+      `;
+    }
+
     return `
       <div class="chat-panel__empty">
-        <p>${chats.length ? 'Ничего не найдено' : 'Список пока пуст'}</p>
-        <span>${chats.length ? 'Попробуйте другой фильтр' : 'Новые диалоги появятся здесь'}</span>
+        <p>Ничего не найдено</p>
+        <span>Попробуйте другой фильтр</span>
       </div>
     `;
   }
@@ -124,18 +151,35 @@ export class ChatList {
       pagination?: PaginationState;
       query?: string;
       results?: SidebarSearchResults;
+      networkError?: boolean;
     } = {},
   ): string {
     const filter = options.filter ?? 'all';
     const query = options.query ?? '';
-    const listContent = options.results
-      ? renderSidebarSearch(options.results)
-      : this.renderChatItems(chats, activeChat, isLoading, filter);
-    const pagination = query.trim() ? undefined : options.pagination;
+    const listContent = options.networkError
+      ? `
+        <div class="chat-panel__notice">
+          <span class="chat-panel__notice-icon">${ChatsIcon}</span>
+          <h3>Нет подключения к интернету</h3>
+          <p>Проверьте Wi-Fi или мобильную сеть и попробуйте ещё раз.</p>
+          ${Button({ text: 'Попробовать ещё раз', mode: 'unstyled', className: 'chat-panel__notice-button', attrs: { 'data-retry-connection': '' } })}
+        </div>
+      `
+      : options.results
+        ? renderSidebarSearch(options.results)
+        : this.renderChatItems(chats, activeChat, isLoading, filter);
+    const loadMoreButton =
+      !options.results && options.hasMore
+        ? Button({
+            text: 'Загрузить ещё',
+            mode: 'unstyled',
+            attrs: { 'data-chats-more': '' },
+          })
+        : '';
 
     return `
       <section class="chat-panel" aria-label="Список чатов">
-        ${this.renderHeader(isCreateMenuOpen)}
+        ${this.renderHeader(isCreateMenuOpen, Boolean(options.networkError))}
         <div class="chat-panel__tools">
           ${PanelSearch({ label: 'Поиск по пользователям, контактам, чатам и сообщениям', placeholder: 'Поиск', name: 'sidebar-search', value: query, maxLength: 200 })}
           ${query.trim() ? '' : this.renderFilters(filter)}

@@ -8,6 +8,7 @@ import { ProfileOverview } from '@/components/profile/ProfileOverview';
 import { ROUTES } from '@/constants/Routes';
 import { USING_MOCK } from '@/api/api.constants';
 import { UserProfilePageModel } from './UserProfilePage.model';
+import { bindCopyValue } from '@/helpers/CopyValue';
 import { escapeHtml } from '@/helpers/EscapeHtml';
 import { router } from '@/helpers/Router';
 import { user } from '@/store/User';
@@ -57,6 +58,7 @@ export class UserProfilePage extends Page {
 
   bindEvents(): void {
     this.layout.bindEvents();
+    bindCopyValue(this.container);
     this.container
       ?.querySelector('[data-user-profile-retry]')
       ?.addEventListener('click', this.loadProfile);

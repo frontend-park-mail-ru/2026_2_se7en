@@ -13,6 +13,23 @@
     }
   }
 
+  // Кнопка «Назад» - мобильный экран регистрации.
+  &__back {
+    @include flex-center;
+    @include size(40px);
+    margin-bottom: 1rem;
+    background: $gray-50;
+    border-radius: $radius-full;
+
+    @include media-lg {
+      display: none;
+    }
+  }
+
+  &__back-icon {
+    @include size(20px);
+  }
+
   &__title {
     margin-bottom: 0.25rem;
     font-size: 32px;

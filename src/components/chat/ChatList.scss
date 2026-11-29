@@ -1,5 +1,16 @@
 $chat-text-color: #142033;
 
+@keyframes chat-panel-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.45;
+  }
+}
+
 .chat-panel {
   position: relative;
   @include flex-column;
@@ -30,6 +41,10 @@ $chat-text-color: #142033;
     font-size: 11px;
     line-height: 14px;
     font-weight: 500;
+
+    &_error {
+      color: #9aa8ba;
+    }
   }
 
   &__new {
@@ -111,6 +126,99 @@ $chat-text-color: #142033;
       font-size: 12px;
       font-weight: 400;
     }
+  }
+
+  &__notice {
+    @include flex-column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    height: 100%;
+    padding: 0 24px;
+    text-align: center;
+
+    h3 {
+      color: $chat-text-color;
+      font-size: 20px;
+      line-height: 26px;
+      font-weight: 700;
+    }
+
+    p {
+      max-width: 260px;
+      margin-top: -4px;
+      color: #6c7b91;
+      font-size: 13px;
+      line-height: 18px;
+    }
+  }
+
+  &__notice-icon {
+    @include flex-center;
+    @include size(96px);
+    color: #142033;
+    background: #eaf3fb;
+    border-radius: 999px;
+
+    .icon {
+      width: 40px;
+      height: 40px;
+    }
+  }
+
+  &__notice-button {
+    height: 40px;
+    margin-top: 8px;
+    padding: 0 24px;
+    color: #fff;
+    background: #000;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+
+    &:hover {
+      background: #1d2531;
+    }
+  }
+
+  &__skeleton-row {
+    @include flex;
+    @include flex-align-center;
+    gap: 12px;
+    padding: 12px 8px;
+  }
+
+  &__skeleton-avatar {
+    flex: 0 0 48px;
+    @include size(48px);
+    background: #e8eff6;
+    border-radius: 999px;
+    animation: chat-panel-pulse 1.4s ease-in-out infinite;
+  }
+
+  &__skeleton-lines {
+    @include flex-column;
+    flex: 1;
+    gap: 8px;
+  }
+
+  &__skeleton-line {
+    height: 10px;
+    background: #e8eff6;
+    border-radius: 999px;
+    animation: chat-panel-pulse 1.4s ease-in-out infinite;
+
+    &_short {
+      width: 40%;
+    }
+  }
+
+  &__skeleton-time {
+    width: 28px;
+    height: 8px;
+    background: #e8eff6;
+    border-radius: 999px;
+    animation: chat-panel-pulse 1.4s ease-in-out infinite;
   }
 
   &__create-menu {

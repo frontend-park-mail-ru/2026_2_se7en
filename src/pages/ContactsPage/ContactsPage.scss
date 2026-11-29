@@ -38,21 +38,20 @@
   }
 }
 
-// Адаптация панелей для узких экранов.
-@media (max-width: 42rem) {
+// Мобильная версия: список во всю ширину, открытый чат заменяет список.
+@media (max-width: 700px) {
   .layout_contacts .contacts-list {
-    flex: 0 0 min(45%, 17.0625rem);
-    width: min(45%, 17.0625rem);
+    flex: 1 1 auto;
+    width: 100%;
+    padding-bottom: 72px;
   }
 
-  .contact-dialog {
-    &__placeholder {
-      padding: 0.5rem;
-    }
+  .layout_contacts-open .contacts-list {
+    display: none;
+  }
 
-    &__title {
-      font-size: 0.875rem;
-      line-height: 1.25rem;
-    }
+  .contacts-list__empty h3 {
+    font-size: 1.25rem;
+    line-height: 1.75rem;
   }
 }

@@ -129,7 +129,7 @@ export class ContactsPage extends Page {
       </main>
       ${PublicProfileModal(this.publicProfile)}
     `,
-      'layout_messenger layout_contacts',
+      `layout_messenger layout_contacts${this.model.activeContact.value ? ' layout_contacts-open' : ''}`,
     );
   }
 
@@ -289,6 +289,13 @@ export class ContactsPage extends Page {
       this.update();
       return;
     }
+    if (target.closest('[data-chat-back]')) {
+      this.model.activeContact.value = null;
+      this.messageDraft = '';
+      this.update();
+      return;
+    }
+
     if (target.closest('[data-confirm-delete]')) {
       void this.chatModel.deleteChat().then((result) => {
         if (result instanceof ApiError) {

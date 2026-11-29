@@ -252,6 +252,7 @@ export class ChatsPage extends Page {
       pagination: this.model.chatPagination.state.value,
       query: this.searchQuery,
       results: this.sidebarSearch?.results,
+      networkError: networkError && !chat,
     });
 
     if (chat && (['group-info', 'group-edit'] as ChatsView[]).includes(this.view)) {
@@ -678,7 +679,7 @@ export class ChatsPage extends Page {
       return;
     }
 
-    if (target.closest('#retry-connection-btn')) {
+    if (target.closest('[data-retry-connection]')) {
       eventBus.emit('chats:load');
       return;
     }
@@ -708,7 +709,7 @@ export class ChatsPage extends Page {
       return;
     }
 
-    if (target.closest('#new-chat-button')) {
+    if (target.closest('#new-chat-button, [data-new-chat-toggle]')) {
       this.createMenuOpen = !this.createMenuOpen;
       this.update();
       return;
