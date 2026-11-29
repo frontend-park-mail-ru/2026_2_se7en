@@ -79,7 +79,7 @@ export interface ChatMessage {
   user_id: string;
   chat_id: string;
   chat_name?: string;
-  reply_to_message_id?: string | null;
+  reply_to?: ChatMessageReply | null;
   sticker_id?: string | null;
   content?: string | null;
   type: MessageType;
@@ -89,6 +89,14 @@ export interface ChatMessage {
   deleted_for_me: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface ChatMessageReply {
+  id: string;
+  user_id?: string;
+  nickname?: string;
+  content?: string | null;
+  is_deleted?: boolean;
 }
 
 export interface ListMessagesResponse {
@@ -140,6 +148,11 @@ export interface Message {
     name: string;
     avatarUrl?: string;
     initials?: string;
+  };
+  replyTo?: {
+    id: string;
+    authorName: string;
+    text: string;
   };
   dateLabel?: string;
   canEdit?: boolean;

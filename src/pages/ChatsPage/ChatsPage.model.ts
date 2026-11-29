@@ -387,7 +387,7 @@ export class ChatsPageModel {
     this.finishMessageLoad();
   }
 
-  async sendMessage(content: string): Promise<ChatMessage | null> {
+  async sendMessage(content: string, replyToMessageId?: string): Promise<ChatMessage | null> {
     const id = this.selectedChatId;
     const text = content.trim();
 
@@ -399,7 +399,7 @@ export class ChatsPageModel {
     this.sending.value = true;
     this.sendError.value = '';
 
-    const result = await ChatsApi.sendMessage(id, text);
+    const result = await ChatsApi.sendMessage(id, text, replyToMessageId);
     this.sending.value = false;
     if (result instanceof ApiError) {
       this.sendError.value = result.message;
@@ -717,11 +717,16 @@ export class ChatsPageModel {
     if (this.selectedChatId === id) {
       this.removeRemoteTypingUser(message.user_id);
       const pagination = this.messagePagination.state.value;
-      if (
-        (!pagination.previous || pagination.pending === 'previous') &&
-        !this.pendingMessages.some((item) => item.id === message.id)
-      ) {
-        this.pendingMessages.unshift(message);
+      if (!pagination.previous || pagination.pending === 'previous') {
+        const pendingIndex = this.pendingMessages.findIndex((item) => item.id === message.id);
+        if (pendingIndex >= 0) {
+          this.pendingMessages[pendingIndex] = {
+            ...this.pendingMessages[pendingIndex],
+            ...message,
+          };
+        } else {
+          this.pendingMessages.unshift(message);
+        }
         if (this.pendingMessages.length > MESSAGES_PAGE_SIZE) this.pendingMessages.pop();
         if (!this.messagesLoading.value) this.flushMessages();
       }
@@ -753,20 +758,28 @@ export class ChatsPageModel {
   }
 
   private applyMessageUpdate(message: ChatMessage): void {
-    this.messageMutation.value = message;
-    if (message.is_deleted && this.firstUnreadId.value === message.id) {
+    const currentMessage =
+      this.selectedChatId === message.chat_id
+        ? this.messages.value.find((current) => current.id === message.id)
+        : undefined;
+    const updatedMessage = {
+      ...message,
+      reply_to: message.reply_to ?? currentMessage?.reply_to,
+    };
+    this.messageMutation.value = updatedMessage;
+    if (updatedMessage.is_deleted && this.firstUnreadId.value === updatedMessage.id) {
       this.firstUnreadId.value = undefined;
     }
     if (this.selectedChatId === message.chat_id) {
       this.messagePagination.updateItems((current) =>
-        current.id === message.id ? message : current,
+        current.id === message.id ? updatedMessage : this.updateReplyPreview(current, message),
       );
       this.pendingMessages = this.pendingMessages.map((current) =>
-        current.id === message.id ? message : current,
+        current.id === message.id ? updatedMessage : this.updateReplyPreview(current, message),
       );
     }
 
-    if (message.is_deleted) return;
+    if (updatedMessage.is_deleted) return;
     this.chatPagination.updateItems((chat) => {
       if (chat.id !== message.chat_id || chat.last_message?.id !== message.id) return chat;
       return {
@@ -784,6 +797,18 @@ export class ChatsPageModel {
         id: chat.id,
       };
     });
+  }
+
+  private updateReplyPreview(current: ChatMessage, updated: ChatMessage): ChatMessage {
+    if (current.reply_to?.id !== updated.id) return current;
+    return {
+      ...current,
+      reply_to: {
+        ...current.reply_to,
+        content: updated.is_deleted ? null : updated.content,
+        is_deleted: updated.is_deleted,
+      },
+    };
   }
 
   private handleSocketEvent(event: WsServerEvent): void {
@@ -832,7 +857,15 @@ export class ChatsPageModel {
         typeof payload.id === 'string' &&
         typeof payload.chat_id === 'string'
       ) {
-        this.acceptMessage(payload as ChatMessage);
+        const message = payload as ChatMessage;
+        this.acceptMessage(message);
+        if (message.reply_to?.id && !message.reply_to.nickname) {
+          if (this.messagePagination.state.value.pending) {
+            this.refreshAfterMessageLoad = true;
+          } else {
+            void this.loadMessages();
+          }
+        }
       }
       return;
     }

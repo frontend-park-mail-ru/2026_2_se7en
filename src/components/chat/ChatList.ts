@@ -155,6 +155,7 @@ export class ChatList {
     } = {},
   ): string {
     const filter = options.filter ?? 'all';
+    const pagination = options.pagination;
     const query = options.query ?? '';
     const listContent = options.networkError
       ? `
@@ -168,15 +169,6 @@ export class ChatList {
       : options.results
         ? renderSidebarSearch(options.results)
         : this.renderChatItems(chats, activeChat, isLoading, filter);
-    const loadMoreButton =
-      !options.results && options.hasMore
-        ? Button({
-            text: 'Загрузить ещё',
-            mode: 'unstyled',
-            attrs: { 'data-chats-more': '' },
-          })
-        : '';
-
     return `
       <section class="chat-panel" aria-label="Список чатов">
         ${this.renderHeader(isCreateMenuOpen, Boolean(options.networkError))}

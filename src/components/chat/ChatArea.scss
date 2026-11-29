@@ -349,6 +349,22 @@ $chat-area-author-avatar-size-mobile: 37px;
       align-items: flex-end;
       gap: 8px;
     }
+
+    &_reply-target .chat-area__message {
+      animation: message-reply-highlight 1.5s ease-out;
+    }
+
+    &_reply-target .chat-area__deleted-message {
+      animation: message-reply-highlight-deleted 1.5s ease-out;
+    }
+  }
+
+  &__message-row_outgoing.chat-area__message-row_reply-target .chat-area__message {
+    animation-name: message-reply-highlight-outgoing;
+  }
+
+  &__message-row_outgoing.chat-area__message-row_reply-target .chat-area__deleted-message {
+    animation-name: message-reply-highlight-deleted-outgoing;
   }
 
   &__message-actions,
@@ -425,6 +441,21 @@ $chat-area-author-avatar-size-mobile: 37px;
       align-items: flex-start;
       gap: 4px;
     }
+
+    &_reply {
+      @include flex-column;
+      align-items: stretch;
+      gap: 4px;
+    }
+  }
+
+  &__message_reply &__message-text {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  &__message_reply &__message-meta {
+    align-self: flex-end;
   }
 
   &__message-row_group &__message {
@@ -505,6 +536,49 @@ $chat-area-author-avatar-size-mobile: 37px;
     }
   }
 
+  &__reply-quote {
+    @include flex-column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    min-width: 0;
+    padding: 6px 8px;
+    color: inherit;
+    background: rgba(99, 164, 210, 0.12);
+    border-left: 3px solid #62a7d6;
+    border-radius: 4px;
+    text-align: left;
+  }
+
+  &__reply-quote-author {
+    @include truncate;
+    max-width: 100%;
+    color: #347eaf;
+    font-size: 10px;
+    font-weight: 600;
+  }
+
+  &__reply-quote-text {
+    display: -webkit-box;
+    overflow: hidden;
+    max-width: 100%;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 11px;
+    line-height: 1.35;
+    opacity: 0.82;
+    @include wrap-long-words;
+  }
+
+  &__message_outgoing &__reply-quote {
+    background: rgba(255, 255, 255, 0.12);
+    border-left-color: #9dc9e7;
+  }
+
+  &__message_outgoing &__reply-quote-author {
+    color: #c4e3fb;
+  }
+
   &__message-meta {
     @include flex;
     flex: 0 0 auto;
@@ -558,6 +632,85 @@ $chat-area-author-avatar-size-mobile: 37px;
     padding: 12px 24px;
     background: #fff;
     border-top: 1px solid #ecf2f7;
+  }
+
+  &__composer_reply {
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: 42px minmax(0, 1fr) 44px;
+    gap: 8px;
+  }
+
+  &__replying-to {
+    @include flex;
+    grid-column: 2 / -1;
+    grid-row: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 7px 10px;
+    background: #f2f7fb;
+    border-left: 3px solid #62a7d6;
+    border-radius: 8px;
+  }
+
+  &__reply-jump {
+    display: grid;
+    grid-column: 1;
+    grid-row: 1;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    align-self: center;
+    color: #9aa8ba;
+    cursor: pointer;
+  }
+
+  &__replying-to-copy {
+    @include flex-column;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+
+    strong {
+      @include truncate;
+      color: #347eaf;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    span {
+      @include truncate;
+      color: #52657a;
+      font-size: 11px;
+    }
+  }
+
+  &__reply-cancel {
+    display: grid;
+    flex: 0 0 24px;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    color: #7e8da2;
+    font-size: 20px;
+    line-height: 1;
+  }
+
+  &__composer_reply &__attach {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  &__composer_reply &__input-wrap {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  &__composer_reply &__send {
+    grid-column: 3;
+    grid-row: 2;
   }
 
   &__composer_edit {
@@ -879,6 +1032,16 @@ $chat-area-author-avatar-size-mobile: 37px;
       padding: 10px 10px;
     }
 
+    &__composer_reply {
+      grid-template-columns: 36px minmax(0, 1fr) 44px;
+      padding: 10px 10px;
+    }
+
+    &__reply-jump {
+      width: 36px;
+      height: 36px;
+    }
+
     &__attach {
       flex-basis: 36px;
       width: 36px;
@@ -951,5 +1114,49 @@ $chat-area-author-avatar-size-mobile: 37px;
         height: 42px;
       }
     }
+  }
+}
+
+@keyframes message-reply-highlight {
+  0%,
+  65% {
+    background-color: #d9efff;
+  }
+
+  100% {
+    background-color: #fff;
+  }
+}
+
+@keyframes message-reply-highlight-outgoing {
+  0%,
+  65% {
+    background-color: #3a566b;
+  }
+
+  100% {
+    background-color: #000;
+  }
+}
+
+@keyframes message-reply-highlight-deleted {
+  0%,
+  65% {
+    background-color: #d9efff;
+  }
+
+  100% {
+    background-color: #edf2f7;
+  }
+}
+
+@keyframes message-reply-highlight-deleted-outgoing {
+  0%,
+  65% {
+    background-color: #3a566b;
+  }
+
+  100% {
+    background-color: #edf2f7;
   }
 }

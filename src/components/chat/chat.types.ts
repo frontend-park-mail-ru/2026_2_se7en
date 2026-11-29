@@ -15,6 +15,12 @@ export interface MessageDeleteView {
   scope?: MessageDeleteScope;
 }
 
+export interface MessageReplyView {
+  id: string;
+  authorName: string;
+  text: string;
+}
+
 /** Настройки отображения области диалога. */
 export interface ChatAreaOptions {
   searchQuery?: string;
@@ -26,6 +32,7 @@ export interface ChatAreaOptions {
   sendError?: string;
   sending?: boolean;
   draft?: string;
+  replyingTo?: MessageReplyView;
   dateLabel?: string;
   messagePagination?: PaginationState;
   firstUnreadId?: string;
@@ -41,6 +48,7 @@ export interface ChatAreaOptions {
   messageEdit?: MessageEditView;
   messageDelete?: MessageDeleteView;
   messageActionPending?: boolean;
+  replyTargetId?: string;
 }
 
 /** Доступные фильтры списка чатов. */
