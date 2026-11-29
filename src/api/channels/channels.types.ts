@@ -31,6 +31,7 @@ export interface ChannelSubscriber {
 export interface CreateChannelRequest {
   name: string;
   description?: string;
+  icon_url?: string | null;
   is_public: boolean;
   publish_policy: ChannelPublishPolicy;
   comments_enabled: boolean;
@@ -42,6 +43,7 @@ export interface CreateChannelRequest {
 export interface UpdateChannelRequest {
   name: string;
   description: string | null;
+  icon_url?: string | null;
   is_public: boolean;
   publish_policy: ChannelPublishPolicy;
   comments_enabled: boolean;

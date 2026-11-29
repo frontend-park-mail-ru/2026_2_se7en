@@ -302,7 +302,11 @@ export class ChatArea {
             <div class="chat-area__menu" role="menu">
               ${
                 isChannel
-                  ? ''
+                  ? Button({
+                      text: 'Информация о канале',
+                      mode: 'unstyled',
+                      attrs: { role: 'menuitem', 'data-channel-info': '' },
+                    })
                   : Button({
                       text: 'Информация о группе',
                       mode: 'unstyled',

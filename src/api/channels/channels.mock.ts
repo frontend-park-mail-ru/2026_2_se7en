@@ -22,6 +22,7 @@ interface MockChannel {
   id: string;
   name: string;
   description: string;
+  iconUrl?: string | null;
   slug: string;
   subscribers: number;
   isPublic: boolean;
@@ -158,6 +159,7 @@ export function toMockChannelChat(channel: MockChannel): Chat {
     type: 'channel',
     name: channel.name,
     description: channel.description,
+    icon_url: channel.iconUrl ?? null,
     members_count: channel.subscribers,
     unread_count: channel.isSubscribed ? channel.unreadCount : 0,
     last_message: lastPost ? { content: lastPost.content, created_at: lastPost.createdAt } : null,
@@ -201,6 +203,7 @@ export function createMockChannel(payload: CreateChannelRequest): MockChannel {
     id: `channel-${nextNumber}`,
     name: payload.name,
     description: payload.description ?? '',
+    iconUrl: payload.icon_url ?? null,
     slug:
       payload.name
         .toLowerCase()
@@ -224,6 +227,7 @@ export function createMockChannel(payload: CreateChannelRequest): MockChannel {
 export function updateMockChannel(channel: MockChannel, payload: UpdateChannelRequest): void {
   channel.name = payload.name;
   channel.description = payload.description ?? '';
+  channel.iconUrl = payload.icon_url ?? null;
   channel.isPublic = payload.is_public;
   channel.publishPolicy = payload.publish_policy;
   channel.commentsEnabled = payload.comments_enabled;
