@@ -63,6 +63,7 @@ export interface ContactPickerView {
 export interface GroupMemberView {
   id: string;
   name: string;
+  nickname?: string;
   initials: string;
   avatarUrl?: string;
   status: string;

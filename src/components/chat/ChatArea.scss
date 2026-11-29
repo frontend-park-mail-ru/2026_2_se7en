@@ -1,3 +1,6 @@
+$chat-area-author-avatar-size: 43px;
+$chat-area-author-avatar-size-mobile: 37px;
+
 .chat-area {
   position: relative;
   @include flex;
@@ -341,6 +344,11 @@
     &_outgoing {
       justify-content: flex-end;
     }
+
+    &_group {
+      align-items: flex-end;
+      gap: 8px;
+    }
   }
 
   &__message-actions,
@@ -419,6 +427,38 @@
     }
   }
 
+  &__message-row_group &__message {
+    max-width: min(360px, calc(78% - #{$chat-area-author-avatar-size} - 8px));
+  }
+
+  &__message-author-avatar {
+    display: grid;
+    flex: 0 0 $chat-area-author-avatar-size;
+    place-items: center;
+    width: $chat-area-author-avatar-size;
+    height: $chat-area-author-avatar-size;
+    overflow: hidden;
+    padding: 0;
+    color: #35516f;
+    background: #e8f3ff;
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #78b8f1;
+      outline-offset: 2px;
+    }
+  }
+
   .chat-area__message-row_context-open &__message {
     background: #f0f3f6;
   }
@@ -437,10 +477,32 @@
 
   &__message-author {
     @include truncate;
+    align-self: flex-start;
+    padding: 0;
     max-width: 100%;
     color: #6c7b91;
-    font-size: 11px;
+    background: transparent;
+    border: 0;
+    font-size: 13px;
     font-weight: 500;
+    line-height: 1.45;
+    text-align: left;
+    text-decoration: none;
+  }
+
+  button.chat-area__message-author {
+    cursor: pointer;
+
+    &:hover {
+      color: #246da7;
+      text-decoration: none;
+    }
+
+    &:focus-visible {
+      border-radius: 2px;
+      outline: 2px solid #78b8f1;
+      outline-offset: 2px;
+    }
   }
 
   &__message-meta {
@@ -787,6 +849,21 @@
     &__message {
       max-width: 78%;
       padding: 10px 10px 7px;
+    }
+
+    &__message-row_group {
+      gap: 6px;
+    }
+
+    &__message-row_group &__message {
+      max-width: min(360px, calc(78% - #{$chat-area-author-avatar-size-mobile} - 6px));
+    }
+
+    &__message-author-avatar {
+      flex-basis: $chat-area-author-avatar-size-mobile;
+      width: $chat-area-author-avatar-size-mobile;
+      height: $chat-area-author-avatar-size-mobile;
+      font-size: 12px;
     }
 
     &__message-actions {
