@@ -498,6 +498,49 @@
     border-top: 1px solid #ecf2f7;
   }
 
+  // Нижняя панель канала: публикация / звук / подписка.
+  &__channel-bar {
+    @include flex;
+    flex: 0 0 82px;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 24px;
+    background: #fff;
+    border-top: 1px solid #ecf2f7;
+  }
+
+  &__channel-hint {
+    flex: 1;
+    color: #6c7b91;
+    font-size: 13px;
+  }
+
+  &__channel-action {
+    flex: 1;
+    height: 44px;
+    color: #fff;
+    background: #000;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      background: #1d2531;
+    }
+  }
+
+  &__message-views {
+    @include flex;
+    @include flex-align-center;
+    gap: 3px;
+
+    .icon {
+      width: 12px;
+      height: 12px;
+    }
+  }
+
   &__composer_edit {
     display: grid;
     flex: 0 0 auto;

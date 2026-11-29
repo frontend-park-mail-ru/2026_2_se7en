@@ -5,4 +5,5 @@ export const USING_MOCK = {
   CHATS: false,
   PROFILE: false,
   CONTACTS: false,
+  CHANNELS: true,
 };
