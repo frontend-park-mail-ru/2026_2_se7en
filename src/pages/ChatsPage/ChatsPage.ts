@@ -143,6 +143,7 @@ export class ChatsPage extends Page {
     commentsEnabled: true,
   };
   private channelAvatarObjectUrl: string | null = null;
+  private channelAvatarFile: File | null = null;
   private channelSubscribers: ChannelSubscriber[] = [];
   private channelSubscriberQuery = '';
 
@@ -896,6 +897,7 @@ export class ChatsPage extends Page {
         URL.revokeObjectURL(this.channelAvatarObjectUrl);
       }
       this.channelAvatarObjectUrl = null;
+      this.channelAvatarFile = null;
       this.channelForm = { isPublic: true, publishPolicy: 'creator', commentsEnabled: true };
       this.view = 'channel-create';
       this.update();
@@ -1202,6 +1204,7 @@ export class ChatsPage extends Page {
         URL.revokeObjectURL(this.channelAvatarObjectUrl);
       }
       this.channelAvatarObjectUrl = null;
+      this.channelAvatarFile = null;
       this.update();
       return;
     }
@@ -1439,6 +1442,7 @@ export class ChatsPage extends Page {
         URL.revokeObjectURL(this.channelAvatarObjectUrl);
       }
       this.channelAvatarObjectUrl = file ? URL.createObjectURL(file) : null;
+      this.channelAvatarFile = file;
       this.channelForm.avatarUrl = this.channelAvatarObjectUrl ?? undefined;
       this.channelForm.avatarFileName = file?.name;
       this.channelForm.avatarError = avatarError;
@@ -1561,14 +1565,23 @@ export class ChatsPage extends Page {
         };
         this.model.chats.value = sortChatsByLastMessage([...this.model.chats.value, merged]);
         this.channelForm = { isPublic: true, publishPolicy: 'creator', commentsEnabled: true };
+        const avatarFile = this.channelAvatarFile;
         if (this.channelAvatarObjectUrl) {
           URL.revokeObjectURL(this.channelAvatarObjectUrl);
         }
         this.channelAvatarObjectUrl = null;
+        this.channelAvatarFile = null;
         this.view = 'chat';
         this.update();
         void this.model.selectChat(merged.id ?? '');
         eventBus.emit('snackbar:show', { text: 'Канал создан', type: 'success' });
+        if (avatarFile && merged.id) {
+          void ChannelsApi.uploadChannelAvatar(merged.id, avatarFile).then((avatarResult) => {
+            if (!(avatarResult instanceof ApiError)) {
+              this.mergeChannelDetail(avatarResult.data);
+            }
+          });
+        }
       });
       return;
     }
@@ -1609,6 +1622,19 @@ export class ChatsPage extends Page {
         this.channelForm = { ...this.channelForm, submitting: false };
         this.mergeChannelDetail(result.data);
         eventBus.emit('snackbar:show', { text: 'Изменения сохранены', type: 'success' });
+        const avatarFile = this.channelAvatarFile;
+        if (avatarFile && (chat.id ?? '')) {
+          void ChannelsApi.uploadChannelAvatar(chat.id ?? '', avatarFile).then((avatarResult) => {
+            if (!(avatarResult instanceof ApiError)) {
+              this.mergeChannelDetail(avatarResult.data);
+            }
+          });
+        }
+        if (this.channelAvatarObjectUrl) {
+          URL.revokeObjectURL(this.channelAvatarObjectUrl);
+        }
+        this.channelAvatarObjectUrl = null;
+        this.channelAvatarFile = null;
       });
       return;
     }

@@ -6,7 +6,6 @@ import type { PageDirection } from '@/helpers/PagedWindow.ts';
 import { PagedWindow } from '@/helpers/PagedWindow.ts';
 import { STATUSES } from '@/constants/Statuses.ts';
 import { Signal } from '@/reactive/Signal.ts';
-import { USING_MOCK } from '@/api/api.constants.ts';
 import { WebSocketApi } from '@/api/ws/WebSocketApi.ts';
 import type { WsServerEvent } from '@/api/ws/ws.types.ts';
 import { debugError } from '@/helpers/DebugError.ts';
@@ -23,11 +22,9 @@ import type {
 } from '@/api/chats/chats.types.ts';
 import { REMOTE_TYPING_TIMEOUT_MS, TYPING_IDLE_MS } from './chats.constants.ts';
 import { sortChatsByLastMessage, toDisplayChat } from '@/helpers/chat.ts';
-
 const CHATS_PAGE_SIZE = 20;
 const MESSAGES_PAGE_SIZE = 50;
 type ChatCursor = { after_time: string; after_id: string };
-
 export class ChatsPageModel {
   readonly chats = new Signal<DisplayChat[]>([]);
   readonly activeChat = new Signal<DisplayChat | null>(null);
@@ -48,7 +45,6 @@ export class ChatsPageModel {
   readonly messagePagination = new PagedWindow<ChatMessage, MessageCursor>((cursor) =>
     this.fetchMessages(cursor),
   );
-
   private selectedChatId: string | null = null;
   private selectionVersion = 0;
   private dialogRequestVersion = 0;
@@ -62,13 +58,11 @@ export class ChatsPageModel {
   readonly chatPagination = new PagedWindow<DisplayChat & { id: string }, ChatCursor>((cursor) =>
     this.fetchChats(cursor, this.chatFilter, this.chatListVersion),
   );
-
   private activityTimer: number | null = null;
   private presenceTimer: number | null = null;
   private localTypingChatId: string | null = null;
   private localTypingTimer: number | null = null;
   private readonly remoteTypingTimers = new Map<string, number>();
-
   private readonly socket = new WebSocketApi(
     (event) => this.handleSocketEvent(event),
     (error) => debugError(`WebSocket: ${String(error)}`),
@@ -78,10 +72,8 @@ export class ChatsPageModel {
       }
     },
   );
-
   private readonly offLoad: () => void;
   private readonly offSelect: () => void;
-
   constructor() {
     this.messagePagination.items.subscribe(() => {
       this.messages.value = [...this.messagePagination.items.value].reverse();
@@ -94,12 +86,10 @@ export class ChatsPageModel {
     this.offLoad = eventBus.on('chats:load', () => {
       void this.loadChats(true);
     });
-
     this.offSelect = eventBus.on('chats:select', ({ id }) => {
       void this.selectChat(id);
     });
   }
-
   start(loadInitially = true): void {
     this.socket.connect();
     if (loadInitially) void this.loadChats(true);
@@ -107,7 +97,6 @@ export class ChatsPageModel {
       if (!document.hidden) void this.loadChats(false);
     }, 10000);
   }
-
   destroy(): void {
     this.destroyed = true;
     window.clearInterval(this.presenceTimer ?? undefined);
@@ -123,16 +112,15 @@ export class ChatsPageModel {
     this.offSelect();
     this.socket.disconnect();
   }
-
   searchMessages(chatId: string, query: string, before?: string) {
     return ChatsApi.getMessages(chatId, before, query);
   }
-
   private async fetchChats(cursor: ChatCursor | null, filter: ChatFilter, version: number) {
     const items: (DisplayChat & { id: string })[] = [];
-    const type = filter === 'dialog' || filter === 'group' ? filter : undefined;
+    // Каналы приходят из общего списка чатов бэкенда (type=channel).
+    const type =
+      filter === 'dialog' || filter === 'group' || filter === 'channel' ? filter : undefined;
     do {
-      if (filter === 'channel') break;
       const response = await ChatsApi.getChats({
         ...cursor,
         type,
@@ -140,7 +128,6 @@ export class ChatsPageModel {
       });
       if (response instanceof ApiError) return response;
       if (version !== this.chatListVersion) return { items: [], next: null };
-
       for (const chat of response.data?.items ?? []) {
         if (!chat.id || (filter === 'unread' && !chat.unread_count)) continue;
         items.push({ ...toDisplayChat(chat), id: chat.id });
@@ -150,24 +137,22 @@ export class ChatsPageModel {
           ? { after_time: response.data.next_after_time, after_id: response.data.next_after_id }
           : null;
     } while (filter === 'unread' && cursor && items.length < CHATS_PAGE_SIZE);
-
-    // Мок-каналы (для интеграции с бекендом здесь изменить).
-    if (USING_MOCK.CHANNELS) {
-      const channels = await ChannelsApi.getChannels();
-      if (version !== this.chatListVersion) return { items: [], next: null };
-      if (!(channels instanceof ApiError)) {
-        for (const chat of channels.data?.items ?? []) {
-          if (!chat.id) continue;
-          if (filter === 'dialog' || filter === 'group') continue;
-          if (filter === 'unread' && !chat.unread_count) continue;
-          if (filter === 'channel' && chat.type !== 'channel') continue;
-          items.push({ ...toDisplayChat(chat), id: chat.id });
-        }
-      }
-    }
+    // // Мок-каналы — использовались до перехода на реальный бэкенд.
+    // if (USING_MOCK.CHANNELS) {
+    //   const channels = await ChannelsApi.getChannels();
+    //   if (version !== this.chatListVersion) return { items: [], next: null };
+    //   if (!(channels instanceof ApiError)) {
+    //     for (const chat of channels.data?.items ?? []) {
+    //       if (!chat.id) continue;
+    //       if (filter === 'dialog' || filter === 'group') continue;
+    //       if (filter === 'unread' && !chat.unread_count) continue;
+    //       if (filter === 'channel' && chat.type !== 'channel') continue;
+    //       items.push({ ...toDisplayChat(chat), id: chat.id });
+    //     }
+    //   }
+    // }
     return { items, next: cursor };
   }
-
   setChatFilter(filter: ChatFilter): void {
     if (filter === this.chatFilter) return;
     this.chatFilter = filter;
@@ -176,7 +161,6 @@ export class ChatsPageModel {
     this.chatPagination.reset();
     void this.loadChats(true);
   }
-
   async loadChats(showLoading = false): Promise<void> {
     if (this.destroyed) return;
     if (this.chatPagination.state.value.pending) {
@@ -186,7 +170,6 @@ export class ChatsPageModel {
     const version = this.chatListVersion;
     if (showLoading) this.isLoading.value = true;
     this.hasNetworkError.value = false;
-
     const response = await this.chatPagination.load('refresh');
     if (version !== this.chatListVersion) return;
     if (response instanceof ApiError && response.status !== STATUSES.UNAUTHORIZED) {
@@ -196,22 +179,18 @@ export class ChatsPageModel {
         debugError(response.message);
       }
     }
-
     this.isLoading.value = false;
     await this.flushChatsRefresh();
   }
-
   async loadMoreChats(direction: PageDirection): Promise<void> {
     await this.chatPagination.load(direction);
     await this.flushChatsRefresh();
   }
-
   private async flushChatsRefresh(): Promise<void> {
     if (!this.pendingChatsRefresh || this.chatPagination.state.value.pending) return;
     this.pendingChatsRefresh = false;
     await this.loadChats();
   }
-
   async selectChat(id: string, messageId?: string): Promise<boolean> {
     if (this.selectedChatId !== id) {
       this.stopTyping();
@@ -219,7 +198,6 @@ export class ChatsPageModel {
     }
     this.selectedChatId = id;
     const version = ++this.selectionVersion;
-
     this.activeChat.value = this.chats.value.find((chat) => chat.id === id) ?? null;
     this.role.value = null;
     this.resetMessages(!messageId);
@@ -227,19 +205,15 @@ export class ChatsPageModel {
     this.messagesError.value = '';
     this.membersError.value = '';
     this.sendError.value = '';
-
     this.messagesLoading.value = true;
-
     if (this.chats.value.find((chat) => chat.id === id)?.type === 'channel') {
       const detail = await ChannelsApi.getChannelDetail(id);
       if (version !== this.selectionVersion) return false;
-
       if (detail instanceof ApiError) {
         this.messagesError.value = detail.message;
         this.messagesLoading.value = false;
         return false;
       }
-
       const existing = this.chats.value.find((chat) => chat.id === id);
       this.activeChat.value = {
         ...toDisplayChat({ ...existing, ...detail.data.chat }),
@@ -257,23 +231,18 @@ export class ChatsPageModel {
           : detail.data.role === 'subscriber'
             ? 'member'
             : null;
-
       await this.loadChannelPosts(id, version);
       return true;
     }
-
     const detail = await ChatsApi.getChat(id);
-
     if (version !== this.selectionVersion) {
       return false;
     }
-
     if (detail instanceof ApiError) {
       this.messagesError.value = detail.message;
       this.messagesLoading.value = false;
       return false;
     }
-
     if (detail.data?.chat) {
       const existing = this.chats.value.find((chat) => chat.id === id);
       this.activeChat.value = toDisplayChat({
@@ -282,10 +251,8 @@ export class ChatsPageModel {
       });
       this.role.value = detail.data.role;
     }
-
     this.socket.subscribe(id);
     await Promise.all([this.loadMessages(id, version), this.loadMembers(id, version)]);
-
     if (messageId && version === this.selectionVersion) {
       while (
         !this.messages.value.some((message) => message.id === messageId) &&
@@ -299,13 +266,11 @@ export class ChatsPageModel {
         }
       }
     }
-
     return (
       version === this.selectionVersion &&
       (!messageId || this.messages.value.some((message) => message.id === messageId))
     );
   }
-
   private async fetchMessages(cursor: MessageCursor | null) {
     const id = this.selectedChatId!;
     const version = this.selectionVersion;
@@ -318,7 +283,6 @@ export class ChatsPageModel {
       result = await ChatsApi.getMessages(id);
     }
     if (result instanceof ApiError) return result;
-
     const items = result.data?.items ?? [];
     const firstUnreadId = result.data?.first_unread_id;
     if (firstUnreadId && version === this.selectionVersion)
@@ -337,14 +301,12 @@ export class ChatsPageModel {
       previous: cursor?.before && items.length ? { after: items[0].id } : null,
     };
   }
-
   private resetMessages(fromUnread = false): void {
     this.pendingMessages = [];
     this.refreshAfterMessageLoad = false;
     this.firstUnreadId.value = undefined;
     this.messagePagination.reset(fromUnread ? { from_unread: true } : null);
   }
-
   async loadLatestMessages(): Promise<void> {
     if (this.activeChat.value?.type === 'channel') return;
     const pagination = this.messagePagination.state.value;
@@ -353,7 +315,6 @@ export class ChatsPageModel {
     this.resetMessages();
     await this.loadMessages();
   }
-
   async loadMessages(id = this.selectedChatId, version = this.selectionVersion): Promise<void> {
     if (this.chats.value.find((chat) => chat.id === id)?.type === 'channel') {
       await this.loadChannelPosts(id, version);
@@ -362,15 +323,12 @@ export class ChatsPageModel {
     if (!id || this.messagePagination.state.value.pending) return;
     this.messagesLoading.value = true;
     this.messagesError.value = '';
-
     const result = await this.messagePagination.load('refresh');
     if (version !== this.selectionVersion) return;
-
     if (result instanceof ApiError) this.messagesError.value = result.message;
     this.messagesLoading.value = false;
     this.finishMessageLoad();
   }
-
   async loadMoreMessages(direction: PageDirection): Promise<void> {
     if (this.activeChat.value?.type === 'channel') return;
     if (!this.selectedChatId || this.messagesLoading.value) return;
@@ -378,22 +336,29 @@ export class ChatsPageModel {
     await this.messagePagination.load(direction);
     if (version === this.selectionVersion) this.finishMessageLoad();
   }
-
   /** Загружает публикации мок-канала в общий список сообщений. */
   private async loadChannelPosts(id: string, version: number): Promise<void> {
     const result = await ChannelsApi.getChannelPosts(id);
     if (version !== this.selectionVersion) return;
-
     if (result instanceof ApiError) {
       this.messagesError.value = result.message;
       this.messagesLoading.value = false;
       return;
     }
-
+    // Канал просмотрен — отмечаем прочитанным на бэкенде и убираем бейдж.
+    if (result.data.items.length) {
+      const lastPostId = result.data.items[result.data.items.length - 1].id;
+      const firstUnreadId = result.data.first_unread_id;
+      if (firstUnreadId && lastPostId) {
+        void ChannelsApi.markRead(id, lastPostId);
+      }
+      this.chatPagination.updateItems((chat) =>
+        chat.id === id && chat.unreadCount ? { ...chat, unreadCount: 0 } : chat,
+      );
+    }
     this.messages.value = result.data.items;
     this.messagesLoading.value = false;
   }
-
   private finishMessageLoad(): void {
     this.flushMessages();
     this.clearUnreadDivider();
@@ -401,7 +366,6 @@ export class ChatsPageModel {
     this.refreshAfterMessageLoad = false;
     void this.refreshMessages();
   }
-
   private flushMessages(): void {
     if (this.messagePagination.state.value.pending) return;
     this.messagePagination.prependRecent(
@@ -412,34 +376,27 @@ export class ChatsPageModel {
     );
     this.pendingMessages = [];
   }
-
   async loadMembers(id = this.selectedChatId, version = this.selectionVersion): Promise<void> {
     if (!id) {
       return;
     }
-
     this.membersLoading.value = true;
     this.membersError.value = '';
-
     const result = await ChatsApi.getMembers(id);
     if (version !== this.selectionVersion) {
       return;
     }
-
     if (result instanceof ApiError) {
       this.membersError.value = result.message;
     } else {
       this.members.value = result.data?.items ?? [];
     }
-
     this.membersLoading.value = false;
   }
-
   private async reconcileAfterReconnect(): Promise<void> {
     await this.loadChats(false);
     await this.refreshMessages();
   }
-
   private async refreshMessages(): Promise<void> {
     if (this.destroyed || !this.selectedChatId || this.messagePagination.state.value.previous)
       return;
@@ -452,46 +409,37 @@ export class ChatsPageModel {
       await this.loadMessages();
       return;
     }
-
     const version = this.selectionVersion;
     const result = await this.messagePagination.load('refresh');
     if (version !== this.selectionVersion) return;
     if (result instanceof ApiError) debugError(result.message);
     this.finishMessageLoad();
   }
-
   async sendMessage(content: string): Promise<ChatMessage | null> {
     const id = this.selectedChatId;
     const text = content.trim();
-
     if (!id || !text || this.sending.value) {
       return null;
     }
-
     this.stopTyping();
     this.sending.value = true;
     this.sendError.value = '';
-
     const result = await ChatsApi.sendMessage(id, text);
     this.sending.value = false;
     if (result instanceof ApiError) {
       this.sendError.value = result.message;
       return null;
     }
-
     if (result.data) {
       this.acceptMessage(result.data);
     }
     return result.data ?? null;
   }
-
   async updateMessage(messageId: string, content: string): Promise<ApiResult<ChatMessage> | null> {
     const chatId = this.selectedChatId;
     if (!chatId) return null;
-
     const current = this.messages.value.find((message) => message.id === messageId);
     if (current?.content === content) return null;
-
     const result = await ChatsApi.updateMessage(chatId, messageId, content);
     if (!(result instanceof ApiError) && result.data) {
       this.applyMessageUpdate(result.data);
@@ -499,14 +447,12 @@ export class ChatsPageModel {
     }
     return result;
   }
-
   async deleteMessage(
     messageId: string,
     scope: MessageDeleteScope,
   ): Promise<ApiResult<ChatMessage> | null> {
     const chatId = this.selectedChatId;
     if (!chatId) return null;
-
     const result = await ChatsApi.deleteMessage(chatId, messageId, scope);
     if (!(result instanceof ApiError) && result.data) {
       this.applyMessageUpdate(result.data);
@@ -514,47 +460,39 @@ export class ChatsPageModel {
     }
     return result;
   }
-
   updateTyping(value: string): void {
     const chatId = this.selectedChatId;
     if (!chatId || !value.trim()) {
       this.stopTyping();
       return;
     }
-
     if (this.localTypingChatId !== chatId) {
       this.stopTyping();
       if (this.socket.send({ type: 'typing.start', chat_id: chatId })) {
         this.localTypingChatId = chatId;
       }
     }
-
     window.clearTimeout(this.localTypingTimer ?? undefined);
     this.localTypingTimer = window.setTimeout(() => this.stopTyping(), TYPING_IDLE_MS);
   }
-
   stopTyping(): void {
     window.clearTimeout(this.localTypingTimer ?? undefined);
     this.localTypingTimer = null;
-
     const chatId = this.localTypingChatId;
     this.localTypingChatId = null;
     if (chatId) {
       this.socket.send({ type: 'typing.stop', chat_id: chatId });
     }
   }
-
   private removeRemoteTypingUser(userId: string): void {
     const timer = this.remoteTypingTimers.get(userId);
     if (timer === undefined) {
       return;
     }
-
     window.clearTimeout(timer);
     this.remoteTypingTimers.delete(userId);
     this.typingUsers.value = this.typingUsers.value.filter((id) => id !== userId);
   }
-
   private clearRemoteTyping(): void {
     for (const timer of this.remoteTypingTimers.values()) window.clearTimeout(timer);
     this.remoteTypingTimers.clear();
@@ -562,7 +500,6 @@ export class ChatsPageModel {
       this.typingUsers.value = [];
     }
   }
-
   async createDialog(peerId: string): Promise<ApiResult<ChatDetailResponse>> {
     const requestVersion = ++this.dialogRequestVersion;
     const result = await ChatsApi.createDialog(peerId);
@@ -574,7 +511,6 @@ export class ChatsPageModel {
     }
     return result;
   }
-
   async addMembers(ids: string[]): Promise<string[]> {
     const id = this.selectedChatId;
     if (!id) return ['Чат не выбран'];
@@ -586,14 +522,12 @@ export class ChatsPageModel {
     await Promise.all([this.loadMembers(id), this.loadChats(false)]);
     return errors;
   }
-
   async updateMemberRole(
     userId: string,
     role: 'admin' | 'member',
   ): Promise<ApiResult<ChatMember> | null> {
     const chatId = this.selectedChatId;
     if (!chatId) return null;
-
     const result = await ChatsApi.updateMemberRole(chatId, userId, role);
     if (result.success) {
       this.members.value = this.members.value.map((member) =>
@@ -603,7 +537,6 @@ export class ChatsPageModel {
     }
     return result;
   }
-
   async uploadGroupAvatar(file: File): Promise<ApiResult<ChatDetailResponse> | null> {
     const id = this.selectedChatId;
     if (!id) return null;
@@ -611,7 +544,6 @@ export class ChatsPageModel {
     if (result.success) await this.loadChats(false);
     return result;
   }
-
   async createGroup(
     name: string,
     description: string,
@@ -622,15 +554,12 @@ export class ChatsPageModel {
       description: description || undefined,
       members,
     });
-
     if (result.success && result.data?.chat?.id) {
       await this.loadChats(false);
       await this.selectChat(result.data.chat.id);
     }
-
     return result;
   }
-
   async updateGroup(
     name: string,
     description: string,
@@ -639,60 +568,50 @@ export class ChatsPageModel {
     if (!id) {
       return null;
     }
-
     const result = await ChatsApi.updateGroup(id, {
       name,
       description: description || null,
       set_description: true,
     });
-
     if (result.success) {
       await this.loadChats(false);
       await this.selectChat(id);
     }
-
     return result;
   }
-
   async deleteChat(): Promise<ApiResult<void> | null> {
     const id = this.selectedChatId;
     if (!id) {
       return null;
     }
-
     const result = await ChatsApi.deleteChat(id);
     if (result.success) {
       this.removeCurrentChat();
     }
     return result;
   }
-
   async leaveGroup(): Promise<ApiResult<void> | null> {
     const id = this.selectedChatId;
     if (!id) {
       return null;
     }
-
     const result = await ChatsApi.leaveGroup(id);
     if (result.success) {
       this.removeCurrentChat();
     }
     return result;
   }
-
   async removeMember(userId: string): Promise<ApiResult<void> | null> {
     const id = this.selectedChatId;
     if (!id) {
       return null;
     }
-
     const result = await ChatsApi.removeMember(id, userId);
     if (result.success) {
       await Promise.all([this.loadMembers(id), this.loadChats(false)]);
     }
     return result;
   }
-
   private removeCurrentChat(): void {
     this.stopTyping();
     this.clearRemoteTyping();
@@ -701,7 +620,6 @@ export class ChatsPageModel {
       this.socket.unsubscribe(id);
       this.chatPagination.updateItems((chat) => (chat.id === id ? null : chat));
     }
-
     this.selectedChatId = null;
     this.selectionVersion += 1;
     this.activeChat.value = null;
@@ -709,18 +627,15 @@ export class ChatsPageModel {
     this.resetMessages();
     this.members.value = [];
   }
-
   markVisibleMessageRead(messageId: string): void {
     const chatId = this.selectedChatId;
     const userId = user.getId();
     const boundary = this.messages.value.find((message) => message.id === messageId);
     if (!chatId || !userId || !boundary || boundary.is_read || boundary.user_id === userId) return;
-
     if (this.socket.send({ type: 'message.mark_read', chat_id: chatId, message_id: messageId })) {
       this.applyReadBoundary(messageId, false);
     }
   }
-
   private applyReadBoundary(messageId: string, outgoing: boolean): void {
     const messages = this.messages.value;
     const end = messages.findIndex((message) => message.id === messageId);
@@ -738,17 +653,14 @@ export class ChatsPageModel {
     }
     if (!outgoing) this.clearUnreadDivider();
   }
-
   private clearUnreadDivider(): void {
     const pagination = this.messagePagination.state.value;
     if (!this.firstUnreadId.value || pagination.previous || pagination.pending) return;
-
     const userId = user.getId();
     if (!this.messages.value.some((message) => !message.is_read && message.user_id !== userId)) {
       this.firstUnreadId.value = undefined;
     }
   }
-
   private scheduleActivityRefresh(): void {
     if (this.activityTimer !== null) return;
     this.activityTimer = window.setTimeout(() => {
@@ -756,7 +668,6 @@ export class ChatsPageModel {
       void this.loadChats(false);
     }, 150);
   }
-
   private async refreshChatFromEvent(chatId: string): Promise<void> {
     const version = (this.chatEventVersions.get(chatId) ?? 0) + 1;
     this.chatEventVersions.set(chatId, version);
@@ -769,7 +680,6 @@ export class ChatsPageModel {
       void this.loadChats(false);
       return;
     }
-
     const current = this.chats.value.find((chat) => chat.id === chatId);
     const updated = toDisplayChat({ ...current, ...result.data.chat });
     if (current && updated.id) {
@@ -783,10 +693,8 @@ export class ChatsPageModel {
       this.role.value = result.data.role;
     }
   }
-
   private acceptMessage(message: ChatMessage): void {
     const id = message.chat_id;
-
     if (this.selectedChatId === id) {
       this.removeRemoteTypingUser(message.user_id);
       const pagination = this.messagePagination.state.value;
@@ -799,12 +707,10 @@ export class ChatsPageModel {
         if (!this.messagesLoading.value) this.flushMessages();
       }
     }
-
     this.chatPagination.updateItems((chat) => {
       if (chat.id !== id) {
         return chat;
       }
-
       return {
         ...toDisplayChat({
           ...chat,
@@ -824,7 +730,6 @@ export class ChatsPageModel {
       };
     });
   }
-
   private applyMessageUpdate(message: ChatMessage): void {
     this.messageMutation.value = message;
     if (message.is_deleted && this.firstUnreadId.value === message.id) {
@@ -838,7 +743,6 @@ export class ChatsPageModel {
         current.id === message.id ? message : current,
       );
     }
-
     if (message.is_deleted) return;
     this.chatPagination.updateItems((chat) => {
       if (chat.id !== message.chat_id || chat.last_message?.id !== message.id) return chat;
@@ -858,7 +762,6 @@ export class ChatsPageModel {
       };
     });
   }
-
   private handleSocketEvent(event: WsServerEvent): void {
     if (event.type === 'typing.started' || event.type === 'typing.stopped') {
       const payload = event.payload;
@@ -873,13 +776,11 @@ export class ChatsPageModel {
         payload.user_id === user.getId()
       )
         return;
-
       const typingUserId = payload.user_id;
       if (event.type === 'typing.stopped') {
         this.removeRemoteTypingUser(typingUserId);
         return;
       }
-
       const previousTimer = this.remoteTypingTimers.get(typingUserId);
       if (previousTimer !== undefined) {
         window.clearTimeout(previousTimer);
@@ -894,7 +795,6 @@ export class ChatsPageModel {
       }
       return;
     }
-
     if (event.type === 'message.created') {
       const payload = event.payload;
       if (
@@ -909,7 +809,6 @@ export class ChatsPageModel {
       }
       return;
     }
-
     if (event.type === 'message.updated' || event.type === 'message.deleted') {
       const payload = event.payload;
       if (
@@ -927,7 +826,6 @@ export class ChatsPageModel {
       }
       return;
     }
-
     if (event.type === 'message.read') {
       const payload = event.payload;
       if (
@@ -947,7 +845,6 @@ export class ChatsPageModel {
       }
       return;
     }
-
     if (event.type === 'chat.deleted') {
       const payload = event.payload as { chat_id?: string } | undefined;
       if (payload?.chat_id) {
@@ -962,19 +859,16 @@ export class ChatsPageModel {
       void this.loadChats(false);
       return;
     }
-
     if (event.type === 'chat.created' || event.type === 'chat.updated') {
       const payload = event.payload as { chat_id?: string } | undefined;
       if (payload?.chat_id) void this.refreshChatFromEvent(payload.chat_id);
       return;
     }
-
     if (event.type === 'chat.activity') {
       const payload = event.payload as { chat_id?: string } | undefined;
       if (payload?.chat_id !== this.selectedChatId) this.scheduleActivityRefresh();
       return;
     }
-
     if (event.type === 'member.updated') {
       const payload = event.payload as
         { chat_id?: string; user_id?: string; role?: string } | undefined;
@@ -992,21 +886,18 @@ export class ChatsPageModel {
       }
       return;
     }
-
     if (event.type === 'member.added' || event.type === 'member.deleted') {
       const payload = event.payload as
         { chat_id?: string; user_id?: string; member?: ChatMember } | undefined;
       const chatId = payload?.chat_id;
       const memberId = payload?.member?.user_id ?? payload?.user_id;
       if (!chatId) return;
-
       if (event.type === 'member.deleted' && memberId === user.getId()) {
         this.chatEventVersions.set(chatId, (this.chatEventVersions.get(chatId) ?? 0) + 1);
         if (chatId === this.selectedChatId) this.removeCurrentChat();
         else this.chatPagination.updateItems((chat) => (chat.id === chatId ? null : chat));
         return;
       }
-
       if (chatId === this.selectedChatId) {
         if (event.type === 'member.added' && payload?.member) {
           this.members.value = [
@@ -1019,7 +910,6 @@ export class ChatsPageModel {
           void this.loadMembers(chatId);
         }
       }
-
       void this.refreshChatFromEvent(chatId);
     }
   }

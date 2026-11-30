@@ -487,6 +487,9 @@ export class ChatArea {
   private renderChannelFooter(chat: DisplayChat, options: ChatAreaOptions): string {
     const role = options.channelRole ?? 'guest';
 
+    /* Ручек подписки и mute в бэкенде dev нет — сценарии гостя и кнопки звука
+       закомментированы до появления ручек. Гостя и подписчика сейчас не встретить:
+       каналы приватные, их открывает только участник.
     if (role === 'guest') {
       return `
         <div class="chat-area__channel-bar">
@@ -502,6 +505,10 @@ export class ChatArea {
           ${Button({ text: chat.isMuted ? 'Включить звук' : 'Выключить звук', mode: 'unstyled', className: 'chat-area__channel-action', attrs: { 'data-channel-mute-toggle': '' } })}
         </div>
       `;
+    }
+    */
+    if (role !== 'creator') {
+      return '<div class="chat-area__channel-bar"></div>';
     }
 
     return MessageSendForm({

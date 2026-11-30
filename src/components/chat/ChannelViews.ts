@@ -146,9 +146,11 @@ export function renderChannelCreate(form: ChannelFormView): string {
         ${avatarPicker(initials, 'create', form.avatarUrl, form.avatarError, form.avatarFileName)}
         ${nameField('channel-create-name', form.name, form.nameError)}
         ${descriptionField('channel-create-description', form.description)}
+        <!-- Ручек типа/публичности/политик в бэкенде dev нет — закомментировано до их появления.
         ${settingRow('data-channel-setting="type"', 'Тип канала', type.title, type.hint, true)}
         ${settingRow('data-channel-setting="publish"', 'Кто может публиковать', publishPolicyLabel(form.publishPolicy))}
         ${settingRow('data-channel-setting="comments"', 'Кто может комментировать', form.commentsEnabled ? 'Комментарии включены' : 'Комментарии выключены')}
+        -->
         <p class="channel-view__error" role="status">${escapeHtml(form.submitError)}</p>
         <footer class="channel-view__footer channel-view__footer_create">
           ${Button({ text: form.submitting ? 'Создание…' : 'Создать канал', type: 'submit', mode: 'unstyled', className: 'channel-view__submit', disabled: form.submitting, attrs: { 'data-channel-create-submit': '' } })}
@@ -209,13 +211,14 @@ export function renderChannelInfo(
         ${Button({ text: 'Покинуть канал', mode: 'unstyled', className: 'channel-view__leave', attrs: { 'data-channel-leave': '' } })}
       </footer>
     `
-      : options.role === 'guest'
+      : ''; /* Ручки подписки в бэкенде dev нет — гостевых каналов не бывает, кнопка «Подписаться» закомментирована:
+      options.role === 'guest'
         ? `
       <footer class="channel-view__footer channel-view__footer_info">
         ${Button({ text: 'Подписаться', mode: 'unstyled', className: 'channel-view__channel-subscribe', attrs: { 'data-channel-subscribe': '' } })}
       </footer>
     `
-        : '';
+        : ''; */
 
   return `
     <section class="channel-view channel-view_info" aria-label="Информация о канале">
@@ -236,6 +239,7 @@ export function renderChannelInfo(
           <span>Описание</span>
           <p>${escapeHtml(chat.description || 'Описание канала не добавлено')}</p>
         </div>
+        <!-- Ручки ссылок/публичности в бэкенде dev нет — закомментировано до их появления.
         <div class="channel-view__description">
           <span>Ссылка на канал</span>
           <div class="channel-view__link">
@@ -243,6 +247,7 @@ export function renderChannelInfo(
             ${Button({ text: 'Копировать', mode: 'unstyled', className: 'channel-view__copy', attrs: { 'data-channel-copy-link': '', 'data-copy-link': escapeHtml(chat.link ?? '') } })}
           </div>
         </div>
+        -->
         ${subscribersBlockHtml}
       </div>
       ${footer}
