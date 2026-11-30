@@ -1,16 +1,34 @@
 import type { ApiResult } from '@/api/ApiResponse.ts';
 import { ERROR_CODES } from '@/api/error.constants.ts';
+import { ROUTES } from '@/constants/Routes.ts';
 import { STATUSES } from '@/constants/Statuses.ts';
+import { ServerApi } from '@/api/ServerApi.ts';
 import { USING_MOCK } from '@/api/api.constants.ts';
+import { chatUrl } from '@/api/chats/chats.constants.ts';
 import { user } from '@/store/User.ts';
 import { ApiError, ApiSuccess } from '@/api/ApiResponse.ts';
+import {
+  CHANNEL_AVATAR_URL,
+  CHANNEL_LEAVE_URL,
+  CHANNEL_READ_URL,
+  CREATE_CHANNEL_URL,
+  GET_CHANNELS_URL,
+  channelMessagesUrl,
+  channelSubscriberUrl,
+} from '@/api/channels/channels.constants.ts';
 import type {
   ChannelDetailResponse,
   ChannelSubscriber,
   CreateChannelRequest,
   UpdateChannelRequest,
 } from '@/api/channels/channels.types.ts';
-import type { ChatMessage, ChatsResponse, ListMessagesResponse } from '@/api/chats/chats.types.ts';
+import type {
+  ChatDetailResponse,
+  ChatMessage,
+  ChatsResponse,
+  ListMembersResponse,
+  ListMessagesResponse,
+} from '@/api/chats/chats.types.ts';
 import {
   allMockChannels,
   createMockChannel,
@@ -36,20 +54,58 @@ const notImplemented = (): ApiError =>
 const channelNotFound = (): ApiError =>
   new ApiError(ERROR_CODES.UNKNOWN_ERROR, 'Канал не найден', STATUSES.INTERNAL_SERVER_ERROR);
 
+/** Приводит ответ чата к формату деталей канала, который ждёт UI. */
+type BackendChannelDetail = Omit<ChatDetailResponse, 'role'> & {
+  role: ChatDetailResponse['role'] | 'guest';
+  is_subscribed: boolean;
+  is_public: boolean;
+  link?: string;
+};
+
+export const toChannelDetail = (detail: BackendChannelDetail): ChannelDetailResponse => ({
+  chat: detail.chat,
+  role: detail.role === 'creator' || detail.role === 'guest' ? detail.role : 'subscriber',
+  is_subscribed: detail.is_subscribed ?? detail.role !== 'guest',
+  is_muted: false,
+  is_public: detail.is_public ?? false,
+  publish_policy: 'creator',
+  comments_enabled: false,
+  link:
+    detail.link && detail.chat.id
+      ? new URL(
+          `${ROUTES.HOME}/channels/${encodeURIComponent(detail.chat.id)}`,
+          window.location.origin,
+        ).href
+      : '',
+});
+
 /**
- * API каналов.
+ * API каналов. Работает через общие чатовые ручки бэкенда
+ * (см. internal/messenger/delivery/http/router.go в backend-repo).
  */
-export class ChannelsApi {
+export class ChannelsApi extends ServerApi {
   static async getChannels(): Promise<ApiResult<ChatsResponse>> {
-    if (!USING_MOCK.CHANNELS) return notImplemented();
+    if (!USING_MOCK.CHANNELS) {
+      return this._request<ChatsResponse>(GET_CHANNELS_URL, { method: 'GET' });
+    }
 
     await delay();
     const items = allMockChannels().map(toMockChannelChat);
     return new ApiSuccess({ items }, 200);
   }
 
-  static async getChannelDetail(id: string): Promise<ApiResult<ChannelDetailResponse>> {
-    if (!USING_MOCK.CHANNELS) return notImplemented();
+  static async getChannelDetail(
+    id: string,
+    preview = false,
+  ): Promise<ApiResult<ChannelDetailResponse>> {
+    if (!USING_MOCK.CHANNELS) {
+      const result = await this._request<BackendChannelDetail>(
+        preview ? `${chatUrl(id)}/preview` : chatUrl(id),
+        { method: 'GET' },
+      );
+      if (result instanceof ApiError) return result;
+      return new ApiSuccess(toChannelDetail(result.data), result.status);
+    }
 
     await delay();
     const channel = findMockChannel(id);
@@ -60,11 +116,20 @@ export class ChannelsApi {
 
   /** Публикации канала. */
   static async getChannelPosts(id: string): Promise<ApiResult<ListMessagesResponse>> {
-    if (!USING_MOCK.CHANNELS) return notImplemented();
+    if (!USING_MOCK.CHANNELS) {
+      return this._request<ListMessagesResponse>(`${channelMessagesUrl(id)}?limit=50`, {
+        method: 'GET',
+      });
+    }
 
     await delay();
     const channel = findMockChannel(id);
     if (!channel) return channelNotFound();
+
+    // Открытие канала подписчиком помечает публикации прочитанными.
+    if (channel.isSubscribed) {
+      channel.unreadCount = 0;
+    }
 
     const items: ChatMessage[] = channel.posts.map((post) => ({
       id: post.id,
@@ -84,9 +149,27 @@ export class ChannelsApi {
     return new ApiSuccess({ items }, 200);
   }
 
+  /** Отметить канал прочитанным до указанной публикации. */
+  static async markRead(id: string, messageId: string): Promise<ApiResult<null>> {
+    if (!USING_MOCK.CHANNELS) {
+      return this._request<null>(CHANNEL_READ_URL(id), {
+        method: 'PATCH',
+        body: { message_id: messageId },
+      });
+    }
+
+    await delay();
+    return new ApiSuccess(null, 204);
+  }
+
   /** Новая публикация от создателя канала. */
   static async publishPost(id: string, content: string): Promise<ApiResult<ChatMessage>> {
-    if (!USING_MOCK.CHANNELS) return notImplemented();
+    if (!USING_MOCK.CHANNELS) {
+      return this._request<ChatMessage>(channelMessagesUrl(id), {
+        method: 'POST',
+        body: { content, type: 'text' },
+      });
+    }
 
     const channel = findMockChannel(id);
     if (!channel) return channelNotFound();
@@ -120,9 +203,15 @@ export class ChannelsApi {
     );
   }
 
-  /** Подписка на канал. */
+  /** Подписка на публичный канал. */
   static async subscribe(id: string): Promise<ApiResult<ChannelDetailResponse>> {
-    if (!USING_MOCK.CHANNELS) return notImplemented();
+    if (!USING_MOCK.CHANNELS) {
+      const result = await this._request<BackendChannelDetail>(`${chatUrl(id)}/subscribe`, {
+        method: 'POST',
+      });
+      if (result instanceof ApiError) return result;
+      return new ApiSuccess(toChannelDetail(result.data), result.status);
+    }
 
     await delay();
     const channel = findMockChannel(id);
@@ -137,7 +226,9 @@ export class ChannelsApi {
 
   /** Отписка/выход из канала. */
   static async leave(id: string): Promise<ApiResult<{ success: true }>> {
-    if (!USING_MOCK.CHANNELS) return notImplemented();
+    if (!USING_MOCK.CHANNELS) {
+      return this._request<{ success: true }>(CHANNEL_LEAVE_URL(id), { method: 'DELETE' });
+    }
 
     await delay();
     const channel = findMockChannel(id);
@@ -150,7 +241,7 @@ export class ChannelsApi {
     return new ApiSuccess({ success: true }, 200);
   }
 
-  /** Выключение/включение звука канала. */
+  /** Выключение/включение звука канала. Ручки mute в бэкенде dev нет. */
   static async setMuted(id: string, muted: boolean): Promise<ApiResult<ChannelDetailResponse>> {
     if (!USING_MOCK.CHANNELS) return notImplemented();
 
@@ -166,11 +257,45 @@ export class ChannelsApi {
   static async createChannel(
     payload: CreateChannelRequest,
   ): Promise<ApiResult<ChannelDetailResponse>> {
-    if (!USING_MOCK.CHANNELS) return notImplemented();
+    if (!USING_MOCK.CHANNELS) {
+      const result = await this._request<BackendChannelDetail>(CREATE_CHANNEL_URL, {
+        method: 'POST',
+        body: {
+          name: payload.name,
+          description: payload.description,
+          is_public: payload.is_public,
+        },
+      });
+      if (result instanceof ApiError) return result;
+      return new ApiSuccess(toChannelDetail(result.data), result.status);
+    }
 
     await delay();
     const channel = createMockChannel(payload);
     return new ApiSuccess(toMockChannelDetail(channel), 201);
+  }
+
+  /** Аватар канала. */
+  static async uploadChannelAvatar(
+    id: string,
+    file: File,
+  ): Promise<ApiResult<ChannelDetailResponse>> {
+    if (!USING_MOCK.CHANNELS) {
+      const body = new FormData();
+      body.append('file', file);
+      const result = await this._request<BackendChannelDetail>(CHANNEL_AVATAR_URL(id), {
+        method: 'PUT',
+        body,
+      });
+      if (result instanceof ApiError) return result;
+      return new ApiSuccess(toChannelDetail(result.data), result.status);
+    }
+
+    await delay();
+    const channel = findMockChannel(id);
+    if (!channel) return channelNotFound();
+    channel.iconUrl = file.name;
+    return new ApiSuccess(toMockChannelDetail(channel), 200);
   }
 
   /** Редактирование канала. */
@@ -178,7 +303,19 @@ export class ChannelsApi {
     id: string,
     payload: UpdateChannelRequest,
   ): Promise<ApiResult<ChannelDetailResponse>> {
-    if (!USING_MOCK.CHANNELS) return notImplemented();
+    if (!USING_MOCK.CHANNELS) {
+      const result = await this._request<BackendChannelDetail>(chatUrl(id), {
+        method: 'PATCH',
+        body: {
+          name: payload.name,
+          description: payload.description,
+          set_description: true,
+          is_public: payload.is_public,
+        },
+      });
+      if (result instanceof ApiError) return result;
+      return new ApiSuccess(toChannelDetail(result.data), result.status);
+    }
 
     await delay();
     const channel = findMockChannel(id);
@@ -190,16 +327,32 @@ export class ChannelsApi {
 
   /** Удаление канала вместе с публикациями. */
   static async deleteChannel(id: string): Promise<ApiResult<{ success: true }>> {
-    if (!USING_MOCK.CHANNELS) return notImplemented();
+    if (!USING_MOCK.CHANNELS) {
+      return this._request<{ success: true }>(chatUrl(id), { method: 'DELETE' });
+    }
 
     await delay();
     removeMockChannel(id);
     return new ApiSuccess({ success: true }, 200);
   }
 
-  /** Подписчики канала. */
+  /** Подписчики канала (участники чата). */
   static async getSubscribers(id: string): Promise<ApiResult<{ items: ChannelSubscriber[] }>> {
-    if (!USING_MOCK.CHANNELS) return notImplemented();
+    if (!USING_MOCK.CHANNELS) {
+      const result = await this._request<ListMembersResponse>(`${chatUrl(id)}/members`, {
+        method: 'GET',
+      });
+      if (result instanceof ApiError) return result;
+      const items: ChannelSubscriber[] = result.data.items.map((member) => ({
+        user_id: member.user_id,
+        name:
+          [member.profile.first_name, member.profile.last_name].filter(Boolean).join(' ').trim() ||
+          member.profile.nickname,
+        initials: member.profile.nickname.slice(0, 2).toUpperCase(),
+        status: member.is_online ? 'online' : 'offline',
+      }));
+      return new ApiSuccess({ items }, result.status);
+    }
 
     await delay();
     const channel = findMockChannel(id);
@@ -210,11 +363,12 @@ export class ChannelsApi {
   }
 
   /** Удаление подписчика (создатель канала). */
-  static async removeSubscriber(
-    _id: string,
-    _userId: string,
-  ): Promise<ApiResult<{ success: true }>> {
-    if (!USING_MOCK.CHANNELS) return notImplemented();
+  static async removeSubscriber(id: string, userId: string): Promise<ApiResult<{ success: true }>> {
+    if (!USING_MOCK.CHANNELS) {
+      return this._request<{ success: true }>(channelSubscriberUrl(id, userId), {
+        method: 'DELETE',
+      });
+    }
 
     await delay();
     return new ApiSuccess({ success: true }, 200);

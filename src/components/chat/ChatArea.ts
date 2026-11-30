@@ -293,7 +293,7 @@ export class ChatArea {
                 ? 'Открыть информацию о группе'
                 : 'Открыть профиль собеседника',
             attrs: isChannel
-              ? {}
+              ? { 'data-channel-info': '' }
               : isGroup
                 ? { 'data-open-group-info': '' }
                 : options.peerUserId
@@ -446,7 +446,7 @@ export class ChatArea {
           `
                   : `
             <p class="chat-area__empty-conversation">
-              ${query ? `По запросу «${escapeHtml(query)}» ничего не найдено` : 'Напишите первое сообщение в диалоге'}
+              ${query ? `По запросу «${escapeHtml(query)}» ничего не найдено` : chat.type === 'channel' ? (options.channelRole === 'guest' ? 'Публикации доступны после подписки' : 'Публикаций пока нет') : 'Напишите первое сообщение в диалоге'}
             </p>
           `
           }
@@ -483,11 +483,11 @@ export class ChatArea {
     `;
   }
 
-  /** Футер канала: поле публикации у создателя, звук у подписчика, подписка у гостя. */
+  /** Футер канала: поле публикации у создателя, подписка у гостя. */
   private renderChannelFooter(chat: DisplayChat, options: ChatAreaOptions): string {
     const role = options.channelRole ?? 'guest';
 
-    if (role === 'guest') {
+    if (role === 'guest' && chat.isPublic) {
       return `
         <div class="chat-area__channel-bar">
           <p class="chat-area__channel-hint">Подпишитесь, чтобы не пропустить новые публикации</p>
@@ -496,12 +496,8 @@ export class ChatArea {
       `;
     }
 
-    if (role === 'subscriber') {
-      return `
-        <div class="chat-area__channel-bar">
-          ${Button({ text: chat.isMuted ? 'Включить звук' : 'Выключить звук', mode: 'unstyled', className: 'chat-area__channel-action', attrs: { 'data-channel-mute-toggle': '' } })}
-        </div>
-      `;
+    if (role !== 'creator') {
+      return '<div class="chat-area__channel-bar"></div>';
     }
 
     return MessageSendForm({

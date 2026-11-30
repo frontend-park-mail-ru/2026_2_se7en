@@ -60,8 +60,26 @@ export class DefaultLayout {
     if (avatar)
       avatar.textContent = nextSidebar.querySelector('.sidebar__avatar-letter')?.textContent ?? '';
 
+    const chatPanel = current.querySelector(':scope > .chat-panel');
+    const nextChatPanel = next.querySelector(':scope > .chat-panel');
+    const keepChatPanel = chatPanel && nextChatPanel;
+    if (keepChatPanel) {
+      const previousChildren = [...chatPanel.children];
+      const nextChildren = [...nextChatPanel.children];
+      for (const child of previousChildren) {
+        if (!nextChildren.some((incoming) => incoming.className === child.className))
+          child.remove();
+      }
+      for (const incoming of nextChildren) {
+        const existing = previousChildren.find((child) => child.className === incoming.className);
+        if (!existing) chatPanel.append(incoming);
+        else if (!existing.isEqualNode(incoming)) existing.replaceWith(incoming);
+      }
+      nextChatPanel.remove();
+    }
+
     for (const node of [...current.childNodes]) {
-      if (node !== sidebar) node.remove();
+      if (node !== sidebar && (!keepChatPanel || node !== chatPanel)) node.remove();
     }
     nextSidebar.remove();
     current.append(...next.childNodes);

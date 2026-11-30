@@ -71,6 +71,10 @@
   &__copy {
     flex: 0 0 auto;
     font-size: 0.75rem;
+
+    @media (min-width: 701px) {
+      display: none;
+    }
   }
 
   &__actions {

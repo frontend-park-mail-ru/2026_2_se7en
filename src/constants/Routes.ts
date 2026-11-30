@@ -1,5 +1,6 @@
 type Route =
   | 'HOME'
+  | 'CHANNEL_PATTERN'
   | 'LOGIN'
   | 'REGISTER'
   | 'CONTACTS'
@@ -18,6 +19,7 @@ const PROFILE = '/profile';
 
 export const ROUTES = {
   HOME: '/chats',
+  CHANNEL_PATTERN: /^\/chats\/channels\/([0-9a-f-]{36})$/i,
   CONTACTS: '/contacts',
   USERS: '/users',
   LOGIN: '/login',

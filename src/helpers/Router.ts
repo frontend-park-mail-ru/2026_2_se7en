@@ -28,6 +28,7 @@ export class Router {
   private static instance: Router;
   private routes: Route[] = [];
   private currentPage: Page | null = null;
+  private channelAfterLogin: string | null = null;
   private checkAuth: () => boolean = () => false;
 
   constructor() {
@@ -95,11 +96,17 @@ export class Router {
       options.replace = true;
     }
 
+    if (isAuth && targetPath === ROUTES.HOME && this.channelAfterLogin) {
+      targetPath = this.channelAfterLogin;
+      this.channelAfterLogin = null;
+    }
+
     const route = this.routes.find((r) =>
       r.path instanceof RegExp ? r.path.test(targetPath) : r.path === targetPath,
     );
 
     if (route?.requiresAuth && !isAuth) {
+      if (ROUTES.CHANNEL_PATTERN.test(targetPath)) this.channelAfterLogin = targetPath;
       return this.goTo(ROUTES.LOGIN, { replace: true });
     }
 
