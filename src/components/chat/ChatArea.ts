@@ -194,7 +194,7 @@ export class ChatArea {
           }
           <span class="chat-area__message-text">${messageHtml}</span>
           <span class="chat-area__message-meta">
-            ${message.viewsLabel ? `<span class="chat-area__message-views">${EyeOpenIcon.replace('is-hidden', '')}${escapeHtml(message.viewsLabel)}</span>` : ''}
+            ${message.viewsLabel ? `<span class="chat-area__message-views"><span class="chat-area__message-views-icon">${EyeOpenIcon.replace('is-hidden', '')}</span><span class="chat-area__message-views-count">${escapeHtml(message.viewsLabel)}</span></span>` : ''}
             ${message.isEdited ? '<span class="chat-area__message-edited">Ред.</span>' : ''}
             ${escapeHtml(message.time)}
             ${message.isOutgoing && !message.isChannel ? (message.isRead ? MessageReadIcon : MessageSentIcon) : ''}

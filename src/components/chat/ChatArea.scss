@@ -608,12 +608,25 @@ $chat-area-author-avatar-size-mobile: 37px;
     gap: 2px;
     color: #9aa8ba;
 
-    .icon {
-      display: block;
+    &-icon {
+      display: flex;
       flex: 0 0 11px;
+      align-items: center;
+      justify-content: center;
       width: 11px;
       height: 11px;
-      color: #fff;
+
+      .icon {
+        display: block;
+        width: 11px;
+        height: 11px;
+        color: #fff;
+      }
+    }
+
+    &-count {
+      display: block;
+      line-height: 1;
     }
   }
 
