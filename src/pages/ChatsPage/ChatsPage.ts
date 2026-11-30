@@ -108,6 +108,8 @@ export class ChatsPage extends Page {
   private searchTimer?: number;
   private chatNavigationVersion = 0;
   private openingMessage = false;
+  private replyHighlightTimer?: number;
+  private highlightedMessage: HTMLElement | null = null;
   private messageSearchTimer?: number;
   private messageSearchVersion = 0;
   private messageSearch: {
@@ -227,6 +229,9 @@ export class ChatsPage extends Page {
           : chat?.type === 'channel' && author
             ? { name: author.name }
             : undefined;
+      const replySource = message.reply_to?.id
+        ? messageItems.find((candidate) => candidate.id === message.reply_to?.id)
+        : undefined;
       return {
         id: message.id,
         text: message.content ?? '',
@@ -234,6 +239,25 @@ export class ChatsPage extends Page {
         isRead: message.is_read,
         time: formatMessageTime(new Date(message.created_at)),
         author: messageAuthor,
+        replyTo: message.reply_to?.nickname
+          ? {
+              id: message.reply_to.id,
+              authorName: message.reply_to.nickname,
+              text: message.reply_to.is_deleted
+                ? 'Сообщение удалено'
+                : (message.reply_to.content ?? ''),
+            }
+          : replySource
+            ? {
+                id: replySource.id,
+                authorName:
+                  replySource.user_id === currentUserId
+                    ? user.getName()
+                    : (groupMembers.find((member) => member.id === replySource.user_id)?.nickname ??
+                      'Пользователь'),
+                text: replySource.is_deleted ? 'Сообщение удалено' : (replySource.content ?? ''),
+              }
+            : undefined,
         dateLabel: formatMessageDate(new Date(message.created_at)),
         canEdit: isOutgoing && message.type === 'text' && !message.is_deleted,
         canDelete: !message.is_deleted,
@@ -247,6 +271,23 @@ export class ChatsPage extends Page {
             : undefined,
       };
     });
+    const replyTargetId = this.messageActions.getReplyTargetId();
+    const replyTarget = replyTargetId
+      ? [...messageItems, ...this.model.messages.value].find(
+          (message) => message.id === replyTargetId,
+        )
+      : undefined;
+    const replyingTo = replyTarget
+      ? {
+          id: replyTarget.id,
+          authorName:
+            replyTarget.user_id === currentUserId
+              ? user.getName()
+              : (groupMembers.find((member) => member.id === replyTarget.user_id)?.nickname ??
+                'Пользователь'),
+          text: replyTarget.is_deleted ? 'Сообщение удалено' : (replyTarget.content ?? ''),
+        }
+      : undefined;
     const chatContent = this.chatArea.render(chat, chats, loading, networkError, {
       messages,
       firstUnreadId: this.model.firstUnreadId.value,
@@ -267,6 +308,7 @@ export class ChatsPage extends Page {
         searchingMessages && this.messageSearch?.before && !this.messageSearch.loading,
       ),
       draft: this.messageDraft,
+      replyingTo,
       typingLabel,
       peerUserId,
       canEditGroup: role === 'creator' || role === 'admin',
@@ -739,10 +781,55 @@ export class ChatsPage extends Page {
       if (found && message) {
         message.focus({ preventScroll: true });
         message.scrollIntoView({ block: 'center' });
+        this.highlightMessage(message);
       } else if (this.view === 'chat') {
         eventBus.emit('snackbar:show', { text: 'Не удалось открыть сообщение', type: 'error' });
       }
     });
+  }
+
+  private async jumpToMessage(messageId: string): Promise<void> {
+    const chatId = this.model.activeChat.value?.id;
+    if (!chatId || !this.container) return;
+
+    const visibleMessage = this.container.querySelector<HTMLElement>(
+      `[data-message-id="${CSS.escape(messageId)}"]`,
+    );
+    if (visibleMessage) {
+      visibleMessage.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      this.highlightMessage(visibleMessage);
+      return;
+    }
+
+    this.messageSearch = null;
+    this.openingMessage = true;
+    const found = await this.model.selectChat(chatId, messageId);
+    this.openingMessage = false;
+    if (!this.container || this.model.activeChat.value?.id !== chatId) return;
+
+    const message = this.container.querySelector<HTMLElement>(
+      `[data-message-id="${CSS.escape(messageId)}"]`,
+    );
+    if (found && message) {
+      message.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      this.highlightMessage(message);
+      return;
+    }
+
+    eventBus.emit('snackbar:show', { text: 'Не удалось открыть сообщение', type: 'error' });
+  }
+
+  private highlightMessage(message: HTMLElement): void {
+    window.clearTimeout(this.replyHighlightTimer);
+    this.highlightedMessage?.classList.remove('chat-area__message-row_reply-target');
+    message.classList.remove('chat-area__message-row_reply-target');
+    void message.offsetWidth;
+    message.classList.add('chat-area__message-row_reply-target');
+    this.highlightedMessage = message;
+    this.replyHighlightTimer = window.setTimeout(() => {
+      message.classList.remove('chat-area__message-row_reply-target');
+      if (this.highlightedMessage === message) this.highlightedMessage = null;
+    }, 1500);
   }
 
   bindEvents(): void {
@@ -772,6 +859,12 @@ export class ChatsPage extends Page {
       .openUserProfile;
     if (profileUserId) {
       void this.openPublicProfile(profileUserId);
+      return;
+    }
+
+    const replyMessageId = target.closest<HTMLElement>('[data-message-jump]')?.dataset.messageJump;
+    if (replyMessageId) {
+      void this.jumpToMessage(replyMessageId);
       return;
     }
 
@@ -1569,15 +1662,18 @@ export class ChatsPage extends Page {
         return;
       }
 
-      void this.model.sendMessage(text).then(async (message) => {
-        if (!message || this.model.activeChat.value?.id !== message.chat_id) return;
-        this.messageDraft = '';
-        this.update();
-        await this.model.loadLatestMessages();
-        if (this.container) {
-          this.chatArea.scrollToLatest(this.container, message.chat_id);
-        }
-      });
+      void this.model
+        .sendMessage(text, this.messageActions.getReplyTargetId() ?? undefined)
+        .then(async (message) => {
+          if (!message || this.model.activeChat.value?.id !== message.chat_id) return;
+          this.messageDraft = '';
+          this.messageActions.clearReplyTarget();
+          this.update();
+          await this.model.loadLatestMessages();
+          if (this.container) {
+            this.chatArea.scrollToLatest(this.container, message.chat_id);
+          }
+        });
       return;
     }
 
@@ -1883,6 +1979,9 @@ export class ChatsPage extends Page {
     this.sidebarSearch = null;
     this.chatNavigationVersion += 1;
     window.clearTimeout(this.messageSearchTimer);
+    window.clearTimeout(this.replyHighlightTimer);
+    this.highlightedMessage?.classList.remove('chat-area__message-row_reply-target');
+    this.highlightedMessage = null;
     this.messageSearchVersion += 1;
     this.container?.removeEventListener('click', this.handleContainerClick);
     this.container?.removeEventListener('contextmenu', this.handleContainerContextMenu);

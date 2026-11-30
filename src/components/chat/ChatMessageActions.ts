@@ -32,12 +32,18 @@ interface MessageActionsModel {
 
 type MessageActionOptions = Pick<
   ChatAreaOptions,
-  'messageMenuId' | 'editingMessageId' | 'messageEdit' | 'messageDelete' | 'messageActionPending'
+  | 'messageMenuId'
+  | 'editingMessageId'
+  | 'messageEdit'
+  | 'messageDelete'
+  | 'messageActionPending'
+  | 'replyTargetId'
 >;
 
 /** Управляет меню и действиями редактирования и удаления сообщений. */
 export class ChatMessageActions {
   private messageMenuId: string | null = null;
+  private replyTargetId: string | null = null;
   private editState: MessageEditState = {
     messageId: null,
     draft: '',
@@ -64,6 +70,7 @@ export class ChatMessageActions {
     );
     return {
       messageMenuId: this.messageMenuId ?? undefined,
+      replyTargetId: this.replyTargetId ?? undefined,
       editingMessageId: this.editState.messageId ?? undefined,
       messageEdit: {
         draft: this.editState.draft,
@@ -83,6 +90,7 @@ export class ChatMessageActions {
 
   reset(): void {
     this.messageMenuId = null;
+    this.replyTargetId = null;
     this.editState = { messageId: null, draft: '', original: '', error: '' };
     this.deleteState = {
       confirmOpen: false,
@@ -93,11 +101,33 @@ export class ChatMessageActions {
     this.pending = false;
   }
 
+  getReplyTargetId(): string | null {
+    return this.replyTargetId;
+  }
+
+  clearReplyTarget(): void {
+    if (!this.replyTargetId) return;
+    this.replyTargetId = null;
+    this.update();
+  }
+
   handleClick(target: HTMLElement): boolean {
     const clickedMessageId = target.closest<HTMLElement>('[data-message-id]')?.dataset.messageId;
     if (this.messageMenuId && clickedMessageId !== this.messageMenuId) {
       this.messageMenuId = null;
       this.update();
+    }
+
+    const replyMessageId =
+      target.closest<HTMLElement>('[data-message-reply]')?.dataset.messageReply;
+    if (replyMessageId) {
+      const message = this.findMessage(replyMessageId);
+      if (!message || message.is_deleted) return true;
+      this.replyTargetId = replyMessageId;
+      this.messageMenuId = null;
+      this.update();
+      document.querySelector<HTMLInputElement>('[data-message-input]')?.focus();
+      return true;
     }
 
     const editMessageId = target.closest<HTMLElement>('[data-message-edit]')?.dataset.messageEdit;
@@ -139,6 +169,12 @@ export class ChatMessageActions {
 
     if (target.closest('[data-cancel-message-edit]')) {
       this.closeEdit();
+      return true;
+    }
+    if (target.closest('[data-cancel-message-reply]')) {
+      this.replyTargetId = null;
+      this.update();
+      document.querySelector<HTMLInputElement>('[data-message-input]')?.focus();
       return true;
     }
     if (target.closest('[data-cancel-message-delete]')) {
@@ -192,6 +228,12 @@ export class ChatMessageActions {
     if (this.editState.messageId) {
       event.preventDefault();
       this.closeEdit();
+      return true;
+    }
+    if (this.replyTargetId) {
+      event.preventDefault();
+      this.replyTargetId = null;
+      this.update();
       return true;
     }
     if (this.messageMenuId) {

@@ -103,6 +103,7 @@ export class ChatArea {
     const canCopy = message.canCopy ?? true;
     const author = message.author;
     const hasGroupAuthor = Boolean(author?.id && author.name);
+    const canReply = !message.isDeleted;
     if (message.isDeleted) {
       return `
         <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}">
@@ -123,13 +124,21 @@ export class ChatArea {
           })
           .join('')
       : escapeHtml(message.text);
-
+    const replyHtml = message.replyTo
+      ? Button({
+          text: `<span class="chat-area__reply-quote-author">${escapeHtml(message.replyTo.authorName)}</span><span class="chat-area__reply-quote-text">${escapeHtml(message.replyTo.text)}</span>`,
+          mode: 'unstyled',
+          className: 'chat-area__reply-quote',
+          attrs: { 'data-message-jump': escapeHtml(message.replyTo.id) },
+        })
+      : '';
     return `
       <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}${hasGroupAuthor ? ' chat-area__message-row_group' : ''}${menuOpen ? ' chat-area__message-row_context-open' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}" ${!message.isOutgoing && !message.isRead ? 'data-unread-message' : ''}>
         ${
-          (canEdit || canDelete || canCopy) && !menuOpen
+          (canEdit || canDelete || canCopy || canReply) && !menuOpen
             ? `
           <div class="chat-area__message-actions" data-message-actions>
+            ${canReply ? Button({ text: 'Ответить', mode: 'unstyled', attrs: { 'data-message-reply': escapeHtml(String(message.id)) } }) : ''}
             ${canEdit ? Button({ text: 'Редактировать', mode: 'unstyled', attrs: { 'data-message-edit': escapeHtml(String(message.id)) } }) : ''}
             ${canDelete ? Button({ text: 'Удалить', mode: 'unstyled', className: 'chat-area__message-action-danger', attrs: { 'data-message-delete': escapeHtml(String(message.id)) } }) : ''}
             ${canCopy ? Button({ text: 'Копировать', mode: 'unstyled', attrs: { 'data-message-copy': escapeHtml(String(message.id)) } }) : ''}
@@ -150,7 +159,7 @@ export class ChatArea {
               })
             : ''
         }
-        <div class="chat-area__message${message.isOutgoing ? ' chat-area__message_outgoing' : ''}${author?.name ? ' chat-area__message_group' : ''}">
+        <div class="chat-area__message${message.isOutgoing ? ' chat-area__message_outgoing' : ''}${author?.name ? ' chat-area__message_group' : ''}${message.replyTo ? ' chat-area__message_reply' : ''}">
           ${
             author?.name
               ? hasGroupAuthor
@@ -166,6 +175,7 @@ export class ChatArea {
                 : `<span class="chat-area__message-author" data-tooltip="${escapeHtml(author.name)}">${escapeHtml(author.name)}</span>`
               : ''
           }
+          ${replyHtml}
           <span class="chat-area__message-text">${messageHtml}</span>
           <span class="chat-area__message-meta">
             ${message.viewsLabel ? `<span class="chat-area__message-views">${EyeOpenIcon}${escapeHtml(message.viewsLabel)}</span>` : ''}
@@ -178,6 +188,7 @@ export class ChatArea {
           menuOpen
             ? `
           <div class="chat-area__message-context" role="menu" data-message-context>
+            ${canReply ? Button({ text: 'Ответить', mode: 'unstyled', attrs: { role: 'menuitem', 'data-message-reply': escapeHtml(String(message.id)) } }) : ''}
             ${canEdit ? Button({ text: 'Редактировать', mode: 'unstyled', attrs: { role: 'menuitem', 'data-message-edit': escapeHtml(String(message.id)) } }) : ''}
             ${canDelete ? Button({ text: 'Удалить', mode: 'unstyled', className: 'chat-area__message-context-danger', attrs: { role: 'menuitem', 'data-message-delete': escapeHtml(String(message.id)) } }) : ''}
             ${canCopy ? Button({ text: 'Копировать', mode: 'unstyled', attrs: { role: 'menuitem', 'data-message-copy': escapeHtml(String(message.id)) } }) : ''}
@@ -474,7 +485,11 @@ export class ChatArea {
               })
             : chat.type === 'channel'
               ? this.renderChannelFooter(chat, options)
-              : MessageSendForm({ draft, sending: options.sending })
+              : MessageSendForm({
+                  draft,
+                  sending: options.sending,
+                  replyingTo: options.replyingTo,
+                })
         }
         ${options.sendError ? `<p class="chat-area__send-error" role="alert">${escapeHtml(options.sendError)}</p>` : ''}
         ${options.deleteConfirmOpen ? this.renderDeleteConfirm(chat.name ?? '', deleteKind, options.deleteError) : ''}

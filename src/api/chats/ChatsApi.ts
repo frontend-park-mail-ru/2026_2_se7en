@@ -63,10 +63,18 @@ export class ChatsApi extends ServerApi {
     return this._request<ListMessagesResponse>(`${SEARCH_MESSAGES_URL}?${params}`);
   }
 
-  static sendMessage(id: string, content: string): Promise<ApiResult<ChatMessage>> {
+  static sendMessage(
+    id: string,
+    content: string,
+    replyToMessageId?: string,
+  ): Promise<ApiResult<ChatMessage>> {
     return this._request<ChatMessage>(chatMessagesUrl(id), {
       method: 'POST',
-      body: { content, type: 'text' },
+      body: {
+        content,
+        type: 'text',
+        ...(replyToMessageId ? { reply_to_message_id: replyToMessageId } : {}),
+      },
     });
   }
 
