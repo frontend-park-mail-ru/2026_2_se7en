@@ -1,5 +1,6 @@
 import './ChatsPage.scss';
 import { ApiError } from '@/api/ApiResponse.ts';
+import { AvatarCropModal } from '@/components/profile/AvatarCropModal.ts';
 import { ChannelsApi } from '@/api/channels/ChannelsApi.ts';
 import { ChatArea } from '@/components/chat/ChatArea.ts';
 import { ChatMessageActions } from '@/components/chat/ChatMessageActions.ts';
@@ -7,6 +8,7 @@ import { ChatsPageModel } from './ChatsPage.model.ts';
 import { ChatsView } from './ChatsPage.types.ts';
 import { Contact } from '@/api/contacts/contacts.types.ts';
 import { ContactsApi } from '@/api/contacts/ContactsApi.ts';
+import type { CropState } from '@/helpers/ImageCrop.ts';
 import { DefaultLayout } from '@/layouts/DefaultLayout.ts';
 import { Page } from '@/pages/Page.ts';
 import { PagedScroll } from '@/helpers/PagedScroll.ts';
@@ -14,6 +16,7 @@ import { PublicProfileModal } from '@/components/profile/PublicProfileModal.ts';
 import { PublicProfileView } from '@/components/profile/PublicProfileModal.ts';
 import { ROUTES } from '@/constants/Routes.ts';
 import { SidebarSearchModel } from './SidebarSearch.model.ts';
+import { bindAvatarCrop } from '@/components/profile/AvatarCropModal.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
 import { renderContactPicker } from '@/components/chat/ContactPicker.ts';
 import { router } from '@/helpers/Router.ts';
@@ -147,6 +150,14 @@ export class ChatsPage extends Page {
   };
   private channelAvatarObjectUrl: string | null = null;
   private channelAvatarFile: File | null = null;
+  /** Модалка кадрирования аватара: цель — в какую форму попал файл. */
+  private avatarCrop:
+    | (CropState & {
+        src: string;
+        fileName: string;
+        target: 'group-create' | 'group-edit' | 'channel-create' | 'channel-edit';
+      })
+    | null = null;
   private channelSubscribers: ChannelSubscriber[] = [];
   private channelSubscriberQuery = '';
 
@@ -445,7 +456,11 @@ export class ChatsPage extends Page {
   }
 
   private renderLayout(content: string, modifier = ''): string {
-    return this.layout.render(`${content}${PublicProfileModal(this.publicProfile)}`, modifier);
+    const avatarCropHtml = this.avatarCrop ? AvatarCropModal({ src: this.avatarCrop.src }) : '';
+    return this.layout.render(
+      `${content}${PublicProfileModal(this.publicProfile)}${avatarCropHtml}`,
+      modifier,
+    );
   }
 
   /** Обновляет канал в стейте после ответа ChannelsApi (подписка, звук и т.д.). */
@@ -839,6 +854,18 @@ export class ChatsPage extends Page {
 
   bindEvents(): void {
     this.layout.bindEvents();
+    if (this.avatarCrop) {
+      bindAvatarCrop(this.container, this.avatarCrop, {
+        onConfirm: (file) => this.applyAvatarCropResult(file),
+        onCancel: () => this.closeAvatarCrop(),
+        onCropError: () => {
+          eventBus.emit('snackbar:show', {
+            text: 'Не удалось обработать изображение. Попробуйте другой файл.',
+            type: 'error',
+          });
+        },
+      });
+    }
   }
 
   private readonly handleContainerClick = (event: MouseEvent): void => {
@@ -1594,15 +1621,14 @@ export class ChatsPage extends Page {
     if (input?.matches('[data-channel-avatar]')) {
       const file = input.files?.[0] ?? null;
       const avatarError = validateAvatar(file);
-      if (this.channelAvatarObjectUrl) {
-        URL.revokeObjectURL(this.channelAvatarObjectUrl);
-      }
-      this.channelAvatarObjectUrl = file ? URL.createObjectURL(file) : null;
-      this.channelAvatarFile = file;
-      this.channelForm.avatarUrl = this.channelAvatarObjectUrl ?? undefined;
-      this.channelForm.avatarFileName = file?.name;
       this.channelForm.avatarError = avatarError;
-      this.update();
+      if (avatarError || !file) {
+        this.update();
+        return;
+      }
+
+      // Файл пока не сохраняем: сначала кадрирование, как у профиля.
+      this.openAvatarCrop(file, this.view === 'channel-edit' ? 'channel-edit' : 'channel-create');
       return;
     }
 
@@ -1612,27 +1638,80 @@ export class ChatsPage extends Page {
     const file = input.files?.[0] ?? null;
     const avatarError = validateAvatar(file);
     const mode = input.dataset.groupAvatar;
-    if (mode === 'create') {
+    if (avatarError || !file) {
+      if (mode === 'create') {
+        this.createForm.avatarError = avatarError;
+      } else {
+        this.editForm.avatarError = avatarError;
+      }
+      this.update();
+      return;
+    }
+
+    // Файл пока не сохраняем: сначала кадрирование, как у профиля.
+    this.openAvatarCrop(file, mode === 'create' ? 'group-create' : 'group-edit');
+  };
+
+  /** Открывает модалку кадрирования для выбранного файла. */
+  private openAvatarCrop(
+    file: File,
+    target: 'group-create' | 'group-edit' | 'channel-create' | 'channel-edit',
+  ): void {
+    this.avatarCrop = {
+      src: URL.createObjectURL(file),
+      fileName: file.name,
+      scale: 1,
+      offsetX: 0,
+      offsetY: 0,
+      target,
+    };
+    this.update();
+  }
+
+  /** Закрывает модалку кадрирования, освобождая ссылку на картинку. */
+  private closeAvatarCrop(): void {
+    if (this.avatarCrop) {
+      URL.revokeObjectURL(this.avatarCrop.src);
+    }
+    this.avatarCrop = null;
+    this.update();
+  }
+
+  /** Сохраняет нарезанный файл в форму, выбранную при открытии модалки. */
+  private applyAvatarCropResult(file: File): void {
+    const target = this.avatarCrop?.target;
+    if (!target) return;
+    const previewUrl = URL.createObjectURL(file);
+    if (target === 'group-create') {
       if (this.createAvatarObjectUrl) {
         URL.revokeObjectURL(this.createAvatarObjectUrl);
       }
       this.createAvatarFile = file;
-      this.createAvatarObjectUrl = file ? URL.createObjectURL(file) : null;
-      this.createForm.avatarUrl = this.createAvatarObjectUrl ?? undefined;
-      this.createForm.avatarFileName = this.createAvatarFile?.name;
-      this.createForm.avatarError = avatarError;
-    } else {
+      this.createAvatarObjectUrl = previewUrl;
+      this.createForm.avatarUrl = previewUrl;
+      this.createForm.avatarFileName = file.name;
+      this.createForm.avatarError = '';
+    } else if (target === 'group-edit') {
       if (this.editAvatarObjectUrl) {
         URL.revokeObjectURL(this.editAvatarObjectUrl);
       }
       this.editAvatarFile = file;
-      this.editAvatarObjectUrl = file ? URL.createObjectURL(file) : null;
-      this.editForm.avatarUrl = this.editAvatarObjectUrl ?? undefined;
-      this.editForm.avatarFileName = this.editAvatarFile?.name;
-      this.editForm.avatarError = avatarError;
+      this.editAvatarObjectUrl = previewUrl;
+      this.editForm.avatarUrl = previewUrl;
+      this.editForm.avatarFileName = file.name;
+      this.editForm.avatarError = '';
+    } else {
+      if (this.channelAvatarObjectUrl) {
+        URL.revokeObjectURL(this.channelAvatarObjectUrl);
+      }
+      this.channelAvatarFile = file;
+      this.channelAvatarObjectUrl = previewUrl;
+      this.channelForm.avatarUrl = previewUrl;
+      this.channelForm.avatarFileName = file.name;
+      this.channelForm.avatarError = '';
     }
-    this.update();
-  };
+    this.closeAvatarCrop();
+  }
 
   private readonly handleContainerSubmit = (event: SubmitEvent): void => {
     if (this.messageActions.handleSubmit(event)) return;

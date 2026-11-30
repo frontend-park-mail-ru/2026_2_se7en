@@ -6,9 +6,10 @@ import { ProfileContent } from '@/components/profile/ProfileContent';
 import type { ProfileField } from '@/api/profile/profile.types';
 import type { ProfileTab } from '@/components/profile/profile.types';
 import { ROUTES } from '@/constants/Routes';
+import { bindAvatarCrop } from '@/components/profile/AvatarCropModal';
 import { bindCopyValue } from '@/helpers/CopyValue';
 import { bindPasswordToggles } from '@/helpers/PasswordToggle';
-import { cropAvatarFile } from '@/helpers/ImageCrop';
+
 import { eventBus } from '@/helpers/EventBus';
 import { renderFieldError } from '@/helpers/FieldError';
 import { renderProfileFormError } from '@/components/profile/ProfileForm';
@@ -170,127 +171,18 @@ export class ProfilePage extends Page {
 
   /** Поведение модалки кадрирования: перетаскивание, зум, подтверждение. */
   private bindAvatarCropEvents(): void {
-    const viewport = this.container?.querySelector<HTMLElement>('[data-avatar-crop-viewport]');
-    const image = this.container?.querySelector<HTMLImageElement>('.avatar-crop__image');
-    const zoomInput = this.container?.querySelector<HTMLInputElement>('[data-avatar-crop-zoom]');
-    if (!viewport || !image || !zoomInput || !this.avatarCrop) return;
-
-    const viewSize = viewport.clientWidth;
-
-    /** Масштаб «обложки» считается по загруженной картинке, поэтому только после load. */
-    const getCoverScale = (): number => {
-      if (!image.naturalWidth || !image.naturalHeight) return 1;
-      return Math.max(viewSize / image.naturalWidth, viewSize / image.naturalHeight);
-    };
-
-    const clampOffsets = (scale: number, offsetX: number, offsetY: number) => {
-      const displayWidth = image.naturalWidth * scale;
-      const displayHeight = image.naturalHeight * scale;
-      return {
-        offsetX: Math.min(0, Math.max(viewSize - displayWidth, offsetX)),
-        offsetY: Math.min(0, Math.max(viewSize - displayHeight, offsetY)),
-      };
-    };
-
-    const applyFrame = () => {
-      if (!this.avatarCrop) return;
-      image.style.width = `${image.naturalWidth * this.avatarCrop.scale}px`;
-      image.style.height = `${image.naturalHeight * this.avatarCrop.scale}px`;
-      image.style.left = `${this.avatarCrop.offsetX}px`;
-      image.style.top = `${this.avatarCrop.offsetY}px`;
-    };
-
-    const centerFrame = () => {
-      if (!this.avatarCrop) return;
-      const centered = clampOffsets(
-        this.avatarCrop.scale,
-        (viewSize - image.naturalWidth * this.avatarCrop.scale) / 2,
-        (viewSize - image.naturalHeight * this.avatarCrop.scale) / 2,
-      );
-      this.avatarCrop.offsetX = centered.offsetX;
-      this.avatarCrop.offsetY = centered.offsetY;
-      applyFrame();
-    };
-
-    const initFrame = () => {
-      if (!this.avatarCrop) return;
-      this.avatarCrop.scale = getCoverScale();
-      centerFrame();
-    };
-
-    if (image.complete && image.naturalWidth) {
-      initFrame();
-    } else {
-      image.addEventListener('load', initFrame, { once: true });
-    }
-
-    let dragStart: { pointerX: number; pointerY: number; offsetX: number; offsetY: number } | null =
-      null;
-
-    viewport.addEventListener('pointerdown', (event) => {
-      if (!this.avatarCrop) return;
-      dragStart = {
-        pointerX: event.clientX,
-        pointerY: event.clientY,
-        offsetX: this.avatarCrop.offsetX,
-        offsetY: this.avatarCrop.offsetY,
-      };
-      viewport.classList.add('avatar-crop__viewport_dragging');
-      viewport.setPointerCapture(event.pointerId);
-    });
-
-    viewport.addEventListener('pointermove', (event) => {
-      if (!dragStart || !this.avatarCrop) return;
-      const next = clampOffsets(
-        this.avatarCrop.scale,
-        dragStart.offsetX + (event.clientX - dragStart.pointerX),
-        dragStart.offsetY + (event.clientY - dragStart.pointerY),
-      );
-      this.avatarCrop.offsetX = next.offsetX;
-      this.avatarCrop.offsetY = next.offsetY;
-      applyFrame();
-    });
-
-    const stopDrag = () => {
-      dragStart = null;
-      viewport.classList.remove('avatar-crop__viewport_dragging');
-    };
-    viewport.addEventListener('pointerup', stopDrag);
-    viewport.addEventListener('pointercancel', stopDrag);
-
-    zoomInput.addEventListener('input', () => {
-      if (!this.avatarCrop) return;
-      const newScale = getCoverScale() * (Number(zoomInput.value) / 100);
-      const ratio = newScale / this.avatarCrop.scale;
-      const anchored = clampOffsets(
-        newScale,
-        viewSize / 2 - (viewSize / 2 - this.avatarCrop.offsetX) * ratio,
-        viewSize / 2 - (viewSize / 2 - this.avatarCrop.offsetY) * ratio,
-      );
-      this.avatarCrop.scale = newScale;
-      this.avatarCrop.offsetX = anchored.offsetX;
-      this.avatarCrop.offsetY = anchored.offsetY;
-      applyFrame();
-    });
-
-    this.container?.querySelectorAll('[data-avatar-crop-cancel]').forEach((button) => {
-      button.addEventListener('click', () => this.closeAvatarCrop());
-    });
-
-    this.container?.querySelector('[data-avatar-crop-confirm]')?.addEventListener('click', () => {
-      if (!this.avatarCrop) return;
-      const crop = this.avatarCrop;
-      void cropAvatarFile(image, viewSize, crop, crop.fileName)
-        .then((file) => {
-          this.closeAvatarCrop();
-          void this.model.uploadAvatar(file);
-        })
-        .catch(() => {
-          eventBus.emit('snackbar:show', {
-            text: 'Не удалось обработать изображение. Попробуйте другой файл.',
-            type: 'error',
-          });
+    bindAvatarCrop(this.container, this.avatarCrop, {
+      onConfirm: (file) => {
+        this.closeAvatarCrop();
+        void this.model.uploadAvatar(file);
+      },
+      onCancel: () => this.closeAvatarCrop(),
+      onCropError: () => {
+        eventBus.emit('snackbar:show', {
+          text: 'Не удалось обработать изображение. Попробуйте другой файл.',
+          type: 'error',
         });
+      },
     });
   }
 

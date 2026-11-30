@@ -890,10 +890,9 @@ export class ChatsPageModel {
         typeof payload.views_count === 'number' &&
         payload.chat_id === this.selectedChatId
       ) {
+        const viewsCount = Number(payload.views_count);
         this.messages.value = this.messages.value.map((message) =>
-          message.id === payload.message_id
-            ? { ...message, views_count: payload.views_count }
-            : message,
+          message.id === payload.message_id ? { ...message, views_count: viewsCount } : message,
         );
       }
       return;
