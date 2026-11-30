@@ -2,6 +2,9 @@ export type ChatType = 'dialog' | 'group' | 'channel';
 export type MessageType = 'text' | 'sticker';
 export type MessageDeleteScope = 'me' | 'everyone';
 
+/** Кто может публиковать записи в канале. */
+export type ChannelPublishPolicy = 'creator' | 'subscribers';
+
 /**
  * Предварительный просмотр последнего сообщения.
  */
@@ -87,6 +90,7 @@ export interface ChatMessage {
   is_read: boolean;
   is_deleted: boolean;
   deleted_for_me: boolean;
+  views_count?: number;
   created_at: string;
   updated_at: string;
 }
@@ -124,6 +128,13 @@ export interface DisplayChat extends Chat {
   time: string;
   lastMessage: string;
   unreadCount: number;
+  isSubscribed?: boolean;
+  isMuted?: boolean;
+  isPublic?: boolean;
+  publishPolicy?: ChannelPublishPolicy;
+  commentsEnabled?: boolean;
+  isCreator?: boolean;
+  link?: string;
 }
 
 /**
@@ -148,4 +159,5 @@ export interface Message {
   isDeleted?: boolean;
   deletedScope?: MessageDeleteScope;
   isEdited?: boolean;
+  viewsLabel?: string;
 }

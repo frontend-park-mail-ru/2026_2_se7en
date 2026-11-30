@@ -1,3 +1,4 @@
+import { ChannelsApi } from '@/api/channels/ChannelsApi.ts';
 import type { ChatFilter } from '@/components/chat/chat.types.ts';
 import { ChatsApi } from '@/api/chats/ChatsApi.ts';
 import { ERROR_CODES } from '@/api/error.constants.ts';
@@ -5,6 +6,7 @@ import type { PageDirection } from '@/helpers/PagedWindow.ts';
 import { PagedWindow } from '@/helpers/PagedWindow.ts';
 import { STATUSES } from '@/constants/Statuses.ts';
 import { Signal } from '@/reactive/Signal.ts';
+import { USING_MOCK } from '@/api/api.constants.ts';
 import { WebSocketApi } from '@/api/ws/WebSocketApi.ts';
 import type { WsServerEvent } from '@/api/ws/ws.types.ts';
 import { debugError } from '@/helpers/DebugError.ts';
@@ -130,6 +132,7 @@ export class ChatsPageModel {
     const items: (DisplayChat & { id: string })[] = [];
     const type = filter === 'dialog' || filter === 'group' ? filter : undefined;
     do {
+      if (filter === 'channel') break;
       const response = await ChatsApi.getChats({
         ...cursor,
         type,
@@ -147,6 +150,21 @@ export class ChatsPageModel {
           ? { after_time: response.data.next_after_time, after_id: response.data.next_after_id }
           : null;
     } while (filter === 'unread' && cursor && items.length < CHATS_PAGE_SIZE);
+
+    // Мок-каналы (для интеграции с бекендом здесь изменить).
+    if (USING_MOCK.CHANNELS) {
+      const channels = await ChannelsApi.getChannels();
+      if (version !== this.chatListVersion) return { items: [], next: null };
+      if (!(channels instanceof ApiError)) {
+        for (const chat of channels.data?.items ?? []) {
+          if (!chat.id) continue;
+          if (filter === 'dialog' || filter === 'group') continue;
+          if (filter === 'unread' && !chat.unread_count) continue;
+          if (filter === 'channel' && chat.type !== 'channel') continue;
+          items.push({ ...toDisplayChat(chat), id: chat.id });
+        }
+      }
+    }
     return { items, next: cursor };
   }
 
@@ -211,6 +229,39 @@ export class ChatsPageModel {
     this.sendError.value = '';
 
     this.messagesLoading.value = true;
+
+    if (this.chats.value.find((chat) => chat.id === id)?.type === 'channel') {
+      const detail = await ChannelsApi.getChannelDetail(id);
+      if (version !== this.selectionVersion) return false;
+
+      if (detail instanceof ApiError) {
+        this.messagesError.value = detail.message;
+        this.messagesLoading.value = false;
+        return false;
+      }
+
+      const existing = this.chats.value.find((chat) => chat.id === id);
+      this.activeChat.value = {
+        ...toDisplayChat({ ...existing, ...detail.data.chat }),
+        isSubscribed: detail.data.is_subscribed,
+        isMuted: detail.data.is_muted,
+        isPublic: detail.data.is_public,
+        publishPolicy: detail.data.publish_policy,
+        commentsEnabled: detail.data.comments_enabled,
+        isCreator: detail.data.role === 'creator',
+        link: detail.data.link,
+      };
+      this.role.value =
+        detail.data.role === 'creator'
+          ? 'creator'
+          : detail.data.role === 'subscriber'
+            ? 'member'
+            : null;
+
+      await this.loadChannelPosts(id, version);
+      return true;
+    }
+
     const detail = await ChatsApi.getChat(id);
 
     if (version !== this.selectionVersion) {
@@ -295,6 +346,7 @@ export class ChatsPageModel {
   }
 
   async loadLatestMessages(): Promise<void> {
+    if (this.activeChat.value?.type === 'channel') return;
     const pagination = this.messagePagination.state.value;
     if (!this.selectedChatId || (!pagination.previous && !pagination.pending)) return;
     this.messagesLoading.value = true;
@@ -303,6 +355,10 @@ export class ChatsPageModel {
   }
 
   async loadMessages(id = this.selectedChatId, version = this.selectionVersion): Promise<void> {
+    if (this.chats.value.find((chat) => chat.id === id)?.type === 'channel') {
+      await this.loadChannelPosts(id, version);
+      return;
+    }
     if (!id || this.messagePagination.state.value.pending) return;
     this.messagesLoading.value = true;
     this.messagesError.value = '';
@@ -316,10 +372,26 @@ export class ChatsPageModel {
   }
 
   async loadMoreMessages(direction: PageDirection): Promise<void> {
+    if (this.activeChat.value?.type === 'channel') return;
     if (!this.selectedChatId || this.messagesLoading.value) return;
     const version = this.selectionVersion;
     await this.messagePagination.load(direction);
     if (version === this.selectionVersion) this.finishMessageLoad();
+  }
+
+  /** Загружает публикации мок-канала в общий список сообщений. */
+  private async loadChannelPosts(id: string, version: number): Promise<void> {
+    const result = await ChannelsApi.getChannelPosts(id);
+    if (version !== this.selectionVersion) return;
+
+    if (result instanceof ApiError) {
+      this.messagesError.value = result.message;
+      this.messagesLoading.value = false;
+      return;
+    }
+
+    this.messages.value = result.data.items;
+    this.messagesLoading.value = false;
   }
 
   private finishMessageLoad(): void {

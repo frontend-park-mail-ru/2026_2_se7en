@@ -14,6 +14,11 @@ interface ApiRequestOptions extends Omit<RequestInit, 'body' | 'headers' | 'cred
   skipCsrf?: boolean;
 }
 
+/** Формат ответа GET /csrf. */
+interface CSRFTokenResponse {
+  csrf_token: string;
+}
+
 /**
  * Базовый класс для выполнения HTTP-запросов к серверу.
  */
