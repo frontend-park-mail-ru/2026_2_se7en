@@ -374,7 +374,7 @@ export class ChatArea {
                       attrs: { role: 'menuitem', 'data-channel-info': '' },
                     })
                   : Button({
-                      text: 'Информация о группе',
+                      text: isGroup ? 'Информация о группе' : 'Информация о диалоге',
                       mode: 'unstyled',
                       attrs: { role: 'menuitem', 'data-open-group-info': '' },
                     })
