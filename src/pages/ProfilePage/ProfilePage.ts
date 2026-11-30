@@ -171,7 +171,7 @@ export class ProfilePage extends Page {
   /** Поведение модалки кадрирования: перетаскивание, зум, подтверждение. */
   private bindAvatarCropEvents(): void {
     const viewport = this.container?.querySelector<HTMLElement>('[data-avatar-crop-viewport]');
-    const image = this.container?.querySelector<HTMLImageElement>('[data-avatar-crop-image]');
+    const image = this.container?.querySelector<HTMLImageElement>('.avatar-crop__image');
     const zoomInput = this.container?.querySelector<HTMLInputElement>('[data-avatar-crop-zoom]');
     if (!viewport || !image || !zoomInput || !this.avatarCrop) return;
 
