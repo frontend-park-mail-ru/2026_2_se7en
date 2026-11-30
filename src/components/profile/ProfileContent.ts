@@ -305,13 +305,11 @@ export function ProfileContent({
   let mobileBackHref: string;
   switch (activeTab) {
     case 'public':
-      mobileBackHref = ROUTES.PROFILE;
-      break;
     case 'security':
       mobileBackHref = ROUTES.PROFILE_MENU;
       break;
     default:
-      mobileBackHref = ROUTES.PROFILE_SECURITY;
+      mobileBackHref = ROUTES.PROFILE_MENU;
   }
 
   return `

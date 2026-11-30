@@ -82,3 +82,9 @@
     margin-top: 0.25rem;
   }
 }
+
+@media (max-width: 700px) {
+  .profile-card__avatar_button {
+    display: none;
+  }
+}
