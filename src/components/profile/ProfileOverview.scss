@@ -15,11 +15,11 @@
   background: $white;
   border-radius: $radius-xl;
   box-shadow: $shadow-card;
-  overflow: hidden;
 
   &__cover {
     height: 7rem;
     background: linear-gradient(120deg, $blue-100, $login-bg);
+    border-radius: $radius-xl $radius-xl 0 0;
   }
 
   &__body {
