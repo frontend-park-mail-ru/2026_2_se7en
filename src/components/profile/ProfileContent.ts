@@ -228,18 +228,20 @@ export function ProfileContent({
         <aside class="profile-page__sidebar">${ProfileMenu(activeTab)}</aside>
         <main class="profile-page__main">
           <header class="profile-page__header">
-            ${Button({
-              text: Image({
-                src: '/design-assets/63b18.svg',
-                alt: '',
-                className: 'profile-menu-hub__back-icon',
-              }),
-              mode: 'unstyled',
-              className: 'profile-menu-hub__back',
-              ariaLabel: 'Назад к чатам',
-              attrs: { 'data-profile-menu-back': '' },
-            })}
-            <h1 class="profile-page__title">Профиль</h1>
+            <div class="profile-menu-hub__bar">
+              ${Button({
+                text: Image({
+                  src: '/design-assets/63b18.svg',
+                  alt: '',
+                  className: 'profile-menu-hub__back-icon',
+                }),
+                mode: 'unstyled',
+                className: 'profile-menu-hub__back',
+                ariaLabel: 'Назад к чатам',
+                attrs: { 'data-profile-menu-back': '' },
+              })}
+              <h1 class="profile-menu-hub__title">Настройки</h1>
+            </div>
           </header>
           <nav class="profile-menu-hub" aria-label="Разделы профиля">
             ${PROFILE_MENU_SECTIONS.map(
