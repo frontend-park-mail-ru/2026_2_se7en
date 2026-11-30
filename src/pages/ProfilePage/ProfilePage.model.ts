@@ -141,8 +141,7 @@ export class ProfilePageModel {
     }
   }
 
-  private syncFormValuesWithProfile(data: ProfileData | null = this.profile.value): void {
-    this.formValues = {
+  private syncFormValuesWithProfile(data: ProfileData | null = this.profile.value): void {    this.formValues = {
       bio: data?.bio ?? '',
       first_name: data?.first_name ?? '',
       last_name: data?.last_name ?? '',
@@ -153,6 +152,17 @@ export class ProfilePageModel {
       new_password: '',
       confirm_password: '',
     };
+  }
+
+  /** Изменил ли пользователь хоть одно поле публичного профиля относительно сохранённого. */
+  isPublicFormDirty(): boolean {
+    const data = this.profile.value;
+    return (
+      this.formValues.first_name !== (data?.first_name ?? '') ||
+      this.formValues.last_name !== (data?.last_name ?? '') ||
+      this.formValues.nickname !== (data?.nickname ?? '') ||
+      this.formValues.bio !== (data?.bio ?? '')
+    );
   }
 
   private setField(field: ProfileField, value: string): void {

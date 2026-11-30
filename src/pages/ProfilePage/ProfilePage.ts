@@ -124,6 +124,7 @@ export class ProfilePage extends Page {
 
       input.addEventListener('input', () => {
         eventBus.emit('profile:field-change', { field, value: input.value });
+        this.updateFormActionsVisibility();
       });
 
       input.addEventListener('blur', () => {
@@ -237,6 +238,13 @@ export class ProfilePage extends Page {
     if (slot) {
       slot.innerHTML = renderProfileFormError(this.model.formError.value);
     }
+  }
+
+  /** Показывает «Отмена»/«Сохранить» публичного профиля только после изменения полей. */
+  private updateFormActionsVisibility(): void {
+    const actions = this.container?.querySelector<HTMLElement>('[data-actions-until-dirty]');
+    if (!actions) return;
+    actions.hidden = !this.model.isPublicFormDirty();
   }
 
   private updateSubmittingState(): void {

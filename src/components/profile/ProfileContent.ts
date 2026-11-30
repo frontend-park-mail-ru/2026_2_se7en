@@ -45,7 +45,6 @@ function renderPublicForm({ values, errors, isSubmitting, formError }: FormRende
       label: PROFILE_TEXTS.LABEL_NICKNAME,
       value: values.nickname,
       error: getProfileErrorMessage(errors.nickname),
-      copy: true,
     },
     {
       id: 'bio',
@@ -62,6 +61,7 @@ function renderPublicForm({ values, errors, isSubmitting, formError }: FormRende
     cancelHref: ROUTES.PROFILE,
     isSubmitting,
     formError,
+    hideActionsUntilDirty: true,
   });
 }
 
