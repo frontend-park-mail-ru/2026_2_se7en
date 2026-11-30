@@ -7,6 +7,7 @@ import { Image } from '@/components/core/Image.ts';
 import { Input } from '@/components/core/Input.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { getChatInitials } from '@/helpers/chat.ts';
+import { renderMemberRemoveConfirm } from '@/components/chat/GroupViews.ts';
 
 /** Подпись типа канала: заголовок + пояснение. */
 function channelTypeLabel(isPublic?: boolean): { title: string; hint: string } {
@@ -88,22 +89,66 @@ function channelTypeField(isPublic?: boolean): string {
   `;
 }
 
+interface ChannelSubscribersView {
+  subscribers: ChannelSubscriber[];
+  searchQuery: string;
+  currentUserId: string;
+  openMemberMenuId: string | null;
+  removeMemberId: string | null;
+}
+
 /** Список подписчиков с поиском. */
 function subscribersBlock(
   count: number,
-  searchQuery: string,
-  subscribers: ChannelSubscriber[],
+  {
+    searchQuery,
+    subscribers,
+    currentUserId,
+    openMemberMenuId,
+    removeMemberId,
+  }: ChannelSubscribersView,
 ): string {
+  const query = searchQuery.trim().toLocaleLowerCase('ru-RU');
+  const memberToRemove = subscribers.find(
+    (subscriber) => subscriber.user_id === removeMemberId && subscriber.user_id !== currentUserId,
+  );
   const rows = subscribers
     .map(
       (subscriber) => `
-      <div class="channel-view__subscriber" data-subscriber-name="${escapeHtml(subscriber.name.toLocaleLowerCase('ru-RU'))}">
+      <div class="channel-view__subscriber" data-subscriber-name="${escapeHtml(subscriber.name.toLocaleLowerCase('ru-RU'))}" ${query && !subscriber.name.toLocaleLowerCase('ru-RU').includes(query) ? 'hidden' : ''}>
         <span class="channel-view__subscriber-avatar">${escapeHtml(subscriber.initials)}${subscriber.status === 'в сети' ? '<span class="channel-view__subscriber-online"></span>' : ''}</span>
         <span class="channel-view__subscriber-text">
           <strong>${escapeHtml(subscriber.name)}</strong>
           <small>${escapeHtml(subscriber.status)}</small>
         </span>
-        ${Button({ text: '⋯', mode: 'unstyled', className: 'channel-view__subscriber-menu', ariaLabel: `Действия с подписчиком ${subscriber.name}`, title: 'Действия скоро появятся' })}
+        ${
+          subscriber.user_id !== currentUserId
+            ? `
+          <span class="group-view__member-actions">
+            ${Button({
+              text: '⋯',
+              mode: 'unstyled',
+              className: 'group-view__member-menu',
+              ariaLabel: `Действия с подписчиком ${subscriber.name}`,
+              attrs: {
+                'data-member-menu-toggle': subscriber.user_id,
+                'aria-haspopup': 'menu',
+                'aria-expanded': String(openMemberMenuId === subscriber.user_id),
+              },
+            })}
+            ${
+              openMemberMenuId === subscriber.user_id
+                ? `
+              <span class="group-view__member-popover" role="menu">
+                ${Button({ text: 'Удалить из канала', mode: 'unstyled', className: 'group-view__member-remove-action', attrs: { role: 'menuitem', 'data-member-remove': subscriber.user_id } })}
+              </span>
+            `
+                : ''
+            }
+          </span>
+        `
+            : ''
+        }
       </div>
     `,
     )
@@ -121,6 +166,10 @@ function subscribersBlock(
       <div class="channel-view__subscribers-list" data-channel-subscribers-list>
         ${rows || '<p class="channel-view__subscribers-empty">Подписчики не найдены</p>'}
       </div>
+      ${renderMemberRemoveConfirm(
+        memberToRemove && { id: memberToRemove.user_id, name: memberToRemove.name },
+        'channel',
+      )}
     </div>
   `;
 }
@@ -153,8 +202,7 @@ export function renderChannelCreate(form: ChannelFormView): string {
 export function renderChannelEdit(
   chat: DisplayChat,
   form: ChannelFormView,
-  subscribers: ChannelSubscriber[],
-  searchQuery: string,
+  options: ChannelSubscribersView,
 ): string {
   const initials = getChatInitials(chat.name || 'К');
 
@@ -169,7 +217,7 @@ export function renderChannelEdit(
         ${nameField('channel-edit-name', form.name ?? chat.name, form.nameError)}
         ${descriptionField('channel-edit-description', form.description ?? chat.description)}
         ${channelTypeField(form.isPublic)}
-        ${subscribersBlock(chat.members_count ?? 0, searchQuery, subscribers)}
+        ${subscribersBlock(chat.members_count ?? 0, options)}
         <p class="channel-view__error" role="status">${escapeHtml(form.submitError)}</p>
         <footer class="channel-view__footer">
           ${Button({ text: 'Отмена', mode: 'unstyled', className: 'channel-view__footer-secondary', attrs: { 'data-channel-cancel': '' } })}
@@ -183,16 +231,10 @@ export function renderChannelEdit(
 /** Экран информации о канале: вид зависит от роли. */
 export function renderChannelInfo(
   chat: DisplayChat,
-  options: {
-    role: 'creator' | 'subscriber' | 'guest';
-    subscribers: ChannelSubscriber[];
-    searchQuery: string;
-  },
+  options: ChannelSubscribersView & { role: 'creator' | 'subscriber' | 'guest' },
 ): string {
   const subscribersBlockHtml =
-    options.role === 'creator'
-      ? subscribersBlock(chat.members_count ?? 0, options.searchQuery, options.subscribers)
-      : '';
+    options.role === 'creator' ? subscribersBlock(chat.members_count ?? 0, options) : '';
 
   const footer =
     options.role === 'subscriber'

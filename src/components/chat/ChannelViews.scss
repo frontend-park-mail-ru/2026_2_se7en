@@ -305,6 +305,10 @@
     @include flex-align-center;
     gap: 12px;
     padding: 8px 4px;
+
+    &[hidden] {
+      display: none;
+    }
   }
 
   &__subscriber-avatar {
@@ -343,12 +347,6 @@
       color: #9aa8ba;
       font-size: 11px;
     }
-  }
-
-  &__subscriber-menu {
-    flex: 0 0 32px;
-    color: #6c7b91;
-    font-size: 16px;
   }
 
   &__subscribers-empty {

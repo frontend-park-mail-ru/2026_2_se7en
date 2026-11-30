@@ -76,6 +76,7 @@ export class ChatsPageModel {
   private readonly offSelect: () => void;
   constructor() {
     this.messagePagination.items.subscribe(() => {
+      if (this.activeChat.value?.type === 'channel') return;
       this.messages.value = [...this.messagePagination.items.value].reverse();
     });
     this.chatPagination.items.subscribe(() => {
@@ -324,6 +325,7 @@ export class ChatsPageModel {
     this.refreshAfterMessageLoad = false;
     this.firstUnreadId.value = undefined;
     this.messagePagination.reset(fromUnread ? { from_unread: true } : null);
+    if (this.messages.value.length) this.messages.value = [];
   }
   async loadLatestMessages(): Promise<void> {
     if (this.activeChat.value?.type === 'channel') return;
@@ -650,6 +652,7 @@ export class ChatsPageModel {
     this.members.value = [];
   }
   markVisibleMessageRead(messageId: string): void {
+    if (this.activeChat.value?.type === 'channel') return;
     const chatId = this.selectedChatId;
     const userId = user.getId();
     const boundary = this.messages.value.find((message) => message.id === messageId);
@@ -669,9 +672,13 @@ export class ChatsPageModel {
         .map((message) => message.id),
     );
     if (ids.size) {
-      this.messagePagination.updateItems((message) =>
-        ids.has(message.id) ? { ...message, is_read: true } : message,
-      );
+      const markRead = (message: ChatMessage): ChatMessage =>
+        ids.has(message.id) ? { ...message, is_read: true } : message;
+      if (this.activeChat.value?.type === 'channel') {
+        this.messages.value = messages.map(markRead);
+      } else {
+        this.messagePagination.updateItems(markRead);
+      }
     }
     if (!outgoing) this.clearUnreadDivider();
   }
@@ -763,12 +770,18 @@ export class ChatsPageModel {
       this.firstUnreadId.value = undefined;
     }
     if (this.selectedChatId === message.chat_id) {
-      this.messagePagination.updateItems((current) =>
-        current.id === message.id ? message : current,
-      );
-      this.pendingMessages = this.pendingMessages.map((current) =>
-        current.id === message.id ? message : current,
-      );
+      if (this.activeChat.value?.type === 'channel') {
+        this.messages.value = this.messages.value.map((current) =>
+          current.id === message.id ? { ...current, ...message } : current,
+        );
+      } else {
+        this.messagePagination.updateItems((current) =>
+          current.id === message.id ? message : current,
+        );
+        this.pendingMessages = this.pendingMessages.map((current) =>
+          current.id === message.id ? message : current,
+        );
+      }
     }
     if (message.is_deleted) return;
     this.chatPagination.updateItems((chat) => {

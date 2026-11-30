@@ -334,11 +334,15 @@ export class ChatsPage extends Page {
         this.view === 'group-info'
           ? renderGroupInfo(chat, groupMembers, {
               canManage: role === 'creator' || role === 'admin',
+              canManageRoles: role === 'creator',
+              openMemberMenuId: this.openMemberMenuId,
+              removeMemberId: this.removeMemberId,
               leaveConfirmOpen: this.leaveConfirmOpen,
               loading: this.model.membersLoading.value,
               error: this.model.membersError.value,
             })
           : renderGroupEdit(chat, groupMembers, this.editForm, {
+              canManage: role === 'creator' || role === 'admin',
               openMemberMenuId: this.openMemberMenuId,
               removeMemberId: this.removeMemberId,
               canManageRoles: role === 'creator',
@@ -374,26 +378,24 @@ export class ChatsPage extends Page {
         pagination: this.model.chatPagination.state.value,
       });
       const channelRole = role === 'creator' ? 'creator' : role ? 'subscriber' : 'guest';
+      const subscriberOptions = {
+        subscribers: this.channelSubscribers,
+        searchQuery: this.channelSubscriberQuery,
+        currentUserId,
+        openMemberMenuId: this.openMemberMenuId,
+        removeMemberId: this.removeMemberId,
+      };
       const rightPanel =
         this.view === 'channel-info'
-          ? renderChannelInfo(chat, {
-              role: channelRole,
-              subscribers: this.channelSubscribers,
-              searchQuery: this.channelSubscriberQuery,
-            })
-          : renderChannelEdit(
-              chat,
-              this.channelForm,
-              this.channelSubscribers,
-              this.channelSubscriberQuery,
-            );
+          ? renderChannelInfo(chat, { ...subscriberOptions, role: channelRole })
+          : renderChannelEdit(chat, this.channelForm, subscriberOptions);
       return this.renderLayout(
         `${leftPanel}${rightPanel}`,
         'layout_messenger layout_channel-screen',
       );
     }
 
-    const modifier = this.view === 'list' ? 'layout_chat-list' : chat ? 'layout_dialog-open' : '';
+    const modifier = this.view === 'list' || !chat ? 'layout_chat-list' : 'layout_dialog-open';
 
     return this.renderLayout(`${leftPanel}${chatContent}`, `layout_messenger ${modifier}`.trim());
   }
@@ -707,6 +709,7 @@ export class ChatsPage extends Page {
     this.deleteConfirmOpen = false;
     this.leaveConfirmOpen = false;
     this.openMemberMenuId = null;
+    this.removeMemberId = null;
     this.createMenuOpen = false;
     this.dialogMenuOpen = false;
     this.messageActions.reset();
@@ -1118,13 +1121,21 @@ export class ChatsPage extends Page {
       }
       this.actionPending = true;
 
+      const chat = this.model.activeChat.value;
       void this.model.removeMember(confirmedMemberId).then((result) => {
         this.actionPending = false;
+        if (this.model.activeChat.value?.id !== chat?.id) return;
         if (result instanceof ApiError) {
-          this.editForm.submitError = result.message;
-        } else {
+          eventBus.emit('snackbar:show', { text: result.message, type: 'error' });
+        } else if (result?.success) {
           this.removeMemberId = null;
           this.editForm.submitError = '';
+          if (chat?.type === 'channel' && chat.id) {
+            this.channelSubscribers = this.channelSubscribers.filter(
+              (subscriber) => subscriber.user_id !== confirmedMemberId,
+            );
+            void this.loadChannelSubscribers(chat.id);
+          }
         }
         this.update();
       });
@@ -1209,6 +1220,8 @@ export class ChatsPage extends Page {
       const chat = this.model.activeChat.value;
       this.dialogMenuOpen = false;
       this.channelSubscriberQuery = '';
+      this.openMemberMenuId = null;
+      this.removeMemberId = null;
       this.channelSubscribers = [];
       this.view = 'channel-info';
       this.update();
