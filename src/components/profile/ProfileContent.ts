@@ -211,7 +211,6 @@ export function ProfileContent({
                 ${Image({ src: '/design-assets/63b18.svg', alt: '', className: 'profile-page__mobile-back-icon' })}
               </a>
               <h2 class="profile-page__mobile-title">Профиль</h2>
-              <a href="${ROUTES.PROFILE_PUBLIC}" class="button button_primary profile-page__mobile-edit">Редактировать</a>
             </div>
             <h1 class="profile-page__title profile-page__title_desktop">Мой профиль</h1>
           </header>

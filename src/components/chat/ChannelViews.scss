@@ -489,7 +489,12 @@
     }
 
     &__header-edit {
-      display: none;
+      position: absolute;
+      right: 10px;
+      min-width: 0;
+      height: 36px;
+      padding: 0 14px;
+      font-size: 12px;
     }
 
     &__form,
