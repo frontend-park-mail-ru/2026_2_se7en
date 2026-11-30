@@ -10,6 +10,7 @@ export interface SidebarSearchItem {
   title: string;
   description?: string;
   chatId?: string;
+  isChannel?: boolean;
   profile?: PublicProfileView;
 }
 
@@ -25,7 +26,7 @@ export type SidebarSearchResults = Record<SearchSection, SidebarSearchSection>;
 const sectionTitles: Record<SearchSection, string> = {
   users: 'Пользователи',
   contacts: 'Контакты',
-  chats: 'Чаты',
+  chats: 'Чаты и каналы',
   messages: 'Сообщения',
 };
 
@@ -73,6 +74,7 @@ export function renderSidebarSearch(results: SidebarSearchResults): string {
             'data-search-section': key,
             'data-search-result': item.id,
             'data-search-chat': item.chatId ?? '',
+            'data-search-channel': item.isChannel ? 'true' : '',
           },
         });
       })

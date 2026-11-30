@@ -140,23 +140,19 @@
     }
   }
 
-  // Строка настройки: заголовок слева, значение-кнопка справа.
   &__setting {
-    @include flex;
-    @include flex-align-center;
-    justify-content: space-between;
-    gap: 12px;
+    @include flex-column;
+    gap: 6px;
     margin-top: 16px;
-    color: #142033;
+    color: #6c7b91;
     font-size: 13px;
 
     &-value {
-      @include flex;
-      flex: 1;
-      flex-direction: column;
+      @include flex-column;
+      position: relative;
       align-items: flex-start;
       gap: 2px;
-      padding: 10px 16px;
+      padding: 10px 36px 10px 16px;
       color: #142033;
       background: #f5faff;
       border: 0;
@@ -172,6 +168,10 @@
 
       &:hover {
         background: #eaf3fb;
+      }
+
+      &:focus-visible {
+        outline: 2px solid #307df4;
       }
     }
   }

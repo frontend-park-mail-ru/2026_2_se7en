@@ -2,22 +2,17 @@ import './ChannelViews.scss';
 import { Button } from '@/components/core/Button.ts';
 import { ChannelFormView } from '@/components/chat/chat.types.ts';
 import { ChannelSubscriber } from '@/api/channels/channels.types.ts';
+import type { DisplayChat } from '@/api/chats/chats.types.ts';
 import { Image } from '@/components/core/Image.ts';
 import { Input } from '@/components/core/Input.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { getChatInitials } from '@/helpers/chat.ts';
-import type { ChannelPublishPolicy, DisplayChat } from '@/api/chats/chats.types.ts';
 
 /** Подпись типа канала: заголовок + пояснение. */
 function channelTypeLabel(isPublic?: boolean): { title: string; hint: string } {
   return isPublic
-    ? { title: 'Публичный канал', hint: 'Доступен по ссылке' }
+    ? { title: 'Публичный канал', hint: 'Доступен в поиске и по ссылке' }
     : { title: 'Приватный канал', hint: 'Только по приглашению' };
-}
-
-/** Подпись политики публикаций. */
-function publishPolicyLabel(policy?: ChannelPublishPolicy): string {
-  return policy === 'subscribers' ? 'Подписчики' : 'Только создатель';
 }
 
 /** Кнопка «назад» с указанием действия. */
@@ -78,18 +73,17 @@ function descriptionField(id: string, value?: string): string {
   `;
 }
 
-/** Строка-настройка с заголовком и значением. */
-function settingRow(
-  action: string,
-  label: string,
-  title: string,
-  hint?: string,
-  chevron = false,
-): string {
+function channelTypeField(isPublic?: boolean): string {
+  const { title, hint } = channelTypeLabel(isPublic);
   return `
     <div class="channel-view__setting">
-      <span>${label}</span>
-      ${Button({ text: `${title}${hint ? `<small>${hint}</small>` : ''}${chevron ? '<span class="channel-view__chevron" aria-hidden="true"></span>' : ''}`, mode: 'unstyled', className: 'channel-view__setting-value', attrs: { [action]: '' } })}
+      <span>Тип канала</span>
+      ${Button({
+        text: `${title}<small>${hint}</small><span class="channel-view__chevron" aria-hidden="true"></span>`,
+        mode: 'unstyled',
+        className: 'channel-view__setting-value',
+        attrs: { 'data-channel-setting': 'type' },
+      })}
     </div>
   `;
 }
@@ -133,7 +127,6 @@ function subscribersBlock(
 
 /** Экран создания канала. */
 export function renderChannelCreate(form: ChannelFormView): string {
-  const type = channelTypeLabel(form.isPublic);
   const initials = (form.name || 'К').trim().slice(0, 1).toLocaleUpperCase('ru-RU');
 
   return `
@@ -146,11 +139,7 @@ export function renderChannelCreate(form: ChannelFormView): string {
         ${avatarPicker(initials, 'create', form.avatarUrl, form.avatarError, form.avatarFileName)}
         ${nameField('channel-create-name', form.name, form.nameError)}
         ${descriptionField('channel-create-description', form.description)}
-        <!-- Ручек типа/публичности/политик в бэкенде dev нет — закомментировано до их появления.
-        ${settingRow('data-channel-setting="type"', 'Тип канала', type.title, type.hint, true)}
-        ${settingRow('data-channel-setting="publish"', 'Кто может публиковать', publishPolicyLabel(form.publishPolicy))}
-        ${settingRow('data-channel-setting="comments"', 'Кто может комментировать', form.commentsEnabled ? 'Комментарии включены' : 'Комментарии выключены')}
-        -->
+        ${channelTypeField(form.isPublic)}
         <p class="channel-view__error" role="status">${escapeHtml(form.submitError)}</p>
         <footer class="channel-view__footer channel-view__footer_create">
           ${Button({ text: form.submitting ? 'Создание…' : 'Создать канал', type: 'submit', mode: 'unstyled', className: 'channel-view__submit', disabled: form.submitting, attrs: { 'data-channel-create-submit': '' } })}
@@ -179,6 +168,7 @@ export function renderChannelEdit(
         ${avatarPicker(initials, 'edit', form.avatarUrl ?? chat.icon_url ?? undefined, form.avatarError, form.avatarFileName)}
         ${nameField('channel-edit-name', form.name ?? chat.name, form.nameError)}
         ${descriptionField('channel-edit-description', form.description ?? chat.description)}
+        ${channelTypeField(form.isPublic)}
         ${subscribersBlock(chat.members_count ?? 0, searchQuery, subscribers)}
         <p class="channel-view__error" role="status">${escapeHtml(form.submitError)}</p>
         <footer class="channel-view__footer">
@@ -211,14 +201,13 @@ export function renderChannelInfo(
         ${Button({ text: 'Покинуть канал', mode: 'unstyled', className: 'channel-view__leave', attrs: { 'data-channel-leave': '' } })}
       </footer>
     `
-      : ''; /* Ручки подписки в бэкенде dev нет — гостевых каналов не бывает, кнопка «Подписаться» закомментирована:
-      options.role === 'guest'
+      : options.role === 'guest' && chat.isPublic
         ? `
       <footer class="channel-view__footer channel-view__footer_info">
         ${Button({ text: 'Подписаться', mode: 'unstyled', className: 'channel-view__channel-subscribe', attrs: { 'data-channel-subscribe': '' } })}
       </footer>
     `
-        : ''; */
+        : '';
 
   return `
     <section class="channel-view channel-view_info" aria-label="Информация о канале">
@@ -239,7 +228,9 @@ export function renderChannelInfo(
           <span>Описание</span>
           <p>${escapeHtml(chat.description || 'Описание канала не добавлено')}</p>
         </div>
-        <!-- Ручки ссылок/публичности в бэкенде dev нет — закомментировано до их появления.
+        ${
+          chat.link
+            ? `
         <div class="channel-view__description">
           <span>Ссылка на канал</span>
           <div class="channel-view__link">
@@ -247,7 +238,9 @@ export function renderChannelInfo(
             ${Button({ text: 'Копировать', mode: 'unstyled', className: 'channel-view__copy', attrs: { 'data-channel-copy-link': '', 'data-copy-link': escapeHtml(chat.link ?? '') } })}
           </div>
         </div>
-        -->
+        `
+            : ''
+        }
         ${subscribersBlockHtml}
       </div>
       ${footer}

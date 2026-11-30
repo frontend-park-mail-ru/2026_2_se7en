@@ -81,7 +81,13 @@ export class ChatsPageModel {
     this.chatPagination.items.subscribe(() => {
       this.chats.value = sortChatsByLastMessage(this.chatPagination.items.value);
       const selected = this.chats.value.find((chat) => chat.id === this.selectedChatId);
-      if (selected) this.activeChat.value = selected;
+      if (selected) {
+        const active = this.activeChat.value;
+        this.activeChat.value =
+          active?.id === selected.id && selected.type === 'channel'
+            ? { ...active, ...selected }
+            : selected;
+      }
     });
     this.offLoad = eventBus.on('chats:load', () => {
       void this.loadChats(true);
@@ -191,7 +197,11 @@ export class ChatsPageModel {
     this.pendingChatsRefresh = false;
     await this.loadChats();
   }
-  async selectChat(id: string, messageId?: string): Promise<boolean> {
+  async selectChat(
+    id: string,
+    messageId?: string,
+    channelSource?: 'link' | 'search',
+  ): Promise<boolean> {
     if (this.selectedChatId !== id) {
       this.stopTyping();
       this.clearRemoteTyping();
@@ -206,9 +216,13 @@ export class ChatsPageModel {
     this.membersError.value = '';
     this.sendError.value = '';
     this.messagesLoading.value = true;
-    if (this.chats.value.find((chat) => chat.id === id)?.type === 'channel') {
-      const detail = await ChannelsApi.getChannelDetail(id);
+    if (channelSource || this.activeChat.value?.type === 'channel') {
+      let detail = await ChannelsApi.getChannelDetail(id, channelSource === 'link');
       if (version !== this.selectionVersion) return false;
+      if (channelSource === 'search' && detail instanceof ApiError && detail.status === 404) {
+        detail = await ChannelsApi.getChannelDetail(id, true);
+        if (version !== this.selectionVersion) return false;
+      }
       if (detail instanceof ApiError) {
         this.messagesError.value = detail.message;
         this.messagesLoading.value = false;
@@ -231,7 +245,11 @@ export class ChatsPageModel {
           : detail.data.role === 'subscriber'
             ? 'member'
             : null;
-      await this.loadChannelPosts(id, version);
+      if (detail.data.is_subscribed) {
+        await this.loadChannelPosts(id, version);
+      } else {
+        this.messagesLoading.value = false;
+      }
       return true;
     }
     const detail = await ChatsApi.getChat(id);
@@ -316,7 +334,8 @@ export class ChatsPageModel {
     await this.loadMessages();
   }
   async loadMessages(id = this.selectedChatId, version = this.selectionVersion): Promise<void> {
-    if (this.chats.value.find((chat) => chat.id === id)?.type === 'channel') {
+    if (this.activeChat.value?.id === id && this.activeChat.value?.type === 'channel') {
+      if (!this.activeChat.value.isSubscribed) return;
       await this.loadChannelPosts(id, version);
       return;
     }
@@ -590,13 +609,16 @@ export class ChatsPageModel {
     }
     return result;
   }
-  async leaveGroup(): Promise<ApiResult<void> | null> {
+  async leaveGroup(): Promise<ApiResult<void | { success: true }> | null> {
     const id = this.selectedChatId;
     if (!id) {
       return null;
     }
-    const result = await ChatsApi.leaveGroup(id);
-    if (result.success) {
+    const result =
+      this.activeChat.value?.type === 'channel'
+        ? await ChannelsApi.leave(id)
+        : await ChatsApi.leaveGroup(id);
+    if (result.success && this.selectedChatId === id) {
       this.removeCurrentChat();
     }
     return result;
@@ -681,7 +703,12 @@ export class ChatsPageModel {
       return;
     }
     const current = this.chats.value.find((chat) => chat.id === chatId);
-    const updated = toDisplayChat({ ...current, ...result.data.chat });
+    const active = this.activeChat.value;
+    const updated = toDisplayChat({
+      ...current,
+      ...(active?.id === chatId && active.type === 'channel' ? active : undefined),
+      ...result.data.chat,
+    });
     if (current && updated.id) {
       const item = { ...updated, id: updated.id };
       this.chatPagination.updateItems((chat) => (chat.id === chatId ? item : chat));

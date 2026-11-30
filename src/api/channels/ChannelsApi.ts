@@ -1,5 +1,6 @@
 import type { ApiResult } from '@/api/ApiResponse.ts';
 import { ERROR_CODES } from '@/api/error.constants.ts';
+import { ROUTES } from '@/constants/Routes.ts';
 import { STATUSES } from '@/constants/Statuses.ts';
 import { ServerApi } from '@/api/ServerApi.ts';
 import { USING_MOCK } from '@/api/api.constants.ts';
@@ -54,18 +55,28 @@ const channelNotFound = (): ApiError =>
   new ApiError(ERROR_CODES.UNKNOWN_ERROR, 'Канал не найден', STATUSES.INTERNAL_SERVER_ERROR);
 
 /** Приводит ответ чата к формату деталей канала, который ждёт UI. */
-const toChannelDetail = (detail: ChatDetailResponse): ChannelDetailResponse => ({
+type BackendChannelDetail = Omit<ChatDetailResponse, 'role'> & {
+  role: ChatDetailResponse['role'] | 'guest';
+  is_subscribed: boolean;
+  is_public: boolean;
+  link?: string;
+};
+
+export const toChannelDetail = (detail: BackendChannelDetail): ChannelDetailResponse => ({
   chat: detail.chat,
-  role: detail.role === 'creator' ? 'creator' : 'subscriber',
-  // Членство в канале и есть подписка; гостевых (публичных) каналов на бэкенде нет.
-  is_subscribed: true,
-  // Ручек mute/публичности/политик в бэкенде dev нет — значения-заглушки,
-  // соответствующий UI закомментирован до появления ручек.
+  role: detail.role === 'creator' || detail.role === 'guest' ? detail.role : 'subscriber',
+  is_subscribed: detail.is_subscribed ?? detail.role !== 'guest',
   is_muted: false,
-  is_public: false,
+  is_public: detail.is_public ?? false,
   publish_policy: 'creator',
   comments_enabled: false,
-  link: '',
+  link:
+    detail.link && detail.chat.id
+      ? new URL(
+          `${ROUTES.HOME}/channels/${encodeURIComponent(detail.chat.id)}`,
+          window.location.origin,
+        ).href
+      : '',
 });
 
 /**
@@ -83,9 +94,15 @@ export class ChannelsApi extends ServerApi {
     return new ApiSuccess({ items }, 200);
   }
 
-  static async getChannelDetail(id: string): Promise<ApiResult<ChannelDetailResponse>> {
+  static async getChannelDetail(
+    id: string,
+    preview = false,
+  ): Promise<ApiResult<ChannelDetailResponse>> {
     if (!USING_MOCK.CHANNELS) {
-      const result = await this._request<ChatDetailResponse>(chatUrl(id), { method: 'GET' });
+      const result = await this._request<BackendChannelDetail>(
+        preview ? `${chatUrl(id)}/preview` : chatUrl(id),
+        { method: 'GET' },
+      );
       if (result instanceof ApiError) return result;
       return new ApiSuccess(toChannelDetail(result.data), result.status);
     }
@@ -186,9 +203,15 @@ export class ChannelsApi extends ServerApi {
     );
   }
 
-  /** Подписка на канал. Ручки подписки в бэкенде dev нет (каналы приватные, участники через members). */
+  /** Подписка на публичный канал. */
   static async subscribe(id: string): Promise<ApiResult<ChannelDetailResponse>> {
-    if (!USING_MOCK.CHANNELS) return notImplemented();
+    if (!USING_MOCK.CHANNELS) {
+      const result = await this._request<BackendChannelDetail>(`${chatUrl(id)}/subscribe`, {
+        method: 'POST',
+      });
+      if (result instanceof ApiError) return result;
+      return new ApiSuccess(toChannelDetail(result.data), result.status);
+    }
 
     await delay();
     const channel = findMockChannel(id);
@@ -235,9 +258,13 @@ export class ChannelsApi extends ServerApi {
     payload: CreateChannelRequest,
   ): Promise<ApiResult<ChannelDetailResponse>> {
     if (!USING_MOCK.CHANNELS) {
-      const result = await this._request<ChatDetailResponse>(CREATE_CHANNEL_URL, {
+      const result = await this._request<BackendChannelDetail>(CREATE_CHANNEL_URL, {
         method: 'POST',
-        body: { name: payload.name, description: payload.description },
+        body: {
+          name: payload.name,
+          description: payload.description,
+          is_public: payload.is_public,
+        },
       });
       if (result instanceof ApiError) return result;
       return new ApiSuccess(toChannelDetail(result.data), result.status);
@@ -256,7 +283,7 @@ export class ChannelsApi extends ServerApi {
     if (!USING_MOCK.CHANNELS) {
       const body = new FormData();
       body.append('file', file);
-      const result = await this._request<ChatDetailResponse>(CHANNEL_AVATAR_URL(id), {
+      const result = await this._request<BackendChannelDetail>(CHANNEL_AVATAR_URL(id), {
         method: 'PUT',
         body,
       });
@@ -277,9 +304,14 @@ export class ChannelsApi extends ServerApi {
     payload: UpdateChannelRequest,
   ): Promise<ApiResult<ChannelDetailResponse>> {
     if (!USING_MOCK.CHANNELS) {
-      const result = await this._request<ChatDetailResponse>(chatUrl(id), {
+      const result = await this._request<BackendChannelDetail>(chatUrl(id), {
         method: 'PATCH',
-        body: { name: payload.name, description: payload.description, set_description: true },
+        body: {
+          name: payload.name,
+          description: payload.description,
+          set_description: true,
+          is_public: payload.is_public,
+        },
       });
       if (result instanceof ApiError) return result;
       return new ApiSuccess(toChannelDetail(result.data), result.status);

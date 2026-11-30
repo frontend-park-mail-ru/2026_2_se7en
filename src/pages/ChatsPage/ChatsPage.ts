@@ -16,6 +16,7 @@ import { ROUTES } from '@/constants/Routes.ts';
 import { SidebarSearchModel } from './SidebarSearch.model.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
 import { renderContactPicker } from '@/components/chat/ContactPicker.ts';
+import { router } from '@/helpers/Router.ts';
 import { toDisplayChat } from '@/helpers/chat.ts';
 import { user } from '@/store/User.ts';
 import type { ChannelDetailResponse, ChannelSubscriber } from '@/api/channels/channels.types.ts';
@@ -277,7 +278,7 @@ export class ChatsPage extends Page {
         chat?.type === 'channel'
           ? role === 'creator'
             ? 'creator'
-            : role === 'member'
+            : role
               ? 'subscriber'
               : 'guest'
           : undefined,
@@ -368,8 +369,7 @@ export class ChatsPage extends Page {
         filter: this.chatFilter,
         pagination: this.model.chatPagination.state.value,
       });
-      const channelRole =
-        role === 'creator' ? 'creator' : role === 'member' ? 'subscriber' : 'guest';
+      const channelRole = role === 'creator' ? 'creator' : role ? 'subscriber' : 'guest';
       const rightPanel =
         this.view === 'channel-info'
           ? renderChannelInfo(chat, {
@@ -412,10 +412,11 @@ export class ChatsPage extends Page {
       link: detail.link,
     };
 
-    this.model.activeChat.value =
-      this.model.activeChat.value?.id === detail.chat.id ? merged : this.model.activeChat.value;
-    this.model.role.value =
-      detail.role === 'creator' ? 'creator' : detail.role === 'subscriber' ? 'member' : null;
+    if (this.model.activeChat.value?.id === detail.chat.id) {
+      this.model.activeChat.value = merged;
+      this.model.role.value =
+        detail.role === 'creator' ? 'creator' : detail.role === 'subscriber' ? 'member' : null;
+    }
     this.model.chats.value = sortChatsByLastMessage(
       this.model.chats.value.map((chat) => (chat.id === detail.chat.id ? merged : chat)),
     );
@@ -667,7 +668,25 @@ export class ChatsPage extends Page {
       this.container.querySelector<HTMLInputElement>('[data-message-input]')?.focus();
   }
 
-  private openChat(chatId: string, messageId?: string): void {
+  private readonly openChannelFromLocation = (): void => {
+    const match = ROUTES.CHANNEL_PATTERN.exec(window.location.pathname);
+    if (!match) return;
+
+    const version = ++this.chatNavigationVersion;
+    this.view = 'chat';
+    this.messageActions.reset();
+    void this.model.selectChat(match[1], undefined, 'link').then((found) => {
+      if (!found && version === this.chatNavigationVersion) {
+        eventBus.emit('snackbar:show', {
+          text: 'Не удалось открыть канал по ссылке',
+          type: 'error',
+        });
+      }
+    });
+  };
+
+  private openChat(chatId: string, messageId?: string, channelResult = false): void {
+    if (ROUTES.CHANNEL_PATTERN.test(window.location.pathname)) router.replaceState(ROUTES.HOME);
     const version = ++this.chatNavigationVersion;
     this.openingMessage = Boolean(messageId);
     window.clearTimeout(this.messageSearchTimer);
@@ -682,6 +701,14 @@ export class ChatsPage extends Page {
     this.messageActions.reset();
 
     if (!messageId) {
+      if (channelResult) {
+        void this.model.selectChat(chatId, undefined, 'search').then((found) => {
+          if (!found && version === this.chatNavigationVersion) {
+            eventBus.emit('snackbar:show', { text: 'Не удалось открыть канал', type: 'error' });
+          }
+        });
+        return;
+      }
       eventBus.emit('chats:select', { id: chatId });
       return;
     }
@@ -772,7 +799,7 @@ export class ChatsPage extends Page {
           break;
         }
         case 'chats':
-          this.openChat(resultId);
+          this.openChat(resultId, undefined, result.searchChannel === 'true');
           break;
         case 'messages':
           if (result.searchChat) {
@@ -898,7 +925,7 @@ export class ChatsPage extends Page {
       }
       this.channelAvatarObjectUrl = null;
       this.channelAvatarFile = null;
-      this.channelForm = { isPublic: true, publishPolicy: 'creator', commentsEnabled: true };
+      this.channelForm = { isPublic: false, publishPolicy: 'creator', commentsEnabled: true };
       this.view = 'channel-create';
       this.update();
       return;
@@ -1180,7 +1207,7 @@ export class ChatsPage extends Page {
       this.channelForm = {
         name: chat.name,
         description: chat.description ?? '',
-        isPublic: chat.isPublic ?? true,
+        isPublic: chat.isPublic ?? false,
         publishPolicy: chat.publishPolicy ?? 'creator',
         commentsEnabled: chat.commentsEnabled ?? true,
         avatarUrl: chat.icon_url ?? undefined,
@@ -1211,9 +1238,11 @@ export class ChatsPage extends Page {
 
     if (target.closest('[data-channel-copy-link]')) {
       const link = target.closest<HTMLElement>('[data-copy-link]')?.dataset.copyLink ?? '';
-      void navigator.clipboard.writeText(link).then(() => {
-        eventBus.emit('snackbar:show', { text: 'Ссылка скопирована', type: 'success' });
-      });
+      void navigator.clipboard.writeText(link).then(
+        () => eventBus.emit('snackbar:show', { text: 'Ссылка скопирована', type: 'success' }),
+        () =>
+          eventBus.emit('snackbar:show', { text: 'Не удалось скопировать ссылку', type: 'error' }),
+      );
       return;
     }
 
@@ -1253,7 +1282,11 @@ export class ChatsPage extends Page {
           return;
         }
         eventBus.emit('snackbar:show', { text: 'Вы подписались на канал', type: 'success' });
-        this.mergeChannelDetail(detail.data);
+        if (this.model.activeChat.value?.id === chat.id) {
+          this.mergeChannelDetail(detail.data);
+          void this.model.loadMessages();
+        }
+        void this.model.loadChats();
       });
       return;
     }
@@ -1261,15 +1294,14 @@ export class ChatsPage extends Page {
     if (target.closest('[data-channel-leave]')) {
       const chat = this.model.activeChat.value;
       if (chat?.type !== 'channel') return;
-      void ChannelsApi.leave(chat.id ?? '').then((result) => {
+      void this.model.leaveGroup().then((result) => {
+        if (!result) return;
         if (result instanceof ApiError) {
           eventBus.emit('snackbar:show', { text: result.message, type: 'error' });
           return;
         }
         eventBus.emit('snackbar:show', { text: 'Вы покинули канал', type: 'success' });
-        void ChannelsApi.getChannelDetail(chat.id ?? '').then((detail) => {
-          if (!(detail instanceof ApiError)) this.mergeChannelDetail(detail.data);
-        });
+        void this.model.loadChats();
       });
       return;
     }
@@ -1541,7 +1573,7 @@ export class ChatsPage extends Page {
         name,
         description: this.channelForm.description?.trim() || undefined,
         icon_url: this.channelAvatarObjectUrl,
-        is_public: this.channelForm.isPublic ?? true,
+        is_public: this.channelForm.isPublic ?? false,
         publish_policy: this.channelForm.publishPolicy ?? 'creator',
         comments_enabled: this.channelForm.commentsEnabled ?? true,
       }).then((result) => {
@@ -1564,7 +1596,7 @@ export class ChatsPage extends Page {
           link: result.data.link,
         };
         this.model.chats.value = sortChatsByLastMessage([...this.model.chats.value, merged]);
-        this.channelForm = { isPublic: true, publishPolicy: 'creator', commentsEnabled: true };
+        this.channelForm = { isPublic: false, publishPolicy: 'creator', commentsEnabled: true };
         const avatarFile = this.channelAvatarFile;
         if (this.channelAvatarObjectUrl) {
           URL.revokeObjectURL(this.channelAvatarObjectUrl);
@@ -1607,7 +1639,7 @@ export class ChatsPage extends Page {
         name,
         description: this.channelForm.description?.trim() || null,
         icon_url: this.channelAvatarObjectUrl ?? chat.icon_url ?? null,
-        is_public: this.channelForm.isPublic ?? true,
+        is_public: this.channelForm.isPublic ?? false,
         publish_policy: this.channelForm.publishPolicy ?? 'creator',
         comments_enabled: this.channelForm.commentsEnabled ?? true,
       }).then((result) => {
@@ -1818,9 +1850,12 @@ export class ChatsPage extends Page {
     this.container?.addEventListener('change', this.handleContainerChange);
     this.container?.addEventListener('submit', this.handleContainerSubmit);
     this.model.start();
+    window.addEventListener('popstate', this.openChannelFromLocation);
+    this.openChannelFromLocation();
   }
 
   unmount(): void {
+    window.removeEventListener('popstate', this.openChannelFromLocation);
     window.clearTimeout(this.searchTimer);
     this.sidebarSearch = null;
     this.chatNavigationVersion += 1;
