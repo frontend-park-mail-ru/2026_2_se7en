@@ -126,6 +126,16 @@ export class ChatList {
     }
 
     if (chats.length === 0) {
+      if (filter !== 'all') {
+        // В отфильтрованных разделах не зовём создавать чат — раздел просто пуст.
+        return `
+          <div class="chat-panel__empty">
+            <p>Пока пусто</p>
+            <span>Здесь появятся чаты этого раздела</span>
+          </div>
+        `;
+      }
+
       return `
         <div class="chat-panel__notice">
           <span class="chat-panel__notice-icon">${ChatsIcon}</span>
