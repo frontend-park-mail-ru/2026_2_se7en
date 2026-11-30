@@ -159,7 +159,7 @@ export class ChatList {
   ): string {
     const filter = options.filter ?? 'all';
     const query = options.query ?? '';
-    const pagination = options.pagination;
+    const pagination = options.results ? undefined : options.pagination;
     const listContent = options.networkError
       ? `
         <div class="chat-panel__notice">

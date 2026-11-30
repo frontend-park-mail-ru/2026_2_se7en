@@ -156,12 +156,13 @@ export function renderGroupCreateMembers(
     error?: string;
     membersError?: string;
     mode?: 'create' | 'add';
+    channel?: boolean;
   } = {},
 ): string {
   const adding = options.mode === 'add';
 
   return `
-    <section class="group-create-panel" aria-label="${adding ? 'Добавление участников группы' : 'Выбор участников группы'}">
+    <section class="group-create-panel" aria-label="${options.channel ? 'Добавление подписчиков канала' : adding ? 'Добавление участников группы' : 'Выбор участников группы'}">
       <header class="group-create-panel__header">
         ${backButton()}
         <h2>${adding ? 'Добавить участников' : 'Новая группа'}</h2>

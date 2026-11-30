@@ -241,6 +241,7 @@ export function renderChannelInfo(
         `
             : ''
         }
+        ${options.role === 'creator' ? Button({ text: 'Добавить подписчиков', mode: 'unstyled', className: 'channel-view__add-subscribers', attrs: { 'data-channel-add': '' } }) : ''}
         ${subscribersBlockHtml}
       </div>
       ${footer}

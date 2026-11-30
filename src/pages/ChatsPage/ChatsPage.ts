@@ -288,17 +288,21 @@ export class ChatsPage extends Page {
     if (
       (['group-members', 'group-details', 'group-add-members'] as ChatsView[]).includes(this.view)
     ) {
+      const adding = this.view === 'group-add-members';
+      const memberIds = new Set(this.model.members.value.map((member) => member.user_id));
+      const contacts = adding
+        ? this.groupContacts.filter((contact) => !memberIds.has(contact.id))
+        : this.groupContacts;
       const leftPanel =
         this.view === 'group-details'
           ? renderGroupCreateDetails(this.selectedMemberIds, this.groupContacts, this.createForm)
           : renderGroupCreateMembers(
-              this.view === 'group-add-members'
-                ? this.selectedAdditionalMemberIds
-                : this.selectedMemberIds,
-              this.groupContacts,
+              adding ? this.selectedAdditionalMemberIds : this.selectedMemberIds,
+              contacts,
               {
-                mode: this.view === 'group-add-members' ? 'add' : 'create',
-                loading: this.contactsLoading,
+                channel: adding && chat?.type === 'channel',
+                mode: adding ? 'add' : 'create',
+                loading: this.contactsLoading || (adding && this.model.membersLoading.value),
                 error: this.contactsError,
                 membersError: this.createForm.membersError,
               },
@@ -420,6 +424,13 @@ export class ChatsPage extends Page {
     this.model.chats.value = sortChatsByLastMessage(
       this.model.chats.value.map((chat) => (chat.id === detail.chat.id ? merged : chat)),
     );
+    this.update();
+  }
+
+  private async loadChannelSubscribers(id: string): Promise<void> {
+    const result = await ChannelsApi.getSubscribers(id);
+    if (result instanceof ApiError || this.model.activeChat.value?.id !== id) return;
+    this.channelSubscribers = result.data.items;
     this.update();
   }
 
@@ -897,17 +908,21 @@ export class ChatsPage extends Page {
       if (this.actionPending) return;
       const ids = [...this.selectedAdditionalMemberIds];
       if (!ids.length) return;
+      const chat = this.model.activeChat.value;
       this.actionPending = true;
-      void this.model.addMembers(ids).then((errors) => {
+      void this.model.addMembers(ids).then(async (errors) => {
         this.actionPending = false;
+        if (this.model.activeChat.value?.id !== chat?.id || this.view !== 'group-add-members')
+          return;
         this.selectedAdditionalMemberIds.clear();
         if (errors.length) {
           this.createForm.membersError = errors.join('; ');
         } else {
           this.createForm.membersError = '';
-          this.view = 'group-info';
+          this.view = chat?.type === 'channel' ? 'channel-info' : 'group-info';
         }
         this.update();
+        if (chat?.type === 'channel' && chat.id) await this.loadChannelSubscribers(chat.id);
       });
       return;
     }
@@ -961,7 +976,10 @@ export class ChatsPage extends Page {
       );
 
       if (!selection.has(id) && total + selection.size >= 100) {
-        this.createForm.membersError = 'В группе может быть не больше 100 участников.';
+        this.createForm.membersError =
+          this.model.activeChat.value?.type === 'channel'
+            ? 'В канале может быть не больше 100 участников.'
+            : 'В группе может быть не больше 100 участников.';
         if (selectionError) {
           selectionError.textContent = this.createForm.membersError;
         }
@@ -999,8 +1017,11 @@ export class ChatsPage extends Page {
         case 'group-details':
           this.view = 'group-members';
           break;
-        case 'group-edit':
         case 'group-add-members':
+          this.view =
+            this.model.activeChat.value?.type === 'channel' ? 'channel-info' : 'group-info';
+          break;
+        case 'group-edit':
           this.view = 'group-info';
           break;
         default:
@@ -1040,9 +1061,11 @@ export class ChatsPage extends Page {
       return;
     }
 
-    if (target.closest('[data-group-add]')) {
+    if (target.closest('[data-group-add], [data-channel-add]')) {
       this.selectedAdditionalMemberIds.clear();
+      this.createForm.membersError = '';
       this.view = 'group-add-members';
+      void this.model.loadMembers();
       void this.loadContacts();
       this.update();
       return;
@@ -1190,12 +1213,7 @@ export class ChatsPage extends Page {
       this.view = 'channel-info';
       this.update();
       if (chat && this.model.role.value === 'creator') {
-        void ChannelsApi.getSubscribers(chat.id ?? '').then((result) => {
-          if (!(result instanceof ApiError)) {
-            this.channelSubscribers = result.data.items;
-            this.update();
-          }
-        });
+        if (chat.id) void this.loadChannelSubscribers(chat.id);
       }
       return;
     }
@@ -1214,12 +1232,7 @@ export class ChatsPage extends Page {
       };
       this.view = 'channel-edit';
       this.update();
-      void ChannelsApi.getSubscribers(chat.id ?? '').then((result) => {
-        if (!(result instanceof ApiError)) {
-          this.channelSubscribers = result.data.items;
-          this.update();
-        }
-      });
+      if (chat.id) void this.loadChannelSubscribers(chat.id);
       return;
     }
 
@@ -1827,16 +1840,13 @@ export class ChatsPage extends Page {
     if (!this.contactsError) {
       this.contacts = contacts;
       this.contactsLoaded = true;
-      const memberIds = new Set(this.model.members.value.map((member) => member.user_id));
-      this.groupContacts = contacts
-        .filter((contact) => this.view !== 'group-add-members' || !memberIds.has(contact.id))
-        .map((contact) => ({
-          id: contact.id,
-          name: contact.name,
-          initials: contact.initials,
-          avatarUrl: contact.avatarUrl,
-          status: contact.online ? 'в сети' : contact.nickname,
-        }));
+      this.groupContacts = contacts.map((contact) => ({
+        id: contact.id,
+        name: contact.name,
+        initials: contact.initials,
+        avatarUrl: contact.avatarUrl,
+        status: contact.online ? 'в сети' : contact.nickname,
+      }));
     }
     this.contactsLoading = false;
     this.update();

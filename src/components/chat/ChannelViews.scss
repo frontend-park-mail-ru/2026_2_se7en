@@ -245,6 +245,20 @@
   }
 
   // Блок подписчиков.
+  &__add-subscribers {
+    align-self: flex-start;
+    padding: 10px 16px;
+    color: #142033;
+    background: #f5faff;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+
+    &:hover {
+      background: #eaf3fb;
+    }
+  }
+
   &__subscribers {
     margin-top: 20px;
   }
