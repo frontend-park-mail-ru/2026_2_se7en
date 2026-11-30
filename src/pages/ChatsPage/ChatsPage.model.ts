@@ -212,6 +212,17 @@ export class ChatsPageModel {
     const version = ++this.selectionVersion;
     this.activeChat.value = this.chats.value.find((chat) => chat.id === id) ?? null;
     this.role.value = null;
+    // Чат может отсутствовать в ещё не загруженном списке (переход из контактов):
+    // тогда берём его данные напрямую.
+    if (!this.activeChat.value) {
+      const detail = await ChatsApi.getChat(id);
+      if (version !== this.selectionVersion) return false;
+      if (!(detail instanceof ApiError)) {
+        const existing = this.chats.value.find((chat) => chat.id === id);
+        this.activeChat.value = toDisplayChat({ ...existing, ...detail.data.chat });
+        this.role.value = detail.data.role;
+      }
+    }
     this.resetMessages(!messageId);
     this.members.value = [];
     this.messagesError.value = '';

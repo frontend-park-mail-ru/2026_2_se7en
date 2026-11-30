@@ -15,6 +15,7 @@ import { PublicProfileModal } from '@/components/profile/PublicProfileModal.ts';
 import type { PublicProfileView } from '@/components/profile/PublicProfileModal.ts';
 import { ROUTES } from '@/constants/Routes.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
+import { router } from '@/helpers/Router.ts';
 import { user } from '@/store/User.ts';
 import { formatMessageDate, formatMessageTime, getChatInitials } from '@/helpers/chat.ts';
 
@@ -429,9 +430,12 @@ export class ContactsPage extends Page {
       if (this.model.activeContact.value?.id !== peerId) return;
       if (result instanceof ApiError) {
         eventBus.emit('snackbar:show', { text: result.message, type: 'error' });
-      } else {
-        this.container?.querySelector<HTMLInputElement>('[data-message-input]')?.focus();
+        return;
       }
+      // Диалог открыт — переключаемся на чаты: слева список чатов, справа диалог.
+      void router.goTo(ROUTES.HOME).then(() => {
+        eventBus.emit('chats:select', { id: result.data.chat.id });
+      });
     });
   }
 
