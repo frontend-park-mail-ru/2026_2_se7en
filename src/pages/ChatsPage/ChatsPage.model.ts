@@ -443,6 +443,7 @@ export class ChatsPageModel {
   private async refreshMessages(): Promise<void> {
     if (this.destroyed || !this.selectedChatId || this.messagePagination.state.value.previous)
       return;
+    if (this.activeChat.value?.type === 'channel') return;
     if (this.messagesLoading.value || this.messagePagination.state.value.pending) {
       this.refreshAfterMessageLoad = true;
       return;
