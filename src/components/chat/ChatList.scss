@@ -393,7 +393,8 @@ $chat-text-color: #142033;
     position: fixed;
     top: auto;
     right: 16px;
-    bottom: 24px;
+    // Поднимаем над нижним таб-баром (64px + safe-area).
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px) + 16px);
     left: 16px;
     width: auto;
   }
