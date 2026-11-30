@@ -4,7 +4,7 @@ import { ROUTES } from '@/constants/Routes.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { router } from '@/helpers/Router.ts';
 import { user } from '@/store/User';
-import { ChatsIcon, ContactsIcon, LogoutIcon, UsersIcon } from '@/components/core/Icons.js';
+import { ChatsIcon, ContactsIcon, LogoutIcon } from '@/components/core/Icons.js';
 
 /** Компонент боковой панели навигации. */
 export class Sidebar {
@@ -16,7 +16,6 @@ export class Sidebar {
 
     const isChatsActive = activeRoute === ROUTES.HOME;
     const isContactsActive = activeRoute === ROUTES.CONTACTS;
-    const isUsersActive = activeRoute === ROUTES.USERS;
 
     return `
       <aside class="sidebar">
@@ -35,11 +34,6 @@ export class Sidebar {
           <a href="${ROUTES.CONTACTS}" class="sidebar__nav-item${isContactsActive ? ' sidebar__nav-item_active' : ''}"${isContactsActive ? ' aria-current="page"' : ''}>
             ${ContactsIcon}
             <span class="sidebar__nav-label">Контакты</span>
-          </a>
-
-          <a href="${ROUTES.USERS}" class="sidebar__nav-item${isUsersActive ? ' sidebar__nav-item_active' : ''}"${isUsersActive ? ' aria-current="page"' : ''}>
-            ${UsersIcon}
-            <span class="sidebar__nav-label">Пользователи</span>
           </a>
         </nav>
 

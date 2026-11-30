@@ -366,9 +366,11 @@ export class ChatsPageModel {
       this.messagesLoading.value = false;
       return;
     }
+    const currentPosts = this.messages.value.filter((message) => message.chat_id === id);
+    const posts = sortChannelMessages([...result.data.items, ...currentPosts]);
     // Канал просмотрен — отмечаем прочитанным на бэкенде и убираем бейдж.
-    if (result.data.items.length) {
-      const lastPostId = result.data.items[result.data.items.length - 1].id;
+    if (posts.length) {
+      const lastPostId = posts[posts.length - 1].id;
       const firstUnreadId = result.data.first_unread_id;
       if (firstUnreadId && lastPostId) {
         void ChannelsApi.markRead(id, lastPostId);
@@ -377,8 +379,12 @@ export class ChatsPageModel {
         chat.id === id && chat.unreadCount ? { ...chat, unreadCount: 0 } : chat,
       );
     }
-    this.messages.value = result.data.items;
+    this.messages.value = posts;
     this.messagesLoading.value = false;
+  }
+  addChannelPost(message: ChatMessage): void {
+    if (this.activeChat.value?.type !== 'channel' || this.selectedChatId !== message.chat_id) return;
+    this.messages.value = sortChannelMessages([...this.messages.value, message]);
   }
   private finishMessageLoad(): void {
     this.flushMessages();
@@ -731,14 +737,18 @@ export class ChatsPageModel {
     const id = message.chat_id;
     if (this.selectedChatId === id) {
       this.removeRemoteTypingUser(message.user_id);
-      const pagination = this.messagePagination.state.value;
-      if (
-        (!pagination.previous || pagination.pending === 'previous') &&
-        !this.pendingMessages.some((item) => item.id === message.id)
-      ) {
-        this.pendingMessages.unshift(message);
-        if (this.pendingMessages.length > MESSAGES_PAGE_SIZE) this.pendingMessages.pop();
-        if (!this.messagesLoading.value) this.flushMessages();
+      if (this.activeChat.value?.type === 'channel') {
+        this.addChannelPost(message);
+      } else {
+        const pagination = this.messagePagination.state.value;
+        if (
+          (!pagination.previous || pagination.pending === 'previous') &&
+          !this.pendingMessages.some((item) => item.id === message.id)
+        ) {
+          this.pendingMessages.unshift(message);
+          if (this.pendingMessages.length > MESSAGES_PAGE_SIZE) this.pendingMessages.pop();
+          if (!this.messagesLoading.value) this.flushMessages();
+        }
       }
     }
     this.chatPagination.updateItems((chat) => {
@@ -953,4 +963,12 @@ export class ChatsPageModel {
       void this.refreshChatFromEvent(chatId);
     }
   }
+}
+
+function sortChannelMessages(messages: ChatMessage[]): ChatMessage[] {
+  const uniqueMessages = new Map(messages.map((message) => [message.id, message]));
+  return [...uniqueMessages.values()].sort((left, right) => {
+    const timeDifference = Date.parse(left.created_at) - Date.parse(right.created_at);
+    return timeDifference || left.id.localeCompare(right.id);
+  });
 }

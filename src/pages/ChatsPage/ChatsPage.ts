@@ -1560,7 +1560,7 @@ export class ChatsPage extends Page {
             return;
           }
           this.messageDraft = '';
-          this.model.messages.value = [...this.model.messages.value, result.data];
+          this.model.addChannelPost(result.data);
           this.update();
           if (this.container) {
             this.chatArea.scrollToLatest(this.container, channelId);

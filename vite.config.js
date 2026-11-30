@@ -1,6 +1,7 @@
 import { babel } from '@rollup/plugin-babel';
 import { compression } from 'vite-plugin-compression2';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { imagetools } from 'vite-imagetools';
 import { defineConfig, loadEnv } from 'vite';
 import { dirname, resolve } from 'node:path';
@@ -67,17 +68,32 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 3000,
       open: true,
+      // VM deploy (dev microservices): auth :8010, messenger :8020, media :8030
       proxy: {
-        '/api/v1': {
-          target: backendUrl,
+        '^/api/v1/ws': {
+          target: 'http://127.0.0.1:8020',
           changeOrigin: true,
           ws: true,
-          secure: backendUrl.startsWith('https:'),
+          rewrite: (path) => path.replace(/^\/api\/v1/, ''),
+        },
+        '^/api/v1/(auth|profile|contacts|users|csrf)(/|\\?|$)': {
+          target: 'http://127.0.0.1:8010',
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api\/v1/, ''),
+        },
+        '^/api/v1/(chats(/|\\?|$)|messages(/|\\?|$)|channels(/|\\?|$))': {
+          target: 'http://127.0.0.1:8020',
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api\/v1/, ''),
+        },
+        '^/api/v1': {
+          target: 'http://127.0.0.1:8020',
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api\/v1/, ''),
         },
         '/uploads': {
-          target: backendUrl,
+          target: 'http://127.0.0.1:8030',
           changeOrigin: true,
-          secure: backendUrl.startsWith('https:'),
         },
       },
     },
@@ -118,6 +134,10 @@ export default defineConfig(({ mode }) => {
     preview: {
       port: 4173,
       open: true,
+      https: {
+        cert: readFileSync('/home/ubuntu/.local/share/se7en-certbot/config/live/161.104.106.93/fullchain.pem'),
+        key: readFileSync('/home/ubuntu/.local/share/se7en-certbot/config/live/161.104.106.93/privkey.pem'),
+      },
     },
   };
 });
