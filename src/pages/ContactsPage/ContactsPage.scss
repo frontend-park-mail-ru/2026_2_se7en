@@ -46,6 +46,16 @@
     padding-bottom: 72px;
   }
 
+  // Панель диалога на мобильных скрыта, пока не открыт контакт,
+  // иначе она вылезает справа от списка во всю ширину экрана.
+  .contacts-page .contact-dialog {
+    display: none;
+  }
+
+  .layout_contacts-open .contacts-page .contact-dialog {
+    display: flex;
+  }
+
   .layout_contacts-open .contacts-list {
     display: none;
   }
