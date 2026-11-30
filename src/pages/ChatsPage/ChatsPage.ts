@@ -820,7 +820,7 @@ export class ChatsPage extends Page {
     const selectedFilter = target.closest<HTMLElement>('[data-chat-filter]')?.dataset.chatFilter;
     if (
       selectedFilter &&
-      (['all', 'unread', 'dialog', 'group'] as string[]).includes(selectedFilter)
+      (['all', 'unread', 'dialog', 'group', 'channel'] as string[]).includes(selectedFilter)
     ) {
       this.chatFilter = selectedFilter as ChatFilter;
       this.model.setChatFilter(this.chatFilter);
@@ -1405,9 +1405,18 @@ export class ChatsPage extends Page {
 
     if (this.messageActions.handleInput(event)) return;
 
-    const form = input.closest<HTMLFormElement>('[data-group-create-form], [data-group-edit-form]');
+    const form = input.closest<HTMLFormElement>(
+      '[data-group-create-form], [data-group-edit-form], [data-channel-create-form], [data-channel-edit-form]',
+    );
     if (!form) {
       return;
+    }
+
+    if (input.name === 'channel-name') {
+      this.channelForm.name = input.value;
+    }
+    if (input.name === 'channel-description') {
+      this.channelForm.description = input.value;
     }
 
     const draft = form.matches('[data-group-create-form]') ? this.createForm : this.editForm;
