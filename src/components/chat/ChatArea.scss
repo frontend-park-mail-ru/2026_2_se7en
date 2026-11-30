@@ -604,14 +604,15 @@ $chat-area-author-avatar-size-mobile: 37px;
     @include flex;
     @include flex-align-center;
     flex: 0 0 auto;
-    gap: 5px;
+    flex-direction: row;
+    gap: 2px;
     color: #9aa8ba;
 
     .icon {
       display: block;
-      flex: 0 0 14px;
-      width: 14px;
-      height: 14px;
+      flex: 0 0 9px;
+      width: 9px;
+      height: 9px;
       color: #fff;
     }
   }
