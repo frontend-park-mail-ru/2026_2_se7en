@@ -58,7 +58,13 @@ export interface WsMessage {
   id: string;
   user_id: string;
   chat_id: string;
-  reply_to_message_id?: string | null;
+  reply_to?: {
+    id: string;
+    user_id?: string;
+    nickname?: string;
+    content?: string | null;
+    is_deleted?: boolean;
+  } | null;
   sticker_id?: string | null;
   content?: string | null;
   is_edited: boolean;

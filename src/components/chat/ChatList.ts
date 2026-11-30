@@ -173,7 +173,6 @@ export class ChatList {
       : options.results
         ? renderSidebarSearch(options.results)
         : this.renderChatItems(chats, activeChat, isLoading, filter);
-
     return `
       <section class="chat-panel" aria-label="Список чатов">
         ${this.renderHeader(isCreateMenuOpen, Boolean(options.networkError))}

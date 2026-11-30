@@ -53,6 +53,8 @@ export class ContactsPage extends Page {
   private contactMenuOpenId: string | null = null;
   private pendingContactDeleteId: string | null = null;
   private publicProfile: PublicProfileView | null = null;
+  private replyHighlightTimer?: number;
+  private highlightedMessage: HTMLElement | null = null;
 
   constructor() {
     super();
@@ -93,20 +95,65 @@ export class ContactsPage extends Page {
     const peerUserId = this.chatModel.members.value.find(
       (member) => member.user_id !== user.getId(),
     )?.user_id;
-    const messages: Message[] = this.chatModel.messages.value.map((message) => ({
-      id: message.id,
-      text: message.content ?? '',
-      isOutgoing: message.user_id === user.getId(),
-      isRead: message.is_read,
-      time: formatMessageTime(new Date(message.created_at)),
-      dateLabel: formatMessageDate(new Date(message.created_at)),
-      canEdit: message.user_id === user.getId() && message.type === 'text' && !message.is_deleted,
-      canDelete: !message.is_deleted,
-      canCopy: !message.is_deleted && message.type === 'text' && Boolean(message.content),
-      isDeleted: message.is_deleted,
-      deletedScope: message.deleted_for_me ? 'me' : 'everyone',
-      isEdited: message.is_edited,
-    }));
+    const chatMessages = this.chatModel.messages.value;
+    const messages: Message[] = chatMessages.map((message) => {
+      const replySource = message.reply_to?.id
+        ? chatMessages.find((candidate) => candidate.id === message.reply_to?.id)
+        : undefined;
+      const replyAuthor =
+        message.reply_to?.nickname ??
+        (replySource
+          ? replySource.user_id === user.getId()
+            ? user.getName()
+            : (this.chatModel.members.value.find((member) => member.user_id === replySource.user_id)
+                ?.profile.nickname ?? 'Пользователь')
+          : '');
+      return {
+        id: message.id,
+        text: message.content ?? '',
+        isOutgoing: message.user_id === user.getId(),
+        isRead: message.is_read,
+        time: formatMessageTime(new Date(message.created_at)),
+        dateLabel: formatMessageDate(new Date(message.created_at)),
+        canEdit: message.user_id === user.getId() && message.type === 'text' && !message.is_deleted,
+        canDelete: !message.is_deleted,
+        canCopy: !message.is_deleted && message.type === 'text' && Boolean(message.content),
+        isDeleted: message.is_deleted,
+        deletedScope: message.deleted_for_me ? 'me' : 'everyone',
+        isEdited: message.is_edited,
+        replyTo: message.reply_to?.nickname
+          ? {
+              id: message.reply_to.id,
+              authorName: message.reply_to.nickname,
+              text: message.reply_to.is_deleted
+                ? 'Сообщение удалено'
+                : (message.reply_to.content ?? ''),
+            }
+          : replySource
+            ? {
+                id: replySource.id,
+                authorName: replyAuthor,
+                text: replySource.is_deleted ? 'Сообщение удалено' : (replySource.content ?? ''),
+              }
+            : undefined,
+      };
+    });
+    const replyTargetId = this.messageActions.getReplyTargetId();
+    const replyTarget = replyTargetId
+      ? chatMessages.find((message) => message.id === replyTargetId)
+      : undefined;
+    const replyingTo = replyTarget
+      ? {
+          id: replyTarget.id,
+          authorName:
+            replyTarget.user_id === user.getId()
+              ? user.getName()
+              : (this.chatModel.members.value.find(
+                  (member) => member.user_id === replyTarget.user_id,
+                )?.profile.nickname ?? 'Пользователь'),
+          text: replyTarget.is_deleted ? 'Сообщение удалено' : (replyTarget.content ?? ''),
+        }
+      : undefined;
     const rightPanel = chat
       ? this.chatArea.render(chat, this.chatModel.chats.value, false, false, {
           messages,
@@ -117,6 +164,7 @@ export class ContactsPage extends Page {
           sending: this.chatModel.sending.value,
           messagePagination: this.chatModel.messagePagination.state.value,
           draft: this.messageDraft,
+          replyingTo,
           typingLabel: this.chatModel.typingUsers.value.length ? 'Собеседник печатает…' : '',
           peerUserId,
           menuOpen: this.dialogMenuOpen,
@@ -260,6 +308,12 @@ export class ContactsPage extends Page {
       return;
     }
 
+    const replyMessageId = target.closest<HTMLElement>('[data-message-jump]')?.dataset.messageJump;
+    if (replyMessageId) {
+      void this.jumpToMessage(replyMessageId);
+      return;
+    }
+
     const addContactButton = target.closest('[data-public-profile-add-contact]');
     if (addContactButton && this.publicProfile) {
       void this.addPublicProfileToContacts();
@@ -350,15 +404,18 @@ export class ContactsPage extends Page {
     event.preventDefault();
     const text = this.messageDraft.trim();
     if (!text || this.chatModel.sending.value) return;
-    void this.chatModel.sendMessage(text).then(async (message) => {
-      if (!message || this.chatModel.activeChat.value?.id !== message.chat_id) return;
-      this.messageDraft = '';
-      this.update();
-      await this.chatModel.loadLatestMessages();
-      if (this.container) {
-        this.chatArea.scrollToLatest(this.container, message.chat_id);
-      }
-    });
+    void this.chatModel
+      .sendMessage(text, this.messageActions.getReplyTargetId() ?? undefined)
+      .then(async (message) => {
+        if (!message || this.chatModel.activeChat.value?.id !== message.chat_id) return;
+        this.messageDraft = '';
+        this.messageActions.clearReplyTarget();
+        this.update();
+        await this.chatModel.loadLatestMessages();
+        if (this.container) {
+          this.chatArea.scrollToLatest(this.container, message.chat_id);
+        }
+      });
   };
 
   private openDialog(peerId: string): void {
@@ -376,6 +433,47 @@ export class ContactsPage extends Page {
         this.container?.querySelector<HTMLInputElement>('[data-message-input]')?.focus();
       }
     });
+  }
+
+  private async jumpToMessage(messageId: string): Promise<void> {
+    const chatId = this.chatModel.activeChat.value?.id;
+    if (!chatId || !this.container) return;
+
+    const visibleMessage = this.container.querySelector<HTMLElement>(
+      `[data-message-id="${CSS.escape(messageId)}"]`,
+    );
+    if (visibleMessage) {
+      visibleMessage.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      this.highlightMessage(visibleMessage);
+      return;
+    }
+
+    const found = await this.chatModel.selectChat(chatId, messageId);
+    if (!this.container || this.chatModel.activeChat.value?.id !== chatId) return;
+
+    const message = this.container.querySelector<HTMLElement>(
+      `[data-message-id="${CSS.escape(messageId)}"]`,
+    );
+    if (found && message) {
+      message.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      this.highlightMessage(message);
+      return;
+    }
+
+    eventBus.emit('snackbar:show', { text: 'Не удалось открыть сообщение', type: 'error' });
+  }
+
+  private highlightMessage(message: HTMLElement): void {
+    window.clearTimeout(this.replyHighlightTimer);
+    this.highlightedMessage?.classList.remove('chat-area__message-row_reply-target');
+    message.classList.remove('chat-area__message-row_reply-target');
+    void message.offsetWidth;
+    message.classList.add('chat-area__message-row_reply-target');
+    this.highlightedMessage = message;
+    this.replyHighlightTimer = window.setTimeout(() => {
+      message.classList.remove('chat-area__message-row_reply-target');
+      if (this.highlightedMessage === message) this.highlightedMessage = null;
+    }, 1500);
   }
 
   private openPublicProfile(userId: string): void {
@@ -460,6 +558,9 @@ export class ContactsPage extends Page {
 
   unmount(): void {
     window.clearInterval(this.presenceTimer ?? undefined);
+    window.clearTimeout(this.replyHighlightTimer);
+    this.highlightedMessage?.classList.remove('chat-area__message-row_reply-target');
+    this.highlightedMessage = null;
     this.container?.removeEventListener('click', this.handleContainerClick);
     this.container?.removeEventListener('contextmenu', this.handleContainerContextMenu);
     this.container?.removeEventListener('keydown', this.handleContainerKeydown);
