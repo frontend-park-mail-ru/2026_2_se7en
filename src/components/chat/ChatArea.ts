@@ -293,7 +293,7 @@ export class ChatArea {
                 ? 'Открыть информацию о группе'
                 : 'Открыть профиль собеседника',
             attrs: isChannel
-              ? {}
+              ? { 'data-channel-info': '' }
               : isGroup
                 ? { 'data-open-group-info': '' }
                 : options.peerUserId
