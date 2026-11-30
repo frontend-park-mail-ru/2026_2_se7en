@@ -5,6 +5,7 @@ import { MessageEditForm } from './MessageEditForm.ts';
 import { MessageSendForm } from './MessageSendForm.ts';
 import { PanelSearch } from '@/components/core/PanelSearch.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
+import { formatSubscriberCount } from '@/helpers/chat.ts';
 import { renderPageControl } from '@/helpers/PagedScroll.ts';
 import type { DisplayChat, Message } from '@/api/chats/chats.types.ts';
 import {
@@ -23,11 +24,14 @@ export class ChatArea {
   private positionedUnreadId?: string;
   private historyFrame = 0;
   private historyReadTimer?: number;
+  private viewObserver?: IntersectionObserver;
+  private readonly trackedViewIds = new Set<string>();
 
   bindHistory(
     container: HTMLElement,
     markRead: (id: string) => void,
     loadLatest: () => Promise<void>,
+    markViews?: (ids: string[]) => void,
   ): void {
     this.disconnectHistory();
     const history = container.querySelector<HTMLElement>('[data-message-history]');
@@ -36,6 +40,26 @@ export class ChatArea {
     if (!unreadId) this.positionedUnreadId = undefined;
     if (!history || !latest) return;
     const separator = history.querySelector<HTMLElement>('[data-unread-separator]');
+    const viewRows = history.querySelectorAll<HTMLElement>('[data-track-view]');
+    if (markViews && viewRows.length && 'IntersectionObserver' in window) {
+      const visibleIds = new Set<string>();
+      this.viewObserver = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting || entry.intersectionRatio < 0.6) continue;
+            const id = (entry.target as HTMLElement).dataset.messageId;
+            if (id && !this.trackedViewIds.has(id)) {
+              this.trackedViewIds.add(id);
+              visibleIds.add(id);
+            }
+            this.viewObserver?.unobserve(entry.target);
+          }
+          if (visibleIds.size) markViews([...visibleIds]);
+        },
+        { root: history, threshold: 0.6 },
+      );
+      viewRows.forEach((row) => this.viewObserver?.observe(row));
+    }
     if (unreadId && separator && this.positionedUnreadId !== unreadId) {
       history.scrollTop +=
         separator.getBoundingClientRect().top - history.getBoundingClientRect().top - 16;
@@ -90,6 +114,8 @@ export class ChatArea {
     this.historyFrame = 0;
     window.clearTimeout(this.historyReadTimer);
     this.historyReadTimer = undefined;
+    this.viewObserver?.disconnect();
+    this.viewObserver = undefined;
   }
 
   private renderMessage(
@@ -125,7 +151,7 @@ export class ChatArea {
       : escapeHtml(message.text);
 
     return `
-      <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}${hasGroupAuthor ? ' chat-area__message-row_group' : ''}${menuOpen ? ' chat-area__message-row_context-open' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}" ${!message.isOutgoing && !message.isRead ? 'data-unread-message' : ''}>
+      <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}${hasGroupAuthor ? ' chat-area__message-row_group' : ''}${menuOpen ? ' chat-area__message-row_context-open' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}" ${!message.isChannel && !message.isOutgoing && !message.isRead ? 'data-unread-message' : ''} ${message.trackView ? 'data-track-view' : ''}>
         ${
           (canEdit || canDelete || canCopy) && !menuOpen
             ? `
@@ -168,10 +194,10 @@ export class ChatArea {
           }
           <span class="chat-area__message-text">${messageHtml}</span>
           <span class="chat-area__message-meta">
-            ${message.viewsLabel ? `<span class="chat-area__message-views">${EyeOpenIcon}${escapeHtml(message.viewsLabel)}</span>` : ''}
+            ${message.viewsLabel ? `<span class="chat-area__message-views">${EyeOpenIcon.replace('is-hidden', '')}${escapeHtml(message.viewsLabel)}</span>` : ''}
             ${message.isEdited ? '<span class="chat-area__message-edited">Ред.</span>' : ''}
             ${escapeHtml(message.time)}
-            ${message.isOutgoing ? (message.isRead ? MessageReadIcon : MessageSentIcon) : ''}
+            ${message.isOutgoing && !message.isChannel ? (message.isRead ? MessageReadIcon : MessageSentIcon) : ''}
           </span>
         </div>
         ${
@@ -266,7 +292,7 @@ export class ChatArea {
     const channelRole = options.channelRole ?? 'guest';
     const hasChannelMenu = isChannel && channelRole !== 'guest';
     const identityLabel = isChannel
-      ? `${(chat.members_count ?? 0).toLocaleString('ru-RU')} подписчиков`
+      ? `${formatSubscriberCount(chat.members_count ?? 0)}`
       : isGroup
         ? `${chat.members_count ?? 0} участников`
         : chat.isOnline
@@ -282,7 +308,7 @@ export class ChatArea {
             </span>
             <span class="chat-area__identity-text">
               <strong data-tooltip="${escapeHtml(chat.name)}">${escapeHtml(chat.name)}</strong>
-              <small>${identityLabel}</small>
+              <small${isChannel ? ' class="chat-area__channel-members"' : ''}>${identityLabel}</small>
             </span>
 `,
             mode: 'unstyled',
@@ -431,7 +457,7 @@ export class ChatArea {
                     (index === 0 || message.dateLabel !== previousDate);
                   return `
                     ${dateChanged ? `<span class="chat-area__date">${escapeHtml(message.dateLabel ?? '')}</span>` : ''}
-                    ${!query && message.id === options.firstUnreadId ? '<div class="chat-area__unread" data-unread-separator>Непрочитанные сообщения</div>' : ''}
+                    ${chat.type !== 'channel' && !query && message.id === options.firstUnreadId ? '<div class="chat-area__unread" data-unread-separator>Непрочитанные сообщения</div>' : ''}
                     ${this.renderMessage(
                       message,
                       pattern,
@@ -446,7 +472,7 @@ export class ChatArea {
           `
                   : `
             <p class="chat-area__empty-conversation">
-              ${query ? `По запросу «${escapeHtml(query)}» ничего не найдено` : chat.type === 'channel' ? (options.channelRole === 'guest' ? 'Публикации доступны после подписки' : 'Публикаций пока нет') : 'Напишите первое сообщение в диалоге'}
+              ${query ? `По запросу «${escapeHtml(query)}» ничего не найдено` : chat.type === 'channel' ? (options.channelRole === 'guest' && !chat.isPublic ? 'Публикации доступны после подписки' : 'Публикаций пока нет') : 'Напишите первое сообщение в диалоге'}
             </p>
           `
           }

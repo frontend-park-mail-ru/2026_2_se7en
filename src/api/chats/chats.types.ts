@@ -160,4 +160,6 @@ export interface Message {
   deletedScope?: MessageDeleteScope;
   isEdited?: boolean;
   viewsLabel?: string;
+  isChannel?: boolean;
+  trackView?: boolean;
 }

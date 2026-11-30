@@ -17,9 +17,10 @@ export class ChatList {
   /** Возвращает строку списка с данными одного чата. */
   renderChatItem(chat: DisplayChat, activeChatId: string | null): string {
     const isActive = activeChatId === chat.id;
-    const unreadBadge = chat.unreadCount
-      ? `<span class="chat-item__unread">${chat.unreadCount}</span>`
-      : '';
+    const unreadBadge =
+      chat.type !== 'channel' && chat.unreadCount
+        ? `<span class="chat-item__unread">${chat.unreadCount}</span>`
+        : '';
 
     return `
       ${Button({
@@ -108,7 +109,7 @@ export class ChatList {
     const visibleChats = chats.filter((chat) => {
       switch (filter) {
         case 'unread':
-          return chat.unreadCount !== 0;
+          return chat.type !== 'channel' && chat.unreadCount !== 0;
         case 'dialog':
           return chat.type === 'dialog';
         case 'group':

@@ -86,6 +86,22 @@ export function getChatInitials(name: string): string {
     .toUpperCase();
 }
 
+/** Склоняет слово «подписчик» после числа. */
+export function formatSubscriberCount(count: number): string {
+  const value = Math.abs(Math.trunc(count));
+  const lastTwo = value % 100;
+  const last = value % 10;
+  const word =
+    lastTwo >= 11 && lastTwo <= 14
+      ? 'подписчиков'
+      : last === 1
+        ? 'подписчик'
+        : last >= 2 && last <= 4
+          ? 'подписчика'
+          : 'подписчиков';
+  return `${count.toLocaleString('ru-RU')} ${word}`;
+}
+
 /** Форматирует счётчик просмотров публикации: 1 200 → «1,2 тыс.». */
 export function formatViewsCount(views: number): string {
   if (views >= 1_000_000) {

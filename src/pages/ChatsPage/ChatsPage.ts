@@ -232,6 +232,8 @@ export class ChatsPage extends Page {
         text: message.content ?? '',
         isOutgoing,
         isRead: message.is_read,
+        isChannel: chat?.type === 'channel',
+        trackView: chat?.type === 'channel',
         time: formatMessageTime(new Date(message.created_at)),
         author: messageAuthor,
         dateLabel: formatMessageDate(new Date(message.created_at)),
@@ -554,6 +556,9 @@ export class ChatsPage extends Page {
         if (!this.openingMessage) this.model.markVisibleMessageRead(id);
       },
       () => this.model.loadLatestMessages(),
+      (ids) => {
+        void this.model.markChannelMessagesViewed(ids);
+      },
     );
 
     const history = this.container.querySelector<HTMLElement>('[data-message-history]');

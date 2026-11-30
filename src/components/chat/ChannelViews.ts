@@ -6,6 +6,7 @@ import type { DisplayChat } from '@/api/chats/chats.types.ts';
 import { Image } from '@/components/core/Image.ts';
 import { Input } from '@/components/core/Input.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
+import { formatSubscriberCount } from '@/helpers/chat.ts';
 import { getChatInitials } from '@/helpers/chat.ts';
 import { renderMemberRemoveConfirm } from '@/components/chat/GroupViews.ts';
 
@@ -158,7 +159,7 @@ function subscribersBlock(
     <div class="channel-view__subscribers">
       <div class="channel-view__subscribers-heading">
         <span>Подписчики</span>
-        <span>${count.toLocaleString('ru-RU')} подписчиков</span>
+        <span>${formatSubscriberCount(count)}</span>
       </div>
       <div class="channel-view__search">
         ${Input({ name: 'channel-subscriber-search', placeholder: 'Поиск подписчиков', value: searchQuery, unstyled: true, attrs: { 'data-channel-subscriber-search': '', autocomplete: 'off' } })}
@@ -263,7 +264,7 @@ export function renderChannelInfo(
           <span class="channel-view__photo-avatar">${escapeHtml(chat.initials)}</span>
           <span>
             <strong>${escapeHtml(chat.name)}</strong>
-            <small>${(chat.members_count ?? 0).toLocaleString('ru-RU')} подписчиков</small>
+            <small>${formatSubscriberCount(chat.members_count ?? 0)}</small>
           </span>
         </div>
         <div class="channel-view__description">

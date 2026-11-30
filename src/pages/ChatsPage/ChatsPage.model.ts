@@ -136,7 +136,8 @@ export class ChatsPageModel {
       if (response instanceof ApiError) return response;
       if (version !== this.chatListVersion) return { items: [], next: null };
       for (const chat of response.data?.items ?? []) {
-        if (!chat.id || (filter === 'unread' && !chat.unread_count)) continue;
+        if (!chat.id || (filter === 'unread' && (chat.type === 'channel' || !chat.unread_count)))
+          continue;
         items.push({ ...toDisplayChat(chat), id: chat.id });
       }
       cursor =
@@ -337,7 +338,7 @@ export class ChatsPageModel {
   }
   async loadMessages(id = this.selectedChatId, version = this.selectionVersion): Promise<void> {
     if (this.activeChat.value?.id === id && this.activeChat.value?.type === 'channel') {
-      if (!this.activeChat.value.isSubscribed) return;
+      if (!this.activeChat.value.isSubscribed && !this.activeChat.value.isPublic) return;
       await this.loadChannelPosts(id, version);
       return;
     }
@@ -368,13 +369,8 @@ export class ChatsPageModel {
     }
     const currentPosts = this.messages.value.filter((message) => message.chat_id === id);
     const posts = sortChannelMessages([...result.data.items, ...currentPosts]);
-    // Канал просмотрен — отмечаем прочитанным на бэкенде и убираем бейдж.
+    // Для каналов используем просмотры публикаций вместо статуса прочтения.
     if (posts.length) {
-      const lastPostId = posts[posts.length - 1].id;
-      const firstUnreadId = result.data.first_unread_id;
-      if (firstUnreadId && lastPostId) {
-        void ChannelsApi.markRead(id, lastPostId);
-      }
       this.chatPagination.updateItems((chat) =>
         chat.id === id && chat.unreadCount ? { ...chat, unreadCount: 0 } : chat,
       );
@@ -382,8 +378,19 @@ export class ChatsPageModel {
     this.messages.value = posts;
     this.messagesLoading.value = false;
   }
+  async markChannelMessagesViewed(messageIds: string[]): Promise<void> {
+    const chatId = this.selectedChatId;
+    if (this.activeChat.value?.type !== 'channel' || !chatId || !messageIds.length) return;
+    const result = await ChannelsApi.recordViews(chatId, messageIds.slice(0, 50));
+    if (result instanceof ApiError || chatId !== this.selectedChatId) return;
+    const counts = new Map(result.data.items.map((item) => [item.message_id, item.views_count]));
+    this.messages.value = this.messages.value.map((message) =>
+      counts.has(message.id) ? { ...message, views_count: counts.get(message.id) } : message,
+    );
+  }
   addChannelPost(message: ChatMessage): void {
-    if (this.activeChat.value?.type !== 'channel' || this.selectedChatId !== message.chat_id) return;
+    if (this.activeChat.value?.type !== 'channel' || this.selectedChatId !== message.chat_id)
+      return;
     this.messages.value = sortChannelMessages([...this.messages.value, message]);
   }
   private finishMessageLoad(): void {
@@ -842,6 +849,27 @@ export class ChatsPageModel {
       this.remoteTypingTimers.set(typingUserId, timer);
       if (!this.typingUsers.value.includes(typingUserId)) {
         this.typingUsers.value = [...this.typingUsers.value, typingUserId];
+      }
+      return;
+    }
+    if (event.type === 'message.views_updated') {
+      const payload = event.payload;
+      if (
+        payload &&
+        typeof payload === 'object' &&
+        'chat_id' in payload &&
+        'message_id' in payload &&
+        'views_count' in payload &&
+        typeof payload.chat_id === 'string' &&
+        typeof payload.message_id === 'string' &&
+        typeof payload.views_count === 'number' &&
+        payload.chat_id === this.selectedChatId
+      ) {
+        this.messages.value = this.messages.value.map((message) =>
+          message.id === payload.message_id
+            ? { ...message, views_count: payload.views_count }
+            : message,
+        );
       }
       return;
     }
