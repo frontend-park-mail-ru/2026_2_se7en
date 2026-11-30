@@ -86,6 +86,21 @@ export function getChatInitials(name: string): string {
     .toUpperCase();
 }
 
+/** Форматирует счётчик просмотров публикации: 1 200 → «1,2 тыс.». */
+export function formatViewsCount(views: number): string {
+  if (views >= 1_000_000) {
+    const millions = Math.round(views / 100_000) / 10;
+    return `${String(millions).replace('.', ',')} млн`;
+  }
+
+  if (views >= 1000) {
+    const thousands = views >= 100_000 ? Math.round(views / 1000) : Math.round(views / 100) / 10;
+    return `${String(thousands).replace('.', ',')} тыс.`;
+  }
+
+  return String(views);
+}
+
 /**
  * Преобразует чат из ответа backend в формат для UI.
  */

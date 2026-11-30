@@ -1,5 +1,8 @@
 import type { PaginationState } from '@/helpers/PagedWindow.ts';
-import type { Message, MessageDeleteScope } from '@/api/chats/chats.types.ts';
+import type { ChannelPublishPolicy, Message, MessageDeleteScope } from '@/api/chats/chats.types.ts';
+
+/** Роль пользователя в канале. */
+export type ChannelRole = 'creator' | 'subscriber' | 'guest';
 
 export interface MessageEditView {
   draft?: string;
@@ -49,10 +52,11 @@ export interface ChatAreaOptions {
   messageDelete?: MessageDeleteView;
   messageActionPending?: boolean;
   replyTargetId?: string;
+  channelRole?: ChannelRole;
 }
 
 /** Доступные фильтры списка чатов. */
-export type ChatFilter = 'all' | 'unread' | 'dialog' | 'group';
+export type ChatFilter = 'all' | 'unread' | 'dialog' | 'group' | 'channel';
 
 export interface ContactPreview {
   id: string;
@@ -100,4 +104,19 @@ export interface GroupMembersView {
   canManageRoles?: boolean;
   canDeleteGroup?: boolean;
   leaveConfirmOpen?: boolean;
+}
+
+/** Состояние формы создания/редактирования канала. */
+export interface ChannelFormView {
+  name?: string;
+  description?: string;
+  isPublic?: boolean;
+  publishPolicy?: ChannelPublishPolicy;
+  commentsEnabled?: boolean;
+  avatarUrl?: string;
+  avatarFileName?: string;
+  avatarError?: string;
+  nameError?: string;
+  submitError?: string;
+  submitting?: boolean;
 }

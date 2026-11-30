@@ -9,6 +9,7 @@ import { renderPageControl } from '@/helpers/PagedScroll.ts';
 import type { DisplayChat, Message } from '@/api/chats/chats.types.ts';
 import {
   EditGroupIcon,
+  EyeOpenIcon,
   MessageReadIcon,
   MessageSentIcon,
   SearchIcon,
@@ -177,6 +178,7 @@ export class ChatArea {
           ${replyHtml}
           <span class="chat-area__message-text">${messageHtml}</span>
           <span class="chat-area__message-meta">
+            ${message.viewsLabel ? `<span class="chat-area__message-views">${EyeOpenIcon}${escapeHtml(message.viewsLabel)}</span>` : ''}
             ${message.isEdited ? '<span class="chat-area__message-edited">Ред.</span>' : ''}
             ${escapeHtml(message.time)}
             ${message.isOutgoing ? (message.isRead ? MessageReadIcon : MessageSentIcon) : ''}
@@ -225,16 +227,24 @@ export class ChatArea {
     `;
   }
 
-  renderDeleteConfirm(name: string, isGroup: boolean, error = ''): string {
+  renderDeleteConfirm(name: string, kind: 'dialog' | 'group' | 'channel', error = ''): string {
+    const title =
+      kind === 'channel'
+        ? `Удалить канал "${escapeHtml(name)}"?`
+        : kind === 'group'
+          ? `Удалить группу "${escapeHtml(name)}"?`
+          : 'Удалить диалог?';
+    const description =
+      kind === 'channel'
+        ? 'Канал и все публикации будут удалены для всех подписчиков. Это действие нельзя отменить.'
+        : kind === 'group'
+          ? 'Группа и вся переписка будут удалены для всех участников. Это действие нельзя отменить.'
+          : 'Переписка будет удалена у всех. Это действие нельзя отменить.';
     return `
       <div class="chat-area__modal-backdrop" role="presentation">
         <div class="chat-area__modal" role="dialog" aria-modal="true" aria-labelledby="delete-dialog-title">
-          <h2 id="delete-dialog-title">${isGroup ? `Удалить группу "${escapeHtml(name)}"?` : 'Удалить диалог?'}</h2>
-          <p>${
-            isGroup
-              ? 'Группа и вся переписка будут удалены для всех участников. Это действие нельзя отменить.'
-              : 'Переписка будет удалена у всех. Это действие нельзя отменить.'
-          }</p>
+          <h2 id="delete-dialog-title">${title}</h2>
+          <p>${description}</p>
           ${error ? `<p class="chat-area__modal-error" role="alert">${escapeHtml(error)}</p>` : ''}
           <div class="chat-area__modal-actions">
             ${Button({ text: 'Отмена', mode: 'unstyled', attrs: { 'data-cancel-delete': '' } })}
@@ -263,6 +273,16 @@ export class ChatArea {
 
   private renderHeader(chat: DisplayChat, options: ChatAreaOptions): string {
     const isGroup = chat.type === 'group';
+    const isChannel = chat.type === 'channel';
+    const channelRole = options.channelRole ?? 'guest';
+    const hasChannelMenu = isChannel && channelRole !== 'guest';
+    const identityLabel = isChannel
+      ? `${(chat.members_count ?? 0).toLocaleString('ru-RU')} подписчиков`
+      : isGroup
+        ? `${chat.members_count ?? 0} участников`
+        : chat.isOnline
+          ? 'в сети'
+          : '';
     return `
           ${Button({ text: `<img src="${asset('63b18.svg')}" alt="" width="20" height="20">`, mode: 'unstyled', className: 'chat-area__back', ariaLabel: 'Назад к чатам', attrs: { 'data-chat-back': '' } })}
           ${Button({
@@ -273,17 +293,23 @@ export class ChatArea {
             </span>
             <span class="chat-area__identity-text">
               <strong data-tooltip="${escapeHtml(chat.name)}">${escapeHtml(chat.name)}</strong>
-              <small>${isGroup ? `${chat.members_count ?? 0} участников` : chat.isOnline ? 'в сети' : ''}</small>
+              <small>${identityLabel}</small>
             </span>
 `,
             mode: 'unstyled',
             className: 'chat-area__identity',
-            ariaLabel: isGroup ? 'Открыть информацию о группе' : 'Открыть профиль собеседника',
-            attrs: isGroup
-              ? { 'data-open-group-info': '' }
-              : options.peerUserId
-                ? { 'data-open-user-profile': options.peerUserId }
-                : {},
+            ariaLabel: isChannel
+              ? 'Открыть информацию о канале'
+              : isGroup
+                ? 'Открыть информацию о группе'
+                : 'Открыть профиль собеседника',
+            attrs: isChannel
+              ? { 'data-channel-info': '' }
+              : isGroup
+                ? { 'data-open-group-info': '' }
+                : options.peerUserId
+                  ? { 'data-open-user-profile': options.peerUserId }
+                  : {},
           })}
           <div class="chat-area__actions">
             ${Button({
@@ -294,30 +320,68 @@ export class ChatArea {
               title: 'Поиск по чату',
               attrs: { 'data-chat-search': '' },
             })}
-            ${Button({ text: `<img src="${asset('d4d19.svg')}" alt="" width="19" height="19">`, mode: 'unstyled', className: `chat-area__icon-button${options.menuOpen ? ' chat-area__icon-button_active' : ''}`, ariaLabel: 'Меню диалога', attrs: { 'aria-haspopup': 'menu', 'aria-expanded': String(Boolean(options.menuOpen)), 'data-dialog-menu-toggle': '' } })}
+            ${
+              hasChannelMenu || !isChannel
+                ? Button({
+                    text: `<img src="${asset('d4d19.svg')}" alt="" width="19" height="19">`,
+                    mode: 'unstyled',
+                    className: `chat-area__icon-button${options.menuOpen ? ' chat-area__icon-button_active' : ''}`,
+                    ariaLabel: isChannel ? 'Меню канала' : 'Меню диалога',
+                    attrs: {
+                      'aria-haspopup': 'menu',
+                      'aria-expanded': String(Boolean(options.menuOpen)),
+                      'data-dialog-menu-toggle': '',
+                    },
+                  })
+                : ''
+            }
           </div>
           ${
             options.menuOpen
               ? `
             <div class="chat-area__menu" role="menu">
               ${
-                isGroup
+                isChannel
                   ? Button({
+                      text: 'Информация о канале',
+                      mode: 'unstyled',
+                      attrs: { role: 'menuitem', 'data-channel-info': '' },
+                    })
+                  : Button({
                       text: 'Информация о группе',
                       mode: 'unstyled',
                       attrs: { role: 'menuitem', 'data-open-group-info': '' },
                     })
-                  : ''
               }
               ${
-                isGroup && options.canEditGroup
+                !isChannel && isGroup && options.canEditGroup
                   ? `
                 ${Button({ text: `${EditGroupIcon} Изменить группу`, mode: 'unstyled', attrs: { role: 'menuitem', 'data-open-group-edit': '' } })}
               `
                   : ''
               }
               ${
-                !isGroup || options.canDeleteGroup
+                isChannel && channelRole === 'creator'
+                  ? Button({
+                      text: `<img src="${asset('59372.svg')}" alt="" width="18" height="19"> Удалить канал`,
+                      mode: 'unstyled',
+                      className: 'chat-area__menu-danger',
+                      attrs: { role: 'menuitem', 'data-dialog-delete': '' },
+                    })
+                  : ''
+              }
+              ${
+                isChannel && channelRole === 'subscriber'
+                  ? Button({
+                      text: 'Покинуть канал',
+                      mode: 'unstyled',
+                      className: 'chat-area__menu-danger',
+                      attrs: { role: 'menuitem', 'data-channel-leave': '' },
+                    })
+                  : ''
+              }
+              ${
+                !isChannel && (!isGroup || options.canDeleteGroup)
                   ? Button({
                       text: `<img src="${asset('59372.svg')}" alt="" width="18" height="19"> ${isGroup ? 'Удалить группу' : 'Удалить диалог'}`,
                       mode: 'unstyled',
@@ -336,6 +400,7 @@ export class ChatArea {
 
   private renderConversation(chat: DisplayChat, options: ChatAreaOptions): string {
     const isGroup = chat.type === 'group';
+    const deleteKind = chat.type === 'channel' ? 'channel' : isGroup ? 'group' : 'dialog';
     const query = options.searchQuery?.trim();
     const pattern = query
       ? new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'iu')
@@ -392,7 +457,7 @@ export class ChatArea {
           `
                   : `
             <p class="chat-area__empty-conversation">
-              ${query ? `По запросу «${escapeHtml(query)}» ничего не найдено` : 'Напишите первое сообщение в диалоге'}
+              ${query ? `По запросу «${escapeHtml(query)}» ничего не найдено` : chat.type === 'channel' ? (options.channelRole === 'guest' ? 'Публикации доступны после подписки' : 'Публикаций пока нет') : 'Напишите первое сообщение в диалоге'}
             </p>
           `
           }
@@ -418,13 +483,43 @@ export class ChatArea {
                 error: options.messageEdit?.error,
                 pending: options.messageActionPending,
               })
-            : MessageSendForm({ draft, sending: options.sending, replyingTo: options.replyingTo })
+            : chat.type === 'channel'
+              ? this.renderChannelFooter(chat, options)
+              : MessageSendForm({
+                  draft,
+                  sending: options.sending,
+                  replyingTo: options.replyingTo,
+                })
         }
         ${options.sendError ? `<p class="chat-area__send-error" role="alert">${escapeHtml(options.sendError)}</p>` : ''}
-        ${options.deleteConfirmOpen ? this.renderDeleteConfirm(chat.name ?? '', isGroup, options.deleteError) : ''}
+        ${options.deleteConfirmOpen ? this.renderDeleteConfirm(chat.name ?? '', deleteKind, options.deleteError) : ''}
         ${options.messageDelete?.confirmOpen ? this.renderMessageDeleteConfirm(options.messageDelete.deleteForEveryone, options.messageDelete.canDeleteForEveryone, options.messageDelete.error, options.messageActionPending) : ''}
       </section>
     `;
+  }
+
+  /** Футер канала: поле публикации у создателя, подписка у гостя. */
+  private renderChannelFooter(chat: DisplayChat, options: ChatAreaOptions): string {
+    const role = options.channelRole ?? 'guest';
+
+    if (role === 'guest' && chat.isPublic) {
+      return `
+        <div class="chat-area__channel-bar">
+          <p class="chat-area__channel-hint">Подпишитесь, чтобы не пропустить новые публикации</p>
+          ${Button({ text: 'Подписаться', mode: 'unstyled', className: 'chat-area__channel-action', attrs: { 'data-channel-subscribe': '' } })}
+        </div>
+      `;
+    }
+
+    if (role !== 'creator') {
+      return '<div class="chat-area__channel-bar"></div>';
+    }
+
+    return MessageSendForm({
+      draft: options.draft ?? '',
+      sending: options.sending,
+      placeholder: 'Опубликуйте запись…',
+    });
   }
 
   /** Возвращает переписку либо состояние загрузки, ошибки или пустого списка. */

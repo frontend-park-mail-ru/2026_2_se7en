@@ -63,6 +63,7 @@ export class ChatList {
           ${Button({ text: 'Непрочитанные', mode: 'unstyled', className: `chat-panel__filter${activeFilter === 'unread' ? ' chat-panel__filter_active' : ''}`, attrs: { 'data-chat-filter': 'unread', 'aria-pressed': String(activeFilter === 'unread') } })}
           ${Button({ text: 'Диалоги', mode: 'unstyled', className: `chat-panel__filter${activeFilter === 'dialog' ? ' chat-panel__filter_active' : ''}`, attrs: { 'data-chat-filter': 'dialog', 'aria-pressed': String(activeFilter === 'dialog') } })}
           ${Button({ text: 'Группы', mode: 'unstyled', className: `chat-panel__filter${activeFilter === 'group' ? ' chat-panel__filter_active' : ''}`, attrs: { 'data-chat-filter': 'group', 'aria-pressed': String(activeFilter === 'group') } })}
+          ${Button({ text: 'Каналы', mode: 'unstyled', className: `chat-panel__filter${activeFilter === 'channel' ? ' chat-panel__filter_active' : ''}`, attrs: { 'data-chat-filter': 'channel', 'aria-pressed': String(activeFilter === 'channel') } })}
         </div>
     `;
   }
@@ -112,6 +113,8 @@ export class ChatList {
           return chat.type === 'dialog';
         case 'group':
           return chat.type === 'group';
+        case 'channel':
+          return chat.type === 'channel';
         case 'all':
           return true;
       }
@@ -155,8 +158,8 @@ export class ChatList {
     } = {},
   ): string {
     const filter = options.filter ?? 'all';
-    const pagination = options.pagination;
     const query = options.query ?? '';
+    const pagination = options.results ? undefined : options.pagination;
     const listContent = options.networkError
       ? `
         <div class="chat-panel__notice">

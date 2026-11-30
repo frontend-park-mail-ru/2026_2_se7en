@@ -14,6 +14,11 @@ interface ApiRequestOptions extends Omit<RequestInit, 'body' | 'headers' | 'cred
   skipCsrf?: boolean;
 }
 
+/** Формат ответа GET /csrf. */
+interface CSRFTokenResponse {
+  csrf_token: string;
+}
+
 /**
  * Базовый класс для выполнения HTTP-запросов к серверу.
  */
@@ -98,9 +103,11 @@ export class ServerApi {
       const method = (options.method ?? 'GET').toUpperCase();
       const isPublicAuthRequest =
         method === 'POST' && (endpoint === LOGIN_URL || endpoint === REGISTER_URL);
-      if (!SAFE_METHODS.includes(method) && !isPublicAuthRequest) {
+      const requiresCsrf = !SAFE_METHODS.includes(method) && !isPublicAuthRequest;
+      const sessionGeneration = ServerApi.csrfGeneration;
+      if (requiresCsrf) {
         const csrf = await ServerApi.getCsrfToken();
-        if (!csrf) {
+        if (!csrf || sessionGeneration !== ServerApi.csrfGeneration) {
           return new ApiError(
             ERROR_CODES.UNKNOWN_ERROR,
             ERROR_MESSAGES[ERROR_CODES.UNKNOWN_ERROR],
@@ -110,20 +117,36 @@ export class ServerApi {
         headers.set(CSRF_HEADER, csrf);
       }
 
-      const response = await fetch(url, config);
+      const send = async (): Promise<{ response: Response; data: unknown }> => {
+        const response = await fetch(url, config);
+        const data =
+          response.headers.get('content-type')?.includes('application/json') &&
+          response.status !== STATUSES.NO_CONTENT
+            ? await response.json().catch(() => null)
+            : null;
+        return { response, data };
+      };
 
-      let responseData: unknown = null;
-      const contentType = response.headers.get('content-type');
-
-      if (contentType?.includes('application/json') && response.status !== STATUSES.NO_CONTENT) {
-        responseData = await response.json().catch(() => null);
+      let { response, data: responseData } = await send();
+      if (
+        requiresCsrf &&
+        response.status === 403 &&
+        (responseData as ErrorData | null)?.message === 'Invalid CSRF token' &&
+        sessionGeneration === ServerApi.csrfGeneration
+      ) {
+        if (ServerApi.csrfToken === headers.get(CSRF_HEADER)) {
+          ServerApi.csrfToken = null;
+        }
+        const csrf = await ServerApi.getCsrfToken();
+        if (csrf && sessionGeneration === ServerApi.csrfGeneration) {
+          headers.set(CSRF_HEADER, csrf);
+          ({ response, data: responseData } = await send());
+        }
       }
 
       if (response.ok) {
         return new ApiSuccess<T>(responseData as T, response.status);
       }
-
-      if (response.status === 403) this.clearCsrfToken();
 
       const errorData: ErrorData =
         responseData && typeof responseData === 'object' ? (responseData as ErrorData) : {};

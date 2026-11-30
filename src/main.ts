@@ -15,6 +15,7 @@ router.setAuthCheck(() => user.getIsAuth());
 
 router
   .use(ROUTES.HOME, ChatsPage, { requiresAuth: true })
+  .use(ROUTES.CHANNEL_PATTERN, ChatsPage, { requiresAuth: true })
   .use(ROUTES.CONTACTS, ContactsPage, { requiresAuth: true })
   .use(ROUTES.USERS, UsersPage, { requiresAuth: true })
   .use(ROUTES.LOGIN, LoginPage, { guestOnly: true })

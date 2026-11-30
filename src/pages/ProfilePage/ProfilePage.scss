@@ -21,13 +21,15 @@
     min-width: 0;
     @include flex-column;
     align-items: center;
-    justify-content: center;
+    /* Центрирование по вертикали делают auto-маргины детей: так
+       при переполнении контент остаётся доступным для скролла. */
     padding: 1.5rem 0;
     overflow-y: auto;
   }
 
   &__header {
     width: min(100%, 36rem);
+    margin-top: auto;
     margin-bottom: 1.5rem;
   }
 
@@ -43,6 +45,7 @@
     border-radius: $radius-xl;
     padding: 2rem;
     box-shadow: $shadow-card;
+    margin-bottom: auto;
   }
 
   &__error {

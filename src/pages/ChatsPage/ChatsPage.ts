@@ -1,30 +1,41 @@
 import './ChatsPage.scss';
 import { ApiError } from '@/api/ApiResponse.ts';
+import { ChannelsApi } from '@/api/channels/ChannelsApi.ts';
 import { ChatArea } from '@/components/chat/ChatArea.ts';
 import { ChatMessageActions } from '@/components/chat/ChatMessageActions.ts';
 import { ChatsPageModel } from './ChatsPage.model.ts';
-import type { ChatsView } from './ChatsPage.types.ts';
-import type { Contact } from '@/api/contacts/contacts.types.ts';
+import { ChatsView } from './ChatsPage.types.ts';
+import { Contact } from '@/api/contacts/contacts.types.ts';
 import { ContactsApi } from '@/api/contacts/ContactsApi.ts';
 import { DefaultLayout } from '@/layouts/DefaultLayout.ts';
 import { Page } from '@/pages/Page.ts';
 import { PagedScroll } from '@/helpers/PagedScroll.ts';
 import { PublicProfileModal } from '@/components/profile/PublicProfileModal.ts';
-import type { PublicProfileView } from '@/components/profile/PublicProfileModal.ts';
+import { PublicProfileView } from '@/components/profile/PublicProfileModal.ts';
 import { ROUTES } from '@/constants/Routes.ts';
 import { SidebarSearchModel } from './SidebarSearch.model.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
 import { renderContactPicker } from '@/components/chat/ContactPicker.ts';
+import { router } from '@/helpers/Router.ts';
+import { toDisplayChat } from '@/helpers/chat.ts';
 import { user } from '@/store/User.ts';
-import { type ChatFilter, ChatList } from '@/components/chat/ChatList.ts';
-import type { ChatMember, ChatMessage, Message } from '@/api/chats/chats.types.ts';
+import type { ChannelDetailResponse, ChannelSubscriber } from '@/api/channels/channels.types.ts';
 import type {
+  ChannelFormView,
   ContactPreview,
   GroupFormView,
   GroupMemberView,
 } from '@/components/chat/chat.types.ts';
+import { type ChatFilter, ChatList } from '@/components/chat/ChatList.ts';
+import type { ChatMember, ChatMessage, Message } from '@/api/chats/chats.types.ts';
 import { SEARCH_SECTIONS, type SearchSection } from '@/components/chat/SidebarSearch.ts';
-import { formatMessageDate, formatMessageTime, getChatInitials } from '@/helpers/chat.ts';
+import {
+  formatMessageDate,
+  formatMessageTime,
+  formatViewsCount,
+  getChatInitials,
+  sortChatsByLastMessage,
+} from '@/helpers/chat.ts';
 import {
   groupSelectionCountText,
   renderGroupCreateDetails,
@@ -33,6 +44,11 @@ import {
   renderGroupInfo,
   updateMemberRowState,
 } from '@/components/chat/GroupViews.ts';
+import {
+  renderChannelCreate,
+  renderChannelEdit,
+  renderChannelInfo,
+} from '@/components/chat/ChannelViews.ts';
 import { validateAvatar, validateGroupForm } from '@/components/chat/GroupValidation.ts';
 
 /** Преобразует участника из ответа API для отображения. */
@@ -124,6 +140,15 @@ export class ChatsPage extends Page {
   private publicProfile: PublicProfileView | null = null;
   private readonly selectedMemberIds = new Set<string>();
   private readonly selectedAdditionalMemberIds = new Set<string>();
+  private channelForm: ChannelFormView = {
+    isPublic: true,
+    publishPolicy: 'creator',
+    commentsEnabled: true,
+  };
+  private channelAvatarObjectUrl: string | null = null;
+  private channelAvatarFile: File | null = null;
+  private channelSubscribers: ChannelSubscriber[] = [];
+  private channelSubscriberQuery = '';
 
   constructor() {
     super();
@@ -240,6 +265,10 @@ export class ChatsPage extends Page {
         isDeleted: message.is_deleted,
         deletedScope: message.deleted_for_me ? 'me' : 'everyone',
         isEdited: message.is_edited,
+        viewsLabel:
+          chat?.type === 'channel' && message.views_count !== undefined
+            ? formatViewsCount(message.views_count)
+            : undefined,
       };
     });
     const replyTargetId = this.messageActions.getReplyTargetId();
@@ -287,23 +316,35 @@ export class ChatsPage extends Page {
       menuOpen: this.dialogMenuOpen,
       deleteConfirmOpen: this.deleteConfirmOpen,
       deleteError: this.deleteError,
+      channelRole:
+        chat?.type === 'channel'
+          ? role === 'creator'
+            ? 'creator'
+            : role
+              ? 'subscriber'
+              : 'guest'
+          : undefined,
       ...this.messageActions.getOptions(currentUserId),
     });
 
     if (
       (['group-members', 'group-details', 'group-add-members'] as ChatsView[]).includes(this.view)
     ) {
+      const adding = this.view === 'group-add-members';
+      const memberIds = new Set(this.model.members.value.map((member) => member.user_id));
+      const contacts = adding
+        ? this.groupContacts.filter((contact) => !memberIds.has(contact.id))
+        : this.groupContacts;
       const leftPanel =
         this.view === 'group-details'
           ? renderGroupCreateDetails(this.selectedMemberIds, this.groupContacts, this.createForm)
           : renderGroupCreateMembers(
-              this.view === 'group-add-members'
-                ? this.selectedAdditionalMemberIds
-                : this.selectedMemberIds,
-              this.groupContacts,
+              adding ? this.selectedAdditionalMemberIds : this.selectedMemberIds,
+              contacts,
               {
-                mode: this.view === 'group-add-members' ? 'add' : 'create',
-                loading: this.contactsLoading,
+                channel: adding && chat?.type === 'channel',
+                mode: adding ? 'add' : 'create',
+                loading: this.contactsLoading || (adding && this.model.membersLoading.value),
                 error: this.contactsError,
                 membersError: this.createForm.membersError,
               },
@@ -335,11 +376,15 @@ export class ChatsPage extends Page {
         this.view === 'group-info'
           ? renderGroupInfo(chat, groupMembers, {
               canManage: role === 'creator' || role === 'admin',
+              canManageRoles: role === 'creator',
+              openMemberMenuId: this.openMemberMenuId,
+              removeMemberId: this.removeMemberId,
               leaveConfirmOpen: this.leaveConfirmOpen,
               loading: this.model.membersLoading.value,
               error: this.model.membersError.value,
             })
           : renderGroupEdit(chat, groupMembers, this.editForm, {
+              canManage: role === 'creator' || role === 'admin',
               openMemberMenuId: this.openMemberMenuId,
               removeMemberId: this.removeMemberId,
               canManageRoles: role === 'creator',
@@ -350,7 +395,7 @@ export class ChatsPage extends Page {
 
       const confirmation =
         this.view === 'group-edit' && this.deleteConfirmOpen
-          ? this.chatArea.renderDeleteConfirm(chat.name ?? '', true, this.deleteError)
+          ? this.chatArea.renderDeleteConfirm(chat.name ?? '', 'group', this.deleteError)
           : '';
       return this.renderLayout(
         `${leftPanel}${rightPanel}${confirmation}`,
@@ -358,13 +403,79 @@ export class ChatsPage extends Page {
       );
     }
 
-    const modifier = this.view === 'list' ? 'layout_chat-list' : chat ? 'layout_dialog-open' : '';
+    if (this.view === 'channel-create') {
+      const leftPanel = this.chatList.render(chats, chat, loading, false, {
+        filter: this.chatFilter,
+        pagination: this.model.chatPagination.state.value,
+      });
+      return this.renderLayout(
+        `${leftPanel}${renderChannelCreate(this.channelForm)}`,
+        'layout_messenger layout_channel-screen',
+      );
+    }
+
+    if (chat && (['channel-info', 'channel-edit'] as ChatsView[]).includes(this.view)) {
+      const leftPanel = this.chatList.render(chats, chat, loading, false, {
+        filter: this.chatFilter,
+        pagination: this.model.chatPagination.state.value,
+      });
+      const channelRole = role === 'creator' ? 'creator' : role ? 'subscriber' : 'guest';
+      const subscriberOptions = {
+        subscribers: this.channelSubscribers,
+        searchQuery: this.channelSubscriberQuery,
+        currentUserId,
+        openMemberMenuId: this.openMemberMenuId,
+        removeMemberId: this.removeMemberId,
+      };
+      const rightPanel =
+        this.view === 'channel-info'
+          ? renderChannelInfo(chat, { ...subscriberOptions, role: channelRole })
+          : renderChannelEdit(chat, this.channelForm, subscriberOptions);
+      return this.renderLayout(
+        `${leftPanel}${rightPanel}`,
+        'layout_messenger layout_channel-screen',
+      );
+    }
+
+    const modifier = this.view === 'list' || !chat ? 'layout_chat-list' : 'layout_dialog-open';
 
     return this.renderLayout(`${leftPanel}${chatContent}`, `layout_messenger ${modifier}`.trim());
   }
 
   private renderLayout(content: string, modifier = ''): string {
     return this.layout.render(`${content}${PublicProfileModal(this.publicProfile)}`, modifier);
+  }
+
+  /** Обновляет канал в стейте после ответа ChannelsApi (подписка, звук и т.д.). */
+  private mergeChannelDetail(detail: ChannelDetailResponse): void {
+    const existing = this.model.chats.value.find((chat) => chat.id === detail.chat.id);
+    const merged = {
+      ...toDisplayChat({ ...existing, ...detail.chat }),
+      isSubscribed: detail.is_subscribed,
+      isMuted: detail.is_muted,
+      isPublic: detail.is_public,
+      publishPolicy: detail.publish_policy,
+      commentsEnabled: detail.comments_enabled,
+      isCreator: detail.role === 'creator',
+      link: detail.link,
+    };
+
+    if (this.model.activeChat.value?.id === detail.chat.id) {
+      this.model.activeChat.value = merged;
+      this.model.role.value =
+        detail.role === 'creator' ? 'creator' : detail.role === 'subscriber' ? 'member' : null;
+    }
+    this.model.chats.value = sortChatsByLastMessage(
+      this.model.chats.value.map((chat) => (chat.id === detail.chat.id ? merged : chat)),
+    );
+    this.update();
+  }
+
+  private async loadChannelSubscribers(id: string): Promise<void> {
+    const result = await ChannelsApi.getSubscribers(id);
+    if (result instanceof ApiError || this.model.activeChat.value?.id !== id) return;
+    this.channelSubscribers = result.data.items;
+    this.update();
   }
 
   private async openPublicProfile(userId: string, contact?: Contact): Promise<void> {
@@ -612,7 +723,25 @@ export class ChatsPage extends Page {
       this.container.querySelector<HTMLInputElement>('[data-message-input]')?.focus();
   }
 
-  private openChat(chatId: string, messageId?: string): void {
+  private readonly openChannelFromLocation = (): void => {
+    const match = ROUTES.CHANNEL_PATTERN.exec(window.location.pathname);
+    if (!match) return;
+
+    const version = ++this.chatNavigationVersion;
+    this.view = 'chat';
+    this.messageActions.reset();
+    void this.model.selectChat(match[1], undefined, 'link').then((found) => {
+      if (!found && version === this.chatNavigationVersion) {
+        eventBus.emit('snackbar:show', {
+          text: 'Не удалось открыть канал по ссылке',
+          type: 'error',
+        });
+      }
+    });
+  };
+
+  private openChat(chatId: string, messageId?: string, channelResult = false): void {
+    if (ROUTES.CHANNEL_PATTERN.test(window.location.pathname)) router.replaceState(ROUTES.HOME);
     const version = ++this.chatNavigationVersion;
     this.openingMessage = Boolean(messageId);
     window.clearTimeout(this.messageSearchTimer);
@@ -622,11 +751,20 @@ export class ChatsPage extends Page {
     this.deleteConfirmOpen = false;
     this.leaveConfirmOpen = false;
     this.openMemberMenuId = null;
+    this.removeMemberId = null;
     this.createMenuOpen = false;
     this.dialogMenuOpen = false;
     this.messageActions.reset();
 
     if (!messageId) {
+      if (channelResult) {
+        void this.model.selectChat(chatId, undefined, 'search').then((found) => {
+          if (!found && version === this.chatNavigationVersion) {
+            eventBus.emit('snackbar:show', { text: 'Не удалось открыть канал', type: 'error' });
+          }
+        });
+        return;
+      }
       eventBus.emit('chats:select', { id: chatId });
       return;
     }
@@ -768,7 +906,7 @@ export class ChatsPage extends Page {
           break;
         }
         case 'chats':
-          this.openChat(resultId);
+          this.openChat(resultId, undefined, result.searchChannel === 'true');
           break;
         case 'messages':
           if (result.searchChat) {
@@ -817,7 +955,7 @@ export class ChatsPage extends Page {
     const selectedFilter = target.closest<HTMLElement>('[data-chat-filter]')?.dataset.chatFilter;
     if (
       selectedFilter &&
-      (['all', 'unread', 'dialog', 'group'] as string[]).includes(selectedFilter)
+      (['all', 'unread', 'dialog', 'group', 'channel'] as string[]).includes(selectedFilter)
     ) {
       this.chatFilter = selectedFilter as ChatFilter;
       this.model.setChatFilter(this.chatFilter);
@@ -866,23 +1004,40 @@ export class ChatsPage extends Page {
       if (this.actionPending) return;
       const ids = [...this.selectedAdditionalMemberIds];
       if (!ids.length) return;
+      const chat = this.model.activeChat.value;
       this.actionPending = true;
-      void this.model.addMembers(ids).then((errors) => {
+      void this.model.addMembers(ids).then(async (errors) => {
         this.actionPending = false;
+        if (this.model.activeChat.value?.id !== chat?.id || this.view !== 'group-add-members')
+          return;
         this.selectedAdditionalMemberIds.clear();
         if (errors.length) {
           this.createForm.membersError = errors.join('; ');
         } else {
           this.createForm.membersError = '';
-          this.view = 'group-info';
+          this.view = chat?.type === 'channel' ? 'channel-info' : 'group-info';
         }
         this.update();
+        if (chat?.type === 'channel' && chat.id) await this.loadChannelSubscribers(chat.id);
       });
       return;
     }
 
     if (target.closest('[data-contact-back]')) {
       this.view = 'chat';
+      this.update();
+      return;
+    }
+
+    if (target.closest('[data-create-channel]')) {
+      this.createMenuOpen = false;
+      if (this.channelAvatarObjectUrl) {
+        URL.revokeObjectURL(this.channelAvatarObjectUrl);
+      }
+      this.channelAvatarObjectUrl = null;
+      this.channelAvatarFile = null;
+      this.channelForm = { isPublic: false, publishPolicy: 'creator', commentsEnabled: true };
+      this.view = 'channel-create';
       this.update();
       return;
     }
@@ -917,7 +1072,10 @@ export class ChatsPage extends Page {
       );
 
       if (!selection.has(id) && total + selection.size >= 100) {
-        this.createForm.membersError = 'В группе может быть не больше 100 участников.';
+        this.createForm.membersError =
+          this.model.activeChat.value?.type === 'channel'
+            ? 'В канале может быть не больше 100 участников.'
+            : 'В группе может быть не больше 100 участников.';
         if (selectionError) {
           selectionError.textContent = this.createForm.membersError;
         }
@@ -955,8 +1113,11 @@ export class ChatsPage extends Page {
         case 'group-details':
           this.view = 'group-members';
           break;
-        case 'group-edit':
         case 'group-add-members':
+          this.view =
+            this.model.activeChat.value?.type === 'channel' ? 'channel-info' : 'group-info';
+          break;
+        case 'group-edit':
           this.view = 'group-info';
           break;
         default:
@@ -996,9 +1157,11 @@ export class ChatsPage extends Page {
       return;
     }
 
-    if (target.closest('[data-group-add]')) {
+    if (target.closest('[data-group-add], [data-channel-add]')) {
       this.selectedAdditionalMemberIds.clear();
+      this.createForm.membersError = '';
       this.view = 'group-add-members';
+      void this.model.loadMembers();
       void this.loadContacts();
       this.update();
       return;
@@ -1051,13 +1214,21 @@ export class ChatsPage extends Page {
       }
       this.actionPending = true;
 
+      const chat = this.model.activeChat.value;
       void this.model.removeMember(confirmedMemberId).then((result) => {
         this.actionPending = false;
+        if (this.model.activeChat.value?.id !== chat?.id) return;
         if (result instanceof ApiError) {
-          this.editForm.submitError = result.message;
-        } else {
+          eventBus.emit('snackbar:show', { text: result.message, type: 'error' });
+        } else if (result?.success) {
           this.removeMemberId = null;
           this.editForm.submitError = '';
+          if (chat?.type === 'channel' && chat.id) {
+            this.channelSubscribers = this.channelSubscribers.filter(
+              (subscriber) => subscriber.user_id !== confirmedMemberId,
+            );
+            void this.loadChannelSubscribers(chat.id);
+          }
         }
         this.update();
       });
@@ -1100,13 +1271,24 @@ export class ChatsPage extends Page {
       if (this.actionPending || !this.deleteConfirmOpen) return;
       this.actionPending = true;
 
-      void this.model.deleteChat().then((result) => {
+      const deletingChannel = this.model.activeChat.value?.type === 'channel';
+      void (
+        deletingChannel
+          ? ChannelsApi.deleteChannel(this.model.activeChat.value?.id ?? '')
+          : this.model.deleteChat()
+      ).then((result) => {
         this.actionPending = false;
         if (result instanceof ApiError) {
           this.deleteError = result.message;
         } else {
           this.deleteConfirmOpen = false;
           this.view = 'chat';
+          if (deletingChannel) {
+            this.model.chats.value = this.model.chats.value.filter(
+              (chat) => chat.id !== this.model.activeChat.value?.id,
+            );
+            this.model.activeChat.value = null;
+          }
         }
         this.update();
       });
@@ -1127,9 +1309,126 @@ export class ChatsPage extends Page {
       return;
     }
 
+    if (target.closest('[data-channel-info]')) {
+      const chat = this.model.activeChat.value;
+      this.dialogMenuOpen = false;
+      this.channelSubscriberQuery = '';
+      this.openMemberMenuId = null;
+      this.removeMemberId = null;
+      this.channelSubscribers = [];
+      this.view = 'channel-info';
+      this.update();
+      if (chat && this.model.role.value === 'creator') {
+        if (chat.id) void this.loadChannelSubscribers(chat.id);
+      }
+      return;
+    }
+
+    if (target.closest('[data-channel-edit]')) {
+      const chat = this.model.activeChat.value;
+      if (chat?.type !== 'channel') return;
+      this.channelSubscriberQuery = '';
+      this.channelForm = {
+        name: chat.name,
+        description: chat.description ?? '',
+        isPublic: chat.isPublic ?? false,
+        publishPolicy: chat.publishPolicy ?? 'creator',
+        commentsEnabled: chat.commentsEnabled ?? true,
+        avatarUrl: chat.icon_url ?? undefined,
+      };
+      this.view = 'channel-edit';
+      this.update();
+      if (chat.id) void this.loadChannelSubscribers(chat.id);
+      return;
+    }
+
+    if (target.closest('[data-channel-back]') || target.closest('[data-channel-cancel]')) {
+      const chat = this.model.activeChat.value;
+      this.view = this.view === 'channel-edit' && chat ? 'channel-info' : 'chat';
+      this.channelSubscriberQuery = '';
+      if (this.channelAvatarObjectUrl) {
+        URL.revokeObjectURL(this.channelAvatarObjectUrl);
+      }
+      this.channelAvatarObjectUrl = null;
+      this.channelAvatarFile = null;
+      this.update();
+      return;
+    }
+
+    if (target.closest('[data-channel-copy-link]')) {
+      const link = target.closest<HTMLElement>('[data-copy-link]')?.dataset.copyLink ?? '';
+      void navigator.clipboard.writeText(link).then(
+        () => eventBus.emit('snackbar:show', { text: 'Ссылка скопирована', type: 'success' }),
+        () =>
+          eventBus.emit('snackbar:show', { text: 'Не удалось скопировать ссылку', type: 'error' }),
+      );
+      return;
+    }
+
+    const settingButton = target.closest<HTMLElement>('[data-channel-setting]');
+    if (settingButton) {
+      const setting = settingButton.dataset.channelSetting;
+      if (setting === 'type') this.channelForm.isPublic = !this.channelForm.isPublic;
+      if (setting === 'publish') {
+        this.channelForm.publishPolicy =
+          this.channelForm.publishPolicy === 'creator' ? 'subscribers' : 'creator';
+      }
+      if (setting === 'comments')
+        this.channelForm.commentsEnabled = !this.channelForm.commentsEnabled;
+      this.update();
+      return;
+    }
+
+    if (target.closest('[data-channel-mute-toggle]')) {
+      const chat = this.model.activeChat.value;
+      if (chat?.type !== 'channel') return;
+      void ChannelsApi.setMuted(chat.id ?? '', !chat.isMuted).then((detail) => {
+        if (detail instanceof ApiError) {
+          eventBus.emit('snackbar:show', { text: detail.message, type: 'error' });
+          return;
+        }
+        this.mergeChannelDetail(detail.data);
+      });
+      return;
+    }
+
+    if (target.closest('[data-channel-subscribe]')) {
+      const chat = this.model.activeChat.value;
+      if (chat?.type !== 'channel') return;
+      void ChannelsApi.subscribe(chat.id ?? '').then((detail) => {
+        if (detail instanceof ApiError) {
+          eventBus.emit('snackbar:show', { text: detail.message, type: 'error' });
+          return;
+        }
+        eventBus.emit('snackbar:show', { text: 'Вы подписались на канал', type: 'success' });
+        if (this.model.activeChat.value?.id === chat.id) {
+          this.mergeChannelDetail(detail.data);
+          void this.model.loadMessages();
+        }
+        void this.model.loadChats();
+      });
+      return;
+    }
+
+    if (target.closest('[data-channel-leave]')) {
+      const chat = this.model.activeChat.value;
+      if (chat?.type !== 'channel') return;
+      void this.model.leaveGroup().then((result) => {
+        if (!result) return;
+        if (result instanceof ApiError) {
+          eventBus.emit('snackbar:show', { text: result.message, type: 'error' });
+          return;
+        }
+        eventBus.emit('snackbar:show', { text: 'Вы покинули канал', type: 'success' });
+        void this.model.loadChats();
+      });
+      return;
+    }
+
     if (target.closest('[data-dialog-delete]')) {
       const chat = this.model.activeChat.value;
       if (!chat || (chat.type === 'group' && this.model.role.value !== 'creator')) return;
+      if (chat.type === 'channel' && this.model.role.value !== 'creator') return;
       this.dialogMenuOpen = false;
       this.deleteError = '';
       this.deleteConfirmOpen = true;
@@ -1239,6 +1538,15 @@ export class ChatsPage extends Page {
       return;
     }
 
+    if (input.matches('[data-channel-subscriber-search]')) {
+      this.channelSubscriberQuery = input.value;
+      const query = this.channelSubscriberQuery.trim().toLocaleLowerCase('ru-RU');
+      this.container?.querySelectorAll<HTMLElement>('[data-subscriber-name]').forEach((row) => {
+        row.hidden = Boolean(query) && !row.dataset.subscriberName?.includes(query);
+      });
+      return;
+    }
+
     if (input.matches('[data-message-input]')) {
       this.messageDraft = input.value;
       this.model.updateTyping(input.value);
@@ -1251,9 +1559,18 @@ export class ChatsPage extends Page {
 
     if (this.messageActions.handleInput(event)) return;
 
-    const form = input.closest<HTMLFormElement>('[data-group-create-form], [data-group-edit-form]');
+    const form = input.closest<HTMLFormElement>(
+      '[data-group-create-form], [data-group-edit-form], [data-channel-create-form], [data-channel-edit-form]',
+    );
     if (!form) {
       return;
+    }
+
+    if (input.name === 'channel-name') {
+      this.channelForm.name = input.value;
+    }
+    if (input.name === 'channel-description') {
+      this.channelForm.description = input.value;
     }
 
     const draft = form.matches('[data-group-create-form]') ? this.createForm : this.editForm;
@@ -1268,6 +1585,22 @@ export class ChatsPage extends Page {
   private readonly handleContainerChange = (event: Event): void => {
     if (this.messageActions.handleChange(event)) return;
     const input = event.target as HTMLInputElement | null;
+
+    if (input?.matches('[data-channel-avatar]')) {
+      const file = input.files?.[0] ?? null;
+      const avatarError = validateAvatar(file);
+      if (this.channelAvatarObjectUrl) {
+        URL.revokeObjectURL(this.channelAvatarObjectUrl);
+      }
+      this.channelAvatarObjectUrl = file ? URL.createObjectURL(file) : null;
+      this.channelAvatarFile = file;
+      this.channelForm.avatarUrl = this.channelAvatarObjectUrl ?? undefined;
+      this.channelForm.avatarFileName = file?.name;
+      this.channelForm.avatarError = avatarError;
+      this.update();
+      return;
+    }
+
     if (!input?.matches('[data-group-avatar]')) {
       return;
     }
@@ -1311,6 +1644,24 @@ export class ChatsPage extends Page {
         return;
       }
 
+      if (this.model.activeChat.value?.type === 'channel') {
+        const channelId = this.model.activeChat.value.id;
+        if (!channelId) return;
+        void ChannelsApi.publishPost(channelId, text).then((result) => {
+          if (result instanceof ApiError) {
+            eventBus.emit('snackbar:show', { text: result.message, type: 'error' });
+            return;
+          }
+          this.messageDraft = '';
+          this.model.messages.value = [...this.model.messages.value, result.data];
+          this.update();
+          if (this.container) {
+            this.chatArea.scrollToLatest(this.container, channelId);
+          }
+        });
+        return;
+      }
+
       void this.model
         .sendMessage(text, this.messageActions.getReplyTargetId() ?? undefined)
         .then(async (message) => {
@@ -1323,6 +1674,122 @@ export class ChatsPage extends Page {
             this.chatArea.scrollToLatest(this.container, message.chat_id);
           }
         });
+      return;
+    }
+
+    if (form.matches('[data-channel-create-form]')) {
+      event.preventDefault();
+      if (this.channelForm.submitting) return;
+
+      const name = this.channelForm.name?.trim() ?? '';
+      if (!name) {
+        this.channelForm.nameError = 'Введите название канала';
+        this.update();
+        return;
+      }
+      this.channelForm.nameError = '';
+      this.channelForm.submitting = true;
+      this.update();
+
+      void ChannelsApi.createChannel({
+        name,
+        description: this.channelForm.description?.trim() || undefined,
+        icon_url: this.channelAvatarObjectUrl,
+        is_public: this.channelForm.isPublic ?? false,
+        publish_policy: this.channelForm.publishPolicy ?? 'creator',
+        comments_enabled: this.channelForm.commentsEnabled ?? true,
+      }).then((result) => {
+        this.channelForm.submitting = false;
+        if (result instanceof ApiError) {
+          this.channelForm.submitError = result.message;
+          this.update();
+          return;
+        }
+
+        const existing = this.model.chats.value.find((chat) => chat.id === result.data.chat.id);
+        const merged = {
+          ...toDisplayChat({ ...existing, ...result.data.chat }),
+          isSubscribed: result.data.is_subscribed,
+          isMuted: result.data.is_muted,
+          isPublic: result.data.is_public,
+          publishPolicy: result.data.publish_policy,
+          commentsEnabled: result.data.comments_enabled,
+          isCreator: true,
+          link: result.data.link,
+        };
+        this.model.chats.value = sortChatsByLastMessage([...this.model.chats.value, merged]);
+        this.channelForm = { isPublic: false, publishPolicy: 'creator', commentsEnabled: true };
+        const avatarFile = this.channelAvatarFile;
+        if (this.channelAvatarObjectUrl) {
+          URL.revokeObjectURL(this.channelAvatarObjectUrl);
+        }
+        this.channelAvatarObjectUrl = null;
+        this.channelAvatarFile = null;
+        this.view = 'chat';
+        this.update();
+        void this.model.selectChat(merged.id ?? '');
+        eventBus.emit('snackbar:show', { text: 'Канал создан', type: 'success' });
+        if (avatarFile && merged.id) {
+          void ChannelsApi.uploadChannelAvatar(merged.id, avatarFile).then((avatarResult) => {
+            if (!(avatarResult instanceof ApiError)) {
+              this.mergeChannelDetail(avatarResult.data);
+            }
+          });
+        }
+      });
+      return;
+    }
+
+    if (form.matches('[data-channel-edit-form]')) {
+      event.preventDefault();
+      if (this.channelForm.submitting) return;
+
+      const chat = this.model.activeChat.value;
+      if (chat?.type !== 'channel') return;
+
+      const name = this.channelForm.name?.trim() ?? '';
+      if (!name) {
+        this.channelForm.nameError = 'Введите название канала';
+        this.update();
+        return;
+      }
+      this.channelForm.nameError = '';
+      this.channelForm.submitting = true;
+      this.update();
+
+      void ChannelsApi.updateChannel(chat.id ?? '', {
+        name,
+        description: this.channelForm.description?.trim() || null,
+        icon_url: this.channelAvatarObjectUrl ?? chat.icon_url ?? null,
+        is_public: this.channelForm.isPublic ?? false,
+        publish_policy: this.channelForm.publishPolicy ?? 'creator',
+        comments_enabled: this.channelForm.commentsEnabled ?? true,
+      }).then((result) => {
+        this.channelForm.submitting = false;
+        if (result instanceof ApiError) {
+          this.channelForm.submitError = result.message;
+          this.update();
+          return;
+        }
+
+        this.view = 'channel-info';
+        this.channelForm = { ...this.channelForm, submitting: false };
+        this.mergeChannelDetail(result.data);
+        eventBus.emit('snackbar:show', { text: 'Изменения сохранены', type: 'success' });
+        const avatarFile = this.channelAvatarFile;
+        if (avatarFile && (chat.id ?? '')) {
+          void ChannelsApi.uploadChannelAvatar(chat.id ?? '', avatarFile).then((avatarResult) => {
+            if (!(avatarResult instanceof ApiError)) {
+              this.mergeChannelDetail(avatarResult.data);
+            }
+          });
+        }
+        if (this.channelAvatarObjectUrl) {
+          URL.revokeObjectURL(this.channelAvatarObjectUrl);
+        }
+        this.channelAvatarObjectUrl = null;
+        this.channelAvatarFile = null;
+      });
       return;
     }
 
@@ -1482,16 +1949,13 @@ export class ChatsPage extends Page {
     if (!this.contactsError) {
       this.contacts = contacts;
       this.contactsLoaded = true;
-      const memberIds = new Set(this.model.members.value.map((member) => member.user_id));
-      this.groupContacts = contacts
-        .filter((contact) => this.view !== 'group-add-members' || !memberIds.has(contact.id))
-        .map((contact) => ({
-          id: contact.id,
-          name: contact.name,
-          initials: contact.initials,
-          avatarUrl: contact.avatarUrl,
-          status: contact.online ? 'в сети' : contact.nickname,
-        }));
+      this.groupContacts = contacts.map((contact) => ({
+        id: contact.id,
+        name: contact.name,
+        initials: contact.initials,
+        avatarUrl: contact.avatarUrl,
+        status: contact.online ? 'в сети' : contact.nickname,
+      }));
     }
     this.contactsLoading = false;
     this.update();
@@ -1505,9 +1969,12 @@ export class ChatsPage extends Page {
     this.container?.addEventListener('change', this.handleContainerChange);
     this.container?.addEventListener('submit', this.handleContainerSubmit);
     this.model.start();
+    window.addEventListener('popstate', this.openChannelFromLocation);
+    this.openChannelFromLocation();
   }
 
   unmount(): void {
+    window.removeEventListener('popstate', this.openChannelFromLocation);
     window.clearTimeout(this.searchTimer);
     this.sidebarSearch = null;
     this.chatNavigationVersion += 1;

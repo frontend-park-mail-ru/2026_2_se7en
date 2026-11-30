@@ -100,5 +100,9 @@
   &__copy {
     flex: 0 0 auto;
     align-self: center;
+
+    @media (min-width: 701px) {
+      display: none;
+    }
   }
 }

@@ -171,12 +171,17 @@ export class ProfilePage extends Page {
   /** Поведение модалки кадрирования: перетаскивание, зум, подтверждение. */
   private bindAvatarCropEvents(): void {
     const viewport = this.container?.querySelector<HTMLElement>('[data-avatar-crop-viewport]');
-    const image = this.container?.querySelector<HTMLImageElement>('[data-avatar-crop-image]');
+    const image = this.container?.querySelector<HTMLImageElement>('.avatar-crop__image');
     const zoomInput = this.container?.querySelector<HTMLInputElement>('[data-avatar-crop-zoom]');
     if (!viewport || !image || !zoomInput || !this.avatarCrop) return;
 
     const viewSize = viewport.clientWidth;
-    const coverScale = Math.max(viewSize / image.naturalWidth, viewSize / image.naturalHeight);
+
+    /** Масштаб «обложки» считается по загруженной картинке, поэтому только после load. */
+    const getCoverScale = (): number => {
+      if (!image.naturalWidth || !image.naturalHeight) return 1;
+      return Math.max(viewSize / image.naturalWidth, viewSize / image.naturalHeight);
+    };
 
     const clampOffsets = (scale: number, offsetX: number, offsetY: number) => {
       const displayWidth = image.naturalWidth * scale;
@@ -209,7 +214,7 @@ export class ProfilePage extends Page {
 
     const initFrame = () => {
       if (!this.avatarCrop) return;
-      this.avatarCrop.scale = coverScale;
+      this.avatarCrop.scale = getCoverScale();
       centerFrame();
     };
 
@@ -255,7 +260,7 @@ export class ProfilePage extends Page {
 
     zoomInput.addEventListener('input', () => {
       if (!this.avatarCrop) return;
-      const newScale = coverScale * (Number(zoomInput.value) / 100);
+      const newScale = getCoverScale() * (Number(zoomInput.value) / 100);
       const ratio = newScale / this.avatarCrop.scale;
       const anchored = clampOffsets(
         newScale,
