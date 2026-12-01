@@ -28,6 +28,7 @@ export const VALID_TABS: ProfileTab[] = [
   'email',
   'phone',
   'password',
+  'menu',
 ];
 
 /**
@@ -108,6 +109,7 @@ export class ProfilePageModel {
     if (res instanceof ApiSuccess) {
       this.syncFormValuesWithProfile(res.data);
       this.profile.value = res.data;
+      user.setAvatarUrl(res.data.icon_url);
     } else {
       this.errorMessage.value = DEFAULT_ERROR_MESSAGE;
     }
@@ -125,6 +127,7 @@ export class ProfilePageModel {
         if (this.profile.value) {
           this.profile.value = { ...this.profile.value, icon_url: result.data.icon_url };
         }
+        user.setAvatarUrl(result.data.icon_url);
         eventBus.emit('snackbar:show', { text: 'Фотография профиля обновлена', type: 'success' });
         return;
       }
@@ -184,7 +187,9 @@ export class ProfilePageModel {
 
   private async submit(): Promise<void> {
     const tab = this.activeTab.value;
-    if (this.isSubmitting.value || tab === 'security' || tab === 'overview') return;
+    if (this.isSubmitting.value || tab === 'security' || tab === 'overview' || tab === 'menu') {
+      return;
+    }
 
     this.formError.value = null;
 
@@ -229,11 +234,7 @@ export class ProfilePageModel {
       this.syncFormValuesWithProfile(updatedProfile);
       this.profile.value = updatedProfile;
 
-      if (tab !== 'public') {
-        void router.goTo(ROUTES.PROFILE_SECURITY);
-      } else {
-        eventBus.emit('snackbar:show', { text: 'Профиль обновлён', type: 'success' });
-      }
+      void router.goTo(tab === 'public' ? ROUTES.PROFILE : ROUTES.PROFILE_SECURITY);
 
       void user.updateCurrentUser();
       return;

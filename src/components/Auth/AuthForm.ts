@@ -1,5 +1,6 @@
 import './AuthForm.scss';
 import { Button } from '@/components/core/Button.ts';
+import { Image } from '@/components/core/Image.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { BannerErrorIcon, SpinnerIcon } from '@/components/core/Icons.ts';
 import { Field, type FieldParams } from './Field.ts';
@@ -53,14 +54,18 @@ export function AuthForm({
 
   return `
   <div class="auth-form">
-    <div data-general-error-slot>${renderAuthError(generalError, generalErrorHint)}</div>
-
     <div class="auth-form__card">
+      <div class="auth-form__brand">
+        ${Image({ src: '/pictures/icon.png', alt: 'Логотип', className: 'auth-form__brand-logo' })}
+        <span class="auth-form__brand-name">Связь</span>
+      </div>
+
       <h2 class="auth-form__title">${title}</h2>
       <p class="auth-form__subtitle">${subtitle}</p>
 
       <form id="${formId}" class="auth-form__form" novalidate>
         ${fieldsHtml}
+        <div data-general-error-slot>${renderAuthError(generalError, generalErrorHint)}</div>
 
         <div class="auth-form__submit-wrap">
           ${Button({

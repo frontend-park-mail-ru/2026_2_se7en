@@ -1,14 +1,18 @@
 import './DefaultLayout.scss';
+import { BottomTabBar } from '@/components/core/BottomTabBar.ts';
 import { Sidebar } from '@/components/core/Sidebar.js';
 
 /**
- * Базовый лейаут приложения с боковой панелью Sidebar.
+ * Базовый лейаут приложения с боковой панелью Sidebar
+ * и мобильной нижней панелью навигации BottomTabBar.
  */
 export class DefaultLayout {
   private readonly sidebar: Sidebar;
+  private readonly bottomBar: BottomTabBar;
 
   constructor() {
     this.sidebar = new Sidebar();
+    this.bottomBar = new BottomTabBar();
   }
 
   /**
@@ -22,15 +26,72 @@ export class DefaultLayout {
       <div class="layout${modifier ? ` ${modifier}` : ''}">
         ${this.sidebar.render()}
         ${contentHtml}
+        ${this.bottomBar.render()}
       </div>
     `;
   }
 
+  static update(container: HTMLElement, html: string): void {
+    const current = container.querySelector(':scope > .layout');
+    const sidebar = current?.querySelector(':scope > .sidebar');
+    if (!current || !sidebar) {
+      container.innerHTML = html;
+      return;
+    }
+
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const next = template.content.firstElementChild;
+    const nextSidebar = next?.querySelector(':scope > .sidebar');
+    if (!next || !nextSidebar) {
+      container.replaceChildren(template.content);
+      return;
+    }
+
+    current.className = next.className;
+    const nextLinks = nextSidebar.querySelectorAll('.sidebar__nav-item');
+    sidebar.querySelectorAll('.sidebar__nav-item').forEach((link, index) => {
+      const active = nextLinks[index]?.hasAttribute('aria-current') ?? false;
+      link.classList.toggle('sidebar__nav-item_active', active);
+      if (active) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    const avatar = sidebar.querySelector('.sidebar__avatar-letter');
+    if (avatar)
+      avatar.textContent = nextSidebar.querySelector('.sidebar__avatar-letter')?.textContent ?? '';
+
+    const chatPanel = current.querySelector(':scope > .chat-panel');
+    const nextChatPanel = next.querySelector(':scope > .chat-panel');
+    const keepChatPanel = chatPanel && nextChatPanel;
+    if (keepChatPanel) {
+      const previousChildren = [...chatPanel.children];
+      const nextChildren = [...nextChatPanel.children];
+      for (const child of previousChildren) {
+        if (!nextChildren.some((incoming) => incoming.className === child.className))
+          child.remove();
+      }
+      for (const incoming of nextChildren) {
+        const existing = previousChildren.find((child) => child.className === incoming.className);
+        if (!existing) chatPanel.append(incoming);
+        else if (!existing.isEqualNode(incoming)) existing.replaceWith(incoming);
+      }
+      nextChatPanel.remove();
+    }
+
+    for (const node of [...current.childNodes]) {
+      if (node !== sidebar && (!keepChatPanel || node !== chatPanel)) node.remove();
+    }
+    nextSidebar.remove();
+    current.append(...next.childNodes);
+  }
+
   bindEvents(): void {
     this.sidebar.bindEvents();
+    this.bottomBar.bindEvents();
   }
 
   unmount(): void {
     this.sidebar.unbindEvents();
+    this.bottomBar.unbindEvents();
   }
 }

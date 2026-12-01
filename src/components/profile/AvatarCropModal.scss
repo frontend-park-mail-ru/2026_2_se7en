@@ -1,0 +1,96 @@
+// Модалка кадрирования аватара: изображение перетаскивается внутри
+// квадратной области, кружок-маска показывает, как фото обрежется.
+
+.avatar-crop {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(20, 32, 51, 0.4);
+
+  &__dialog {
+    width: 340px;
+    max-width: 100%;
+    padding: 24px;
+    background: #fff;
+    border-radius: 20px;
+  }
+
+  h2 {
+    color: #142033;
+    font-size: 20px;
+    line-height: 26px;
+    font-weight: 700;
+  }
+
+  &__hint {
+    margin-top: 8px;
+    color: #6c7b91;
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  // Квадратная область: картинка лежит под кружком-маской и таскается мышью.
+  &__viewport {
+    position: relative;
+    width: 280px;
+    height: 280px;
+    margin: 16px auto 0;
+    overflow: hidden;
+    background: #f5faff;
+    border-radius: 12px;
+    cursor: grab;
+    touch-action: none;
+
+    &_dragging {
+      cursor: grabbing;
+    }
+  }
+
+  &__image {
+    position: absolute;
+    max-width: none;
+    user-select: none;
+    pointer-events: none;
+  }
+
+  // Кружок: внешняя тень с огромным размытием затемняет всё вне круга.
+  &__circle {
+    position: absolute;
+    inset: 0;
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    border-radius: 999px;
+    box-shadow: 0 0 0 9999px rgba(20, 32, 51, 0.45);
+    pointer-events: none;
+  }
+
+  &__zoom {
+    @include flex;
+    @include flex-align-center;
+    gap: 12px;
+    margin-top: 16px;
+    color: #6c7b91;
+    font-size: 12px;
+
+    input {
+      flex: 1;
+      accent-color: #142033;
+    }
+  }
+
+  &__actions {
+    @include flex;
+    gap: 8px;
+    margin-top: 16px;
+
+    button {
+      flex: 1;
+      height: 40px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 10px;
+    }
+  }
+}

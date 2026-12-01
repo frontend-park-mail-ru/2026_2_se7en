@@ -1,6 +1,7 @@
 import './GroupViews.scss';
 import { Button } from '@/components/core/Button.ts';
 import type { DisplayChat } from '@/api/chats/chats.types.ts';
+import { GROUP_MAX_MEMBERS } from '@/pages/ChatsPage/chats.constants.ts';
 import { Input } from '@/components/core/Input.ts';
 import { PanelSearch } from '@/components/core/PanelSearch.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
@@ -42,13 +43,42 @@ function avatarPicker(
         ${avatar(initials, mode === 'create', false, imageUrl)}
         <span>
           <strong>${mode === 'create' ? 'Добавить фото группы' : 'Изменить фото группы'}</strong>
-          <small>${escapeHtml(fileName || 'Необязательно')}</small>
+          <small ${fileName ? `data-tooltip="${escapeHtml(fileName)}"` : ''}>${escapeHtml(fileName || 'Необязательно')}</small>
         </span>
       </label>
       ${Input({ className: 'group-view__file-input', id, type: 'file', name: 'avatar', unstyled: true, attrs: { accept: 'image/png,image/jpeg,image/webp', 'data-group-avatar': mode, 'aria-describedby': `${id}-error` } })}
       <small id="${id}-error" class="group-view__error" role="status">${escapeHtml(error)}</small>
     </div>
   `;
+}
+
+/** Иконка-галочка выбора участника: отмечена или нет. */
+function checkIcon(selected: boolean): string {
+  return `
+    <img
+      class="group-view__check"
+      src="${asset(selected ? '22ee3.svg' : '44f03.svg')}"
+      alt="${selected ? 'Выбран' : 'Не выбран'}"
+      width="22"
+      height="22"
+    >
+  `;
+}
+
+/** Считает и формирует текст счётчика выбранных участников для панели группы. */
+export function groupSelectionCountText(selectedIds: Set<string>, adding: boolean): string {
+  return adding
+    ? `${selectedIds.size} выбрано`
+    : `${selectedIds.size + 1} из ${GROUP_MAX_MEMBERS} участников`;
+}
+
+/** Переключает отметку выбора в строке участника без полной перерисовки списка. */
+export function updateMemberRowState(row: HTMLElement, selected: boolean): void {
+  row.setAttribute('aria-pressed', String(selected));
+  const icon = row.querySelector('.group-view__check');
+  if (icon) {
+    icon.outerHTML = checkIcon(selected);
+  }
 }
 
 function memberRow(
@@ -69,7 +99,7 @@ function memberRow(
   );
   const memberText = `
     <span class="group-view__member-text">
-      <strong>${escapeHtml(member.name)}</strong>
+      <strong data-tooltip="${escapeHtml(member.name)}">${escapeHtml(member.name)}</strong>
       <small>${escapeHtml(member.status)}</small>
     </span>
   `;
@@ -84,19 +114,7 @@ function memberRow(
       });
   const content = `
       ${memberIdentity}
-      ${
-        options.selectable
-          ? `
-        <img
-          class="group-view__check"
-          src="${asset(options.selected ? '22ee3.svg' : '44f03.svg')}"
-          alt="${options.selected ? 'Выбран' : 'Не выбран'}"
-          width="22"
-          height="22"
-        >
-      `
-          : ''
-      }
+      ${options.selectable ? checkIcon(Boolean(options.selected)) : ''}
       ${!options.selectable && member.role ? `<span class="group-view__role">${member.role === 'creator' ? 'Создатель' : member.role === 'admin' ? 'Администратор' : 'Участник'}</span>` : ''}
       ${
         options.showMenu && member.role !== 'creator'
@@ -138,18 +156,18 @@ export function renderGroupCreateMembers(
     error?: string;
     membersError?: string;
     mode?: 'create' | 'add';
+    channel?: boolean;
   } = {},
 ): string {
-  const count = selectedIds.size + 1;
   const adding = options.mode === 'add';
 
   return `
-    <section class="group-create-panel" aria-label="${adding ? 'Добавление участников группы' : 'Выбор участников группы'}">
+    <section class="group-create-panel" aria-label="${options.channel ? 'Добавление подписчиков канала' : adding ? 'Добавление участников группы' : 'Выбор участников группы'}">
       <header class="group-create-panel__header">
         ${backButton()}
         <h2>${adding ? 'Добавить участников' : 'Новая группа'}</h2>
       </header>
-      <p class="group-create-panel__count">${adding ? `${selectedIds.size} выбрано` : `${count} из 100 участников`}</p>
+      <p class="group-create-panel__count" data-group-selected-count>${groupSelectionCountText(selectedIds, adding)}</p>
       <div class="group-create-panel__members" aria-busy="${Boolean(options.loading)}">
         ${
           options.loading
@@ -167,7 +185,7 @@ export function renderGroupCreateMembers(
       </div>
       <p class="group-create-panel__selection-error group-view__error" role="status">${escapeHtml(options.membersError)}</p>
       <footer class="group-create-panel__footer">
-        <span>${adding ? `${selectedIds.size} выбрано` : `${count} из 100 участников`}</span>
+        <span data-group-selected-count>${groupSelectionCountText(selectedIds, adding)}</span>
         ${Button({ text: adding ? 'Добавить' : 'Продолжить', mode: 'unstyled', attrs: { [adding ? 'data-group-add-submit' : 'data-group-next']: '' } })}
       </footer>
     </section>
@@ -193,7 +211,7 @@ export function renderGroupCreateDetails(
       </header>
       <form class="group-create-panel__form" data-group-create-form novalidate>
         <div class="group-create-panel__details">
-        ${avatarPicker(currentInitials, 'create', form.avatarUrl, form.avatarError, form.avatarFileName)}
+        ${avatarPicker('G', 'create', form.avatarUrl, form.avatarError, form.avatarFileName)}
         <label class="group-view__field" for="create-group-name">
           <span>Название группы</span>
           ${Input({ id: 'create-group-name', name: 'group-name', placeholder: 'Название группы', value: form.name, unstyled: true, attrs: { maxlength: '100', autocomplete: 'off', 'aria-invalid': String(Boolean(form.nameError)), 'aria-describedby': 'create-group-name-error', required: '' } })}
@@ -213,6 +231,7 @@ export function renderGroupCreateDetails(
             id: 'me',
             name: 'Вы',
             initials: currentInitials,
+            avatarUrl: user.getAvatarUrl() || undefined,
             status: 'Создатель и администратор',
           })}
           ${selectedMembers.map((member) => memberRow({ ...member, status: 'Участник' })).join('')}
@@ -224,6 +243,26 @@ export function renderGroupCreateDetails(
         </footer>
       </form>
     </section>
+  `;
+}
+
+export function renderMemberRemoveConfirm(
+  member?: { id: string; name: string },
+  chatType: 'group' | 'channel' = 'group',
+): string {
+  if (!member) return '';
+  const from = chatType === 'channel' ? 'из канала' : 'из группы';
+  return `
+    <div class="group-view__modal-backdrop">
+      <div class="group-view__modal" role="dialog" aria-modal="true" aria-labelledby="remove-member-title">
+        <h3 id="remove-member-title">Удалить участника?</h3>
+        <p>${escapeHtml(member.name)} будет удалён ${from}.</p>
+        <div class="group-view__modal-actions">
+          ${Button({ text: 'Отмена', mode: 'unstyled', attrs: { 'data-member-remove-cancel': '' } })}
+          ${Button({ text: 'Удалить', mode: 'unstyled', className: 'group-view__modal-danger', attrs: { 'data-member-remove-confirm': member.id } })}
+        </div>
+      </div>
+    </div>
   `;
 }
 
@@ -244,7 +283,7 @@ export function renderGroupInfo(
         <div class="group-view__summary">
           ${avatar(chat.initials, false, false, chat.icon_url ?? undefined)}
           <span>
-            <strong>${escapeHtml(chat.name)}</strong>
+            <strong data-tooltip="${escapeHtml(chat.name)}">${escapeHtml(chat.name)}</strong>
             <small>${chat.members_count ?? members.length} из 100 участников</small>
           </span>
         </div>
@@ -261,12 +300,32 @@ export function renderGroupInfo(
           ${PanelSearch({ label: 'Поиск участников', placeholder: 'Поиск участников', disabled: true })}
         </div>
         <div class="group-view__members" aria-busy="${Boolean(options.loading)}">
-          ${options.loading ? '<p class="group-view__empty" role="status">Загрузка участников…</p>' : options.error ? `<div class="group-view__empty" role="alert"><p>${escapeHtml(options.error)}</p>${Button({ text: 'Повторить', mode: 'unstyled', attrs: { 'data-group-retry': '' } })}</div>` : members.length ? members.map((member) => memberRow(member)).join('') : '<p class="group-view__empty">В группе пока нет участников</p>'}
+          ${
+            options.loading
+              ? '<p class="group-view__empty" role="status">Загрузка участников…</p>'
+              : options.error
+                ? `<div class="group-view__empty" role="alert"><p>${escapeHtml(options.error)}</p>${Button({ text: 'Повторить', mode: 'unstyled', attrs: { 'data-group-retry': '' } })}</div>`
+                : members.length
+                  ? members
+                      .map((member) =>
+                        memberRow(member, {
+                          showMenu: Boolean(
+                            options.canManageRoles ||
+                            (options.canManage && member.role === 'member'),
+                          ),
+                          canManageRoles: options.canManageRoles,
+                          menuOpen: options.openMemberMenuId === member.id,
+                        }),
+                      )
+                      .join('')
+                  : '<p class="group-view__empty">В группе пока нет участников</p>'
+          }
         </div>
       </div>
       <footer class="group-view__footer group-view__footer_info">
         ${Button({ text: `<img src="${asset('1df05.svg')}" alt="" width="19" height="19"> Выйти из группы`, mode: 'unstyled', attrs: { 'data-group-leave': '' } })}
       </footer>
+      ${renderMemberRemoveConfirm(members.find((member) => member.id === options.removeMemberId))}
       ${
         options.leaveConfirmOpen
           ? `
@@ -325,31 +384,17 @@ export function renderGroupEdit(
           ${PanelSearch({ label: 'Поиск участников', placeholder: 'Поиск участников', disabled: true })}
         </div>
         <div class="group-view__members" aria-busy="${Boolean(options.loading)}">
-          ${options.loading ? '<p class="group-view__empty" role="status">Загрузка участников…</p>' : options.error ? `<div class="group-view__empty" role="alert"><p>${escapeHtml(options.error)}</p>${Button({ text: 'Повторить', mode: 'unstyled', attrs: { 'data-group-retry': '' } })}</div>` : members.length ? members.map((member) => memberRow(member, { showMenu: true, canManageRoles: options.canManageRoles, menuOpen: options.openMemberMenuId === member.id })).join('') : '<p class="group-view__empty">Участники пока не загружены</p>'}
+          ${options.loading ? '<p class="group-view__empty" role="status">Загрузка участников…</p>' : options.error ? `<div class="group-view__empty" role="alert"><p>${escapeHtml(options.error)}</p>${Button({ text: 'Повторить', mode: 'unstyled', attrs: { 'data-group-retry': '' } })}</div>` : members.length ? members.map((member) => memberRow(member, { showMenu: Boolean(options.canManageRoles || (options.canManage && member.role === 'member')), canManageRoles: options.canManageRoles, menuOpen: options.openMemberMenuId === member.id })).join('') : '<p class="group-view__empty">Участники пока не загружены</p>'}
         </div>
         <p class="group-view__error" role="status">${escapeHtml(form.membersError || form.submitError)}</p>
       </div>
       <footer class="group-view__footer group-view__footer_edit">
+        ${options.canDeleteGroup ? Button({ text: 'Удалить группу', mode: 'unstyled', className: 'group-view__delete', disabled: form.submitting, attrs: { 'data-dialog-delete': '' } }) : ''}
         ${Button({ text: 'Отмена', mode: 'unstyled', attrs: { 'data-group-cancel': '' } })}
         ${Button({ text: form.submitting ? 'Сохранение…' : 'Сохранить', type: 'submit', mode: 'unstyled', disabled: form.submitting, attrs: { 'data-group-save': '' } })}
       </footer>
       </form>
-      ${
-        memberToRemove
-          ? `
-        <div class="group-view__modal-backdrop">
-          <div class="group-view__modal" role="dialog" aria-modal="true" aria-labelledby="remove-member-title">
-            <h3 id="remove-member-title">Удалить участника?</h3>
-            <p>${escapeHtml(memberToRemove.name)} будет удалён из группы.</p>
-            <div class="group-view__modal-actions">
-              ${Button({ text: 'Отмена', mode: 'unstyled', attrs: { 'data-member-remove-cancel': '' } })}
-              ${Button({ text: 'Удалить', mode: 'unstyled', className: 'group-view__modal-danger', attrs: { 'data-member-remove-confirm': memberToRemove.id } })}
-            </div>
-          </div>
-        </div>
-      `
-          : ''
-      }
+      ${renderMemberRemoveConfirm(memberToRemove)}
     </section>
   `;
 }

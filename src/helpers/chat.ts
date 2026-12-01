@@ -7,7 +7,6 @@ export function formatMessageTime(messageDate: Date | null): string {
   if (!messageDate || Number.isNaN(messageDate.getTime())) {
     return '';
   }
-
   const now = new Date();
 
   const isSameDay = (left: Date, right: Date): boolean =>
@@ -52,6 +51,29 @@ export function formatMessageTime(messageDate: Date | null): string {
   });
 }
 
+/** Форматирует разделитель дня в истории переписки. */
+export function formatMessageDate(messageDate: Date | null): string {
+  if (!messageDate || Number.isNaN(messageDate.getTime())) return '';
+
+  const today = new Date();
+  const isSameDay = (left: Date, right: Date): boolean =>
+    left.getFullYear() === right.getFullYear() &&
+    left.getMonth() === right.getMonth() &&
+    left.getDate() === right.getDate();
+
+  if (isSameDay(messageDate, today)) return 'Сегодня';
+
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (isSameDay(messageDate, yesterday)) return 'Вчера';
+
+  return messageDate.toLocaleDateString('ru-RU', {
+    day: '2-digit',
+    month: 'long',
+    ...(messageDate.getFullYear() !== today.getFullYear() ? { year: 'numeric' as const } : {}),
+  });
+}
+
 /** Возвращает инициалы из первых двух слов имени. */
 export function getChatInitials(name: string): string {
   return name
@@ -62,6 +84,21 @@ export function getChatInitials(name: string): string {
     .map((part) => part[0] ?? '')
     .join('')
     .toUpperCase();
+}
+
+/** Форматирует счётчик просмотров публикации: 1 200 → «1,2 тыс.». */
+export function formatViewsCount(views: number): string {
+  if (views >= 1_000_000) {
+    const millions = Math.round(views / 100_000) / 10;
+    return `${String(millions).replace('.', ',')} млн`;
+  }
+
+  if (views >= 1000) {
+    const thousands = views >= 100_000 ? Math.round(views / 1000) : Math.round(views / 100) / 10;
+    return `${String(thousands).replace('.', ',')} тыс.`;
+  }
+
+  return String(views);
 }
 
 /**

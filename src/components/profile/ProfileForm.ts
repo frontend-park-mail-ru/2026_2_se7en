@@ -87,6 +87,16 @@ export function ProfileForm({
                   })
             }
             ${passwordToggle}
+            ${
+              field.copy && !field.multiline
+                ? Button({
+                    text: 'Скопировать',
+                    mode: 'secondary',
+                    className: 'profile-field__copy',
+                    attrs: { 'data-copy-value': field.value || '' },
+                  })
+                : ''
+            }
           </div>
           <div data-field-error>${renderFieldError(field.error || '', 'profile-field__error')}</div>
         </div>

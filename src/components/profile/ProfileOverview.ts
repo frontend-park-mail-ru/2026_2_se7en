@@ -1,4 +1,5 @@
 import './ProfileOverview.scss';
+import { Button } from '@/components/core/Button';
 import { PROFILE_TEXTS } from '@/constants/Profile';
 import { escapeHtml } from '@/helpers/EscapeHtml';
 import type { ProfileData, PublicProfileData } from '@/api/profile/profile.types';
@@ -50,7 +51,16 @@ export function ProfileOverview(
           ${avatarUrl ? `<img src="${escapeHtml(avatarUrl)}" alt="" data-profile-avatar>` : ''}
         </div>
         <h2 class="profile-overview__name">${escapeHtml(displayName)}</h2>
-        ${profile.nickname ? `<p class="profile-overview__nickname">@${escapeHtml(profile.nickname)}</p>` : ''}
+        ${
+          profile.nickname
+            ? `
+        <div class="profile-overview__nickname-row">
+          <p class="profile-overview__nickname">@${escapeHtml(profile.nickname)}</p>
+          ${Button({ text: 'Скопировать', mode: 'secondary', className: 'profile-overview__copy', attrs: { 'data-copy-value': profile.nickname } })}
+        </div>
+      `
+            : ''
+        }
         ${isOwnProfile ? '' : '<div class="profile-overview__actions" data-profile-contact-actions></div>'}
         <section class="profile-overview__section" aria-labelledby="profile-public-title">
           <h3 id="profile-public-title" class="profile-overview__heading">Публичная информация</h3>

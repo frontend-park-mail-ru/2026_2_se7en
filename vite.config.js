@@ -1,3 +1,4 @@
+import { babel } from '@rollup/plugin-babel';
 import { compression } from 'vite-plugin-compression2';
 import { fileURLToPath } from 'node:url';
 import { imagetools } from 'vite-imagetools';
@@ -13,6 +14,14 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [
+      {
+        ...babel({
+          babelHelpers: 'bundled',
+          extensions: ['.js', '.ts'],
+          include: 'src/**/*',
+        }),
+        enforce: 'post',
+      },
       imagetools({
         defaultDirectives: (url) => {
           if (url.searchParams.has('convert')) {
@@ -59,7 +68,6 @@ export default defineConfig(({ mode }) => {
       port: 3000,
       open: true,
       proxy: {
-        '/uploads': { target: backendUrl, changeOrigin: true },
         '/api/v1': {
           target: backendUrl,
           changeOrigin: true,

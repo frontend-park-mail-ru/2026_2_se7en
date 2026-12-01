@@ -1,5 +1,9 @@
 export type ChatType = 'dialog' | 'group' | 'channel';
 export type MessageType = 'text' | 'sticker';
+export type MessageDeleteScope = 'me' | 'everyone';
+
+/** Кто может публиковать записи в канале. */
+export type ChannelPublishPolicy = 'creator' | 'subscribers';
 
 /**
  * Предварительный просмотр последнего сообщения.
@@ -42,9 +46,9 @@ export interface ChatsResponse {
  */
 export interface GetChatsParams {
   limit?: number;
-  offset?: number;
   after_time?: string;
   after_id?: string;
+  q?: string;
   type?: ChatType;
 }
 
@@ -77,15 +81,38 @@ export interface ChatMessage {
   id: string;
   user_id: string;
   chat_id: string;
+  chat_name?: string;
+  reply_to?: ChatMessageReply | null;
+  sticker_id?: string | null;
   content?: string | null;
   type: MessageType;
+  is_edited: boolean;
   is_read: boolean;
+  is_deleted: boolean;
+  deleted_for_me: boolean;
+  views_count?: number;
   created_at: string;
   updated_at: string;
 }
 
+export interface ChatMessageReply {
+  id: string;
+  user_id?: string;
+  nickname?: string;
+  content?: string | null;
+  is_deleted?: boolean;
+}
+
 export interface ListMessagesResponse {
   items: ChatMessage[];
+  first_unread_id?: string;
+  has_more?: boolean;
+}
+
+export interface MessageCursor {
+  before?: string;
+  after?: string;
+  from_unread?: boolean;
 }
 
 export interface CreateGroupRequest {
@@ -109,6 +136,13 @@ export interface DisplayChat extends Chat {
   time: string;
   lastMessage: string;
   unreadCount: number;
+  isSubscribed?: boolean;
+  isMuted?: boolean;
+  isPublic?: boolean;
+  publishPolicy?: ChannelPublishPolicy;
+  commentsEnabled?: boolean;
+  isCreator?: boolean;
+  link?: string;
 }
 
 /**
@@ -120,4 +154,23 @@ export interface Message {
   isOutgoing: boolean;
   isRead?: boolean;
   time: string;
+  author?: {
+    id?: string;
+    name: string;
+    avatarUrl?: string;
+    initials?: string;
+  };
+  replyTo?: {
+    id: string;
+    authorName: string;
+    text: string;
+  };
+  dateLabel?: string;
+  canEdit?: boolean;
+  canDelete?: boolean;
+  canCopy?: boolean;
+  isDeleted?: boolean;
+  deletedScope?: MessageDeleteScope;
+  isEdited?: boolean;
+  viewsLabel?: string;
 }

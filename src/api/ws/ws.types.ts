@@ -33,6 +33,8 @@ export type WsServerEventType =
   | 'typing.stopped'
   | 'message.created'
   | 'message.read'
+  | 'message.updated'
+  | 'message.deleted'
   | 'error';
 
 /**
@@ -55,11 +57,19 @@ export interface WsMessage {
   id: string;
   user_id: string;
   chat_id: string;
-  reply_to_message_id?: string | null;
+  reply_to?: {
+    id: string;
+    user_id?: string;
+    nickname?: string;
+    content?: string | null;
+    is_deleted?: boolean;
+  } | null;
   sticker_id?: string | null;
   content?: string | null;
   is_edited: boolean;
   is_read: boolean;
+  is_deleted: boolean;
+  deleted_for_me: boolean;
   type: 'text' | 'sticker';
   created_at: string;
   updated_at: string;

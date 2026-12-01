@@ -12,10 +12,13 @@ import type {
   GetChatsParams,
   ListMembersResponse,
   ListMessagesResponse,
+  MessageCursor,
+  MessageDeleteScope,
   UpdateGroupRequest,
 } from '@/api/chats/chats.types.ts';
 import {
   GET_CHATS_URL,
+  SEARCH_MESSAGES_URL,
   chatMembersUrl,
   chatMessagesUrl,
   chatUrl,
@@ -39,18 +42,66 @@ export class ChatsApi extends ServerApi {
     return this._request<ChatDetailResponse>(chatUrl(id));
   }
 
-  static getMessages(id: string, before?: string): Promise<ApiResult<ListMessagesResponse>> {
-    const query = new URLSearchParams({ limit: '50' });
-    if (before) query.set('before', before);
+  static getMessages(
+    id: string,
+    before?: string | MessageCursor,
+    search?: string,
+  ): Promise<ApiResult<ListMessagesResponse>> {
+    const cursor = typeof before === 'string' ? { before } : before;
+    const query = joinSearchParams({ limit: 50, ...cursor, q: search });
 
-    return this._request<ListMessagesResponse>(`${chatMessagesUrl(id)}?${query.toString()}`);
+    return this._request<ListMessagesResponse>(`${chatMessagesUrl(id)}?${query}`);
   }
 
-  static sendMessage(id: string, content: string): Promise<ApiResult<ChatMessage>> {
+  static searchMessages(
+    query: string,
+    limit: number,
+    before?: string,
+  ): Promise<ApiResult<ListMessagesResponse>> {
+    const params = new URLSearchParams({ q: query, limit: String(limit) });
+    if (before) params.set('before', before);
+    return this._request<ListMessagesResponse>(`${SEARCH_MESSAGES_URL}?${params}`);
+  }
+
+  static sendMessage(
+    id: string,
+    content: string,
+    replyToMessageId?: string,
+  ): Promise<ApiResult<ChatMessage>> {
     return this._request<ChatMessage>(chatMessagesUrl(id), {
       method: 'POST',
-      body: { content, type: 'text' },
+      body: {
+        content,
+        type: 'text',
+        ...(replyToMessageId ? { reply_to_message_id: replyToMessageId } : {}),
+      },
     });
+  }
+
+  static updateMessage(
+    chatId: string,
+    messageId: string,
+    content: string,
+  ): Promise<ApiResult<ChatMessage>> {
+    return this._request<ChatMessage>(
+      `${chatMessagesUrl(chatId)}/${encodeURIComponent(messageId)}`,
+      {
+        method: 'PATCH',
+        body: { content },
+      },
+    );
+  }
+
+  static deleteMessage(
+    chatId: string,
+    messageId: string,
+    scope: MessageDeleteScope,
+  ): Promise<ApiResult<ChatMessage>> {
+    const query = new URLSearchParams({ scope });
+    return this._request<ChatMessage>(
+      `${chatMessagesUrl(chatId)}/${encodeURIComponent(messageId)}?${query}`,
+      { method: 'DELETE' },
+    );
   }
 
   static getMembers(id: string): Promise<ApiResult<ListMembersResponse>> {

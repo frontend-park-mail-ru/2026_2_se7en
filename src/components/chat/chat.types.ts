@@ -1,25 +1,62 @@
-import type { Message } from '@/api/chats/chats.types.ts';
+import type { PaginationState } from '@/helpers/PagedWindow.ts';
+import type { ChannelPublishPolicy, Message, MessageDeleteScope } from '@/api/chats/chats.types.ts';
+
+/** Роль пользователя в канале. */
+export type ChannelRole = 'creator' | 'subscriber' | 'guest';
+
+export interface MessageEditView {
+  draft?: string;
+  error?: string;
+}
+
+export interface MessageDeleteView {
+  confirmOpen?: boolean;
+  confirmId?: string | number;
+  deleteForEveryone?: boolean;
+  canDeleteForEveryone?: boolean;
+  error?: string;
+  scope?: MessageDeleteScope;
+}
+
+export interface MessageReplyView {
+  id: string;
+  authorName: string;
+  text: string;
+}
 
 /** Настройки отображения области диалога. */
 export interface ChatAreaOptions {
+  searchQuery?: string;
+  searchMessageId?: string;
+  moreSearchResults?: boolean;
   messages?: Message[];
   messagesLoading?: boolean;
   messagesError?: string;
   sendError?: string;
   sending?: boolean;
   draft?: string;
+  replyingTo?: MessageReplyView;
   dateLabel?: string;
-  hasMoreMessages?: boolean;
+  messagePagination?: PaginationState;
+  firstUnreadId?: string;
   typingLabel?: string;
   peerUserId?: string;
   canEditGroup?: boolean;
   canDeleteGroup?: boolean;
   menuOpen?: boolean;
   deleteConfirmOpen?: boolean;
+  deleteError?: string;
+  messageMenuId?: string | number;
+  editingMessageId?: string | number;
+  messageEdit?: MessageEditView;
+  messageDelete?: MessageDeleteView;
+  messageActionPending?: boolean;
+  replyTargetId?: string;
+  channelRole?: ChannelRole;
 }
 
 /** Доступные фильтры списка чатов. */
-export type ChatFilter = 'all' | 'unread' | 'dialog' | 'group';
+export type ChatFilter = 'all' | 'unread' | 'dialog' | 'group' | 'channel';
 
 export interface ContactPreview {
   id: string;
@@ -38,6 +75,7 @@ export interface ContactPickerView {
 export interface GroupMemberView {
   id: string;
   name: string;
+  nickname?: string;
   initials: string;
   avatarUrl?: string;
   status: string;
@@ -64,5 +102,21 @@ export interface GroupMembersView {
   removeMemberId?: string | null;
   canManage?: boolean;
   canManageRoles?: boolean;
+  canDeleteGroup?: boolean;
   leaveConfirmOpen?: boolean;
+}
+
+/** Состояние формы создания/редактирования канала. */
+export interface ChannelFormView {
+  name?: string;
+  description?: string;
+  isPublic?: boolean;
+  publishPolicy?: ChannelPublishPolicy;
+  commentsEnabled?: boolean;
+  avatarUrl?: string;
+  avatarFileName?: string;
+  avatarError?: string;
+  nameError?: string;
+  submitError?: string;
+  submitting?: boolean;
 }

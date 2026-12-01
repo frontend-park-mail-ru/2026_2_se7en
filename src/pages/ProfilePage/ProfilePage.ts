@@ -1,11 +1,14 @@
 import './ProfilePage.scss';
+import { AvatarCropModal } from '@/components/profile/AvatarCropModal';
 import { DefaultLayout } from '@/layouts/DefaultLayout';
 import { Page } from '@/pages/Page';
 import { ProfileContent } from '@/components/profile/ProfileContent';
 import type { ProfileField } from '@/api/profile/profile.types';
 import type { ProfileTab } from '@/components/profile/profile.types';
 import { ROUTES } from '@/constants/Routes';
+import { bindCopyValue } from '@/helpers/CopyValue';
 import { bindPasswordToggles } from '@/helpers/PasswordToggle';
+import { cropAvatarFile } from '@/helpers/ImageCrop';
 import { eventBus } from '@/helpers/EventBus';
 import { renderFieldError } from '@/helpers/FieldError';
 import { renderProfileFormError } from '@/components/profile/ProfileForm';
@@ -35,11 +38,26 @@ export class ProfilePage extends Page {
   private readonly layout = new DefaultLayout();
   private readonly model = new ProfilePageModel();
 
+  /** Выбранная для аватара картинка до подтверждения кадрирования. */
+  private avatarCrop: {
+    src: string;
+    fileName: string;
+    scale: number;
+    offsetX: number;
+    offsetY: number;
+  } | null = null;
+
   constructor() {
     super();
 
-    this.setSubscribers([this.model.activeTab, this.model.profile, this.model.errorMessage], () =>
-      this.update(),
+    this.setSubscribers(
+      [
+        this.model.activeTab,
+        this.model.profile,
+        this.model.errorMessage,
+        this.model.isAvatarUploading,
+      ],
+      () => this.update(),
     );
     this.setSubscribers([this.model.fieldErrors], () => this.updateFieldErrors());
     this.setSubscribers([this.model.formError], () => this.updateFormError());
@@ -47,8 +65,9 @@ export class ProfilePage extends Page {
   }
 
   render(): string {
+    const avatarCropHtml = this.avatarCrop ? AvatarCropModal({ src: this.avatarCrop.src }) : '';
     return this.layout.render(
-      ProfileContent({
+      `${ProfileContent({
         profile: this.model.profile.value,
         activeTab: this.model.activeTab.value,
         formValues: this.model.formValues,
@@ -57,7 +76,7 @@ export class ProfilePage extends Page {
         formError: this.model.formError.value,
         errorMessage: this.model.errorMessage.value,
         isAvatarUploading: this.model.isAvatarUploading.value,
-      }),
+      })}${avatarCropHtml}`,
     );
   }
 
@@ -85,6 +104,12 @@ export class ProfilePage extends Page {
     this.container?.querySelector('[data-profile-retry]')?.addEventListener('click', () => {
       void this.model.loadProfile();
     });
+
+    this.container?.querySelector('[data-profile-menu-back]')?.addEventListener('click', () => {
+      void router.goTo(ROUTES.HOME);
+    });
+
+    bindCopyValue(this.container);
 
     const form = document.getElementById(PROFILE_FORM_ID);
     form?.addEventListener('submit', (event: SubmitEvent) => {
@@ -124,12 +149,157 @@ export class ProfilePage extends Page {
         return;
       }
 
-      void this.model.uploadAvatar(file);
+      this.avatarCrop = {
+        src: URL.createObjectURL(file),
+        fileName: file.name,
+        scale: 1,
+        offsetX: 0,
+        offsetY: 0,
+      };
+      this.update();
     });
+
+    if (this.avatarCrop) {
+      this.bindAvatarCropEvents();
+    }
 
     if (this.container) {
       bindPasswordToggles(this.container);
     }
+  }
+
+  /** Поведение модалки кадрирования: перетаскивание, зум, подтверждение. */
+  private bindAvatarCropEvents(): void {
+    const viewport = this.container?.querySelector<HTMLElement>('[data-avatar-crop-viewport]');
+    const image = this.container?.querySelector<HTMLImageElement>('.avatar-crop__image');
+    const zoomInput = this.container?.querySelector<HTMLInputElement>('[data-avatar-crop-zoom]');
+    if (!viewport || !image || !zoomInput || !this.avatarCrop) return;
+
+    const viewSize = viewport.clientWidth;
+
+    /** Масштаб «обложки» считается по загруженной картинке, поэтому только после load. */
+    const getCoverScale = (): number => {
+      if (!image.naturalWidth || !image.naturalHeight) return 1;
+      return Math.max(viewSize / image.naturalWidth, viewSize / image.naturalHeight);
+    };
+
+    const clampOffsets = (scale: number, offsetX: number, offsetY: number) => {
+      const displayWidth = image.naturalWidth * scale;
+      const displayHeight = image.naturalHeight * scale;
+      return {
+        offsetX: Math.min(0, Math.max(viewSize - displayWidth, offsetX)),
+        offsetY: Math.min(0, Math.max(viewSize - displayHeight, offsetY)),
+      };
+    };
+
+    const applyFrame = () => {
+      if (!this.avatarCrop) return;
+      image.style.width = `${image.naturalWidth * this.avatarCrop.scale}px`;
+      image.style.height = `${image.naturalHeight * this.avatarCrop.scale}px`;
+      image.style.left = `${this.avatarCrop.offsetX}px`;
+      image.style.top = `${this.avatarCrop.offsetY}px`;
+    };
+
+    const centerFrame = () => {
+      if (!this.avatarCrop) return;
+      const centered = clampOffsets(
+        this.avatarCrop.scale,
+        (viewSize - image.naturalWidth * this.avatarCrop.scale) / 2,
+        (viewSize - image.naturalHeight * this.avatarCrop.scale) / 2,
+      );
+      this.avatarCrop.offsetX = centered.offsetX;
+      this.avatarCrop.offsetY = centered.offsetY;
+      applyFrame();
+    };
+
+    const initFrame = () => {
+      if (!this.avatarCrop) return;
+      this.avatarCrop.scale = getCoverScale();
+      centerFrame();
+    };
+
+    if (image.complete && image.naturalWidth) {
+      initFrame();
+    } else {
+      image.addEventListener('load', initFrame, { once: true });
+    }
+
+    let dragStart: { pointerX: number; pointerY: number; offsetX: number; offsetY: number } | null =
+      null;
+
+    viewport.addEventListener('pointerdown', (event) => {
+      if (!this.avatarCrop) return;
+      dragStart = {
+        pointerX: event.clientX,
+        pointerY: event.clientY,
+        offsetX: this.avatarCrop.offsetX,
+        offsetY: this.avatarCrop.offsetY,
+      };
+      viewport.classList.add('avatar-crop__viewport_dragging');
+      viewport.setPointerCapture(event.pointerId);
+    });
+
+    viewport.addEventListener('pointermove', (event) => {
+      if (!dragStart || !this.avatarCrop) return;
+      const next = clampOffsets(
+        this.avatarCrop.scale,
+        dragStart.offsetX + (event.clientX - dragStart.pointerX),
+        dragStart.offsetY + (event.clientY - dragStart.pointerY),
+      );
+      this.avatarCrop.offsetX = next.offsetX;
+      this.avatarCrop.offsetY = next.offsetY;
+      applyFrame();
+    });
+
+    const stopDrag = () => {
+      dragStart = null;
+      viewport.classList.remove('avatar-crop__viewport_dragging');
+    };
+    viewport.addEventListener('pointerup', stopDrag);
+    viewport.addEventListener('pointercancel', stopDrag);
+
+    zoomInput.addEventListener('input', () => {
+      if (!this.avatarCrop) return;
+      const newScale = getCoverScale() * (Number(zoomInput.value) / 100);
+      const ratio = newScale / this.avatarCrop.scale;
+      const anchored = clampOffsets(
+        newScale,
+        viewSize / 2 - (viewSize / 2 - this.avatarCrop.offsetX) * ratio,
+        viewSize / 2 - (viewSize / 2 - this.avatarCrop.offsetY) * ratio,
+      );
+      this.avatarCrop.scale = newScale;
+      this.avatarCrop.offsetX = anchored.offsetX;
+      this.avatarCrop.offsetY = anchored.offsetY;
+      applyFrame();
+    });
+
+    this.container?.querySelectorAll('[data-avatar-crop-cancel]').forEach((button) => {
+      button.addEventListener('click', () => this.closeAvatarCrop());
+    });
+
+    this.container?.querySelector('[data-avatar-crop-confirm]')?.addEventListener('click', () => {
+      if (!this.avatarCrop) return;
+      const crop = this.avatarCrop;
+      void cropAvatarFile(image, viewSize, crop, crop.fileName)
+        .then((file) => {
+          this.closeAvatarCrop();
+          void this.model.uploadAvatar(file);
+        })
+        .catch(() => {
+          eventBus.emit('snackbar:show', {
+            text: 'Не удалось обработать изображение. Попробуйте другой файл.',
+            type: 'error',
+          });
+        });
+    });
+  }
+
+  private closeAvatarCrop(): void {
+    if (this.avatarCrop) {
+      URL.revokeObjectURL(this.avatarCrop.src);
+    }
+    this.avatarCrop = null;
+    this.update();
   }
 
   private readonly handlePopState = (): void => {
@@ -188,7 +358,7 @@ export class ProfilePage extends Page {
 
   private update(): void {
     if (!this.container) return;
-    this.container.innerHTML = this.render();
+    this.replaceContent(this.render());
     this.bindEvents();
   }
 

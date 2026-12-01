@@ -108,13 +108,27 @@
   }
 
   &__avatar {
+    position: relative;
     @include flex-center;
     @include size(2.5rem);
+    flex: 0 0 2.5rem;
+    overflow: hidden;
     border-radius: $radius-full;
     background-color: $blue-100;
     color: $gray-900;
     font-size: 0.75rem;
     line-height: 1rem;
+
+    img {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      border-radius: 50%;
+    }
   }
 
   &__online {
@@ -208,6 +222,7 @@
     margin: 0.25rem 0 0.75rem;
   }
   a {
+    @include truncate;
     display: block;
     padding: 0.5rem 0;
     font-size: 0.875rem;

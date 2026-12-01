@@ -7,4 +7,7 @@ export type ChatsView =
   | 'group-details'
   | 'group-add-members'
   | 'group-info'
-  | 'group-edit';
+  | 'group-edit'
+  | 'channel-create'
+  | 'channel-edit'
+  | 'channel-info';

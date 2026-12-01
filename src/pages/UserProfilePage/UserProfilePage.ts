@@ -8,6 +8,7 @@ import { ProfileOverview } from '@/components/profile/ProfileOverview';
 import { ROUTES } from '@/constants/Routes';
 import { USING_MOCK } from '@/api/api.constants';
 import { UserProfilePageModel } from './UserProfilePage.model';
+import { bindCopyValue } from '@/helpers/CopyValue';
 import { escapeHtml } from '@/helpers/EscapeHtml';
 import { router } from '@/helpers/Router';
 import { user } from '@/store/User';
@@ -57,6 +58,7 @@ export class UserProfilePage extends Page {
 
   bindEvents(): void {
     this.layout.bindEvents();
+    bindCopyValue(this.container);
     this.container
       ?.querySelector('[data-user-profile-retry]')
       ?.addEventListener('click', this.loadProfile);
@@ -73,8 +75,9 @@ export class UserProfilePage extends Page {
       pseudonym,
       displayName:
         [profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.nickname,
-      addContact: (pseudonym) => ContactsApi.addContact(profile.nickname, pseudonym),
-      removeContact: () => ContactsApi.removeContact(profile.id),
+      addContact: (pseudonym) =>
+        ContactsApi.createContact({ nickname: profile.nickname, pseudonym }),
+      removeContact: () => ContactsApi.deleteContact({ contact_user_id: profile.id }),
     });
     this.contactActions.mount(slot);
   }
@@ -98,7 +101,7 @@ export class UserProfilePage extends Page {
     if (!this.container) return;
     this.contactActions?.destroy();
     this.contactActions = null;
-    this.container.innerHTML = this.render();
+    this.replaceContent(this.render());
     this.bindEvents();
   }
 
