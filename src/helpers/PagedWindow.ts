@@ -13,7 +13,7 @@ interface Page<T, Cursor> {
 export interface PaginationState {
   previous: boolean;
   next: boolean;
-  pending: PageRequest | null;
+  pending: PageRequest | 'latest' | null;
   error: PageRequest | null;
 }
 
@@ -42,6 +42,24 @@ export class PagedWindow<T extends { id: string }, Cursor> {
     this.version += 1;
     this.pages = [];
     this.cursors = [cursor];
+    this.first = 0;
+    this.publish(null);
+  }
+
+  /** Заменяет окно первой страницей после успешной загрузки. */
+  async loadLatest(): Promise<ApiError | void> {
+    const state = this.state.value;
+    const version = ++this.version;
+    this.state.value = { ...state, pending: 'latest', error: null };
+    const page = await this.fetchPage(null);
+    if (version !== this.version) return;
+    if (page instanceof ApiError) {
+      this.state.value = { ...state, pending: null };
+      return page;
+    }
+
+    this.pages = [page];
+    this.cursors = [null];
     this.first = 0;
     this.publish(null);
   }

@@ -30,7 +30,7 @@ export class ChatArea {
   bindHistory(
     container: HTMLElement,
     markRead: (id: string) => void,
-    loadLatest: () => Promise<void>,
+    loadLatest: () => Promise<boolean>,
     markViews?: (ids: string[]) => void,
   ): void {
     this.disconnectHistory();
@@ -96,8 +96,7 @@ export class ChatArea {
 
     history.onscroll = onScroll;
     latest.onclick = async () => {
-      await loadLatest();
-      this.scrollToLatest(container, history.dataset.scrollKey);
+      if (await loadLatest()) this.scrollToLatest(container, history.dataset.scrollKey);
     };
     onScroll();
   }
@@ -448,7 +447,7 @@ export class ChatArea {
         <div class="chat-area__history-wrap">
           <div class="chat-area__history" aria-busy="${Boolean(options.messagesLoading || pagination?.pending)}" data-message-history data-scroll-key="${escapeHtml(chat.id ?? '')}" data-first-unread-id="${escapeHtml(options.firstUnreadId ?? '')}" data-has-newer="${Boolean(pagination?.previous)}">
           ${
-            options.messagesLoading
+            options.messagesLoading && !hasMessages
               ? ''
               : options.messagesError
                 ? `<div class="chat-area__history-status" role="alert"><p>${escapeHtml(options.messagesError)}</p>${Button({ text: 'Повторить', mode: 'unstyled', attrs: { [query ? 'data-message-search-retry' : 'data-messages-retry']: '' } })}</div>`

@@ -413,8 +413,7 @@ export class ContactsPage extends Page {
         this.messageDraft = '';
         this.messageActions.clearReplyTarget();
         this.update();
-        await this.chatModel.loadLatestMessages();
-        if (this.container) {
+        if ((await this.chatModel.loadLatestMessages()) && this.container) {
           this.chatArea.scrollToLatest(this.container, message.chat_id);
         }
       });

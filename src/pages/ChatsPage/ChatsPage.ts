@@ -1812,8 +1812,7 @@ export class ChatsPage extends Page {
           this.messageDraft = '';
           this.messageActions.clearReplyTarget();
           this.update();
-          await this.model.loadLatestMessages();
-          if (this.container) {
+          if ((await this.model.loadLatestMessages()) && this.container) {
             this.chatArea.scrollToLatest(this.container, message.chat_id);
           }
         });

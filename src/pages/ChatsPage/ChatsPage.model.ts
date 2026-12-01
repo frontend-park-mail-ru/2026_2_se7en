@@ -408,13 +408,24 @@ export class ChatsPageModel {
     this.messagePagination.reset(fromUnread ? { from_unread: true } : null);
     if (this.messages.value.length) this.messages.value = [];
   }
-  async loadLatestMessages(): Promise<void> {
-    if (this.activeChat.value?.type === 'channel') return;
+  async loadLatestMessages(): Promise<boolean> {
+    if (!this.selectedChatId || this.activeChat.value?.type === 'channel') return false;
     const pagination = this.messagePagination.state.value;
-    if (!this.selectedChatId || (!pagination.previous && !pagination.pending)) return;
-    this.messagesLoading.value = true;
-    this.resetMessages();
-    await this.loadMessages();
+    if (!pagination.previous && !pagination.pending) return true;
+    if (pagination.pending === 'latest') return false;
+
+    const version = this.selectionVersion;
+    const result = await this.messagePagination.loadLatest();
+    if (version !== this.selectionVersion) return false;
+    if (result instanceof ApiError) {
+      this.finishMessageLoad();
+      eventBus.emit('snackbar:show', { text: result.message, type: 'error' });
+      return false;
+    }
+
+    this.firstUnreadId.value = undefined;
+    this.finishMessageLoad();
+    return true;
   }
   async loadMessages(id = this.selectedChatId, version = this.selectionVersion): Promise<void> {
     if (this.activeChat.value?.id === id && this.activeChat.value?.type === 'channel') {
@@ -833,7 +844,11 @@ export class ChatsPageModel {
         this.addChannelPost(message);
       } else {
         const pagination = this.messagePagination.state.value;
-        if (!pagination.previous || pagination.pending === 'previous') {
+        if (
+          !pagination.previous ||
+          pagination.pending === 'previous' ||
+          pagination.pending === 'latest'
+        ) {
           const pendingIndex = this.pendingMessages.findIndex((item) => item.id === message.id);
           if (pendingIndex >= 0) {
             this.pendingMessages[pendingIndex] = {
