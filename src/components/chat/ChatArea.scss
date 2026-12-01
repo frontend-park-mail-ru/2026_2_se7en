@@ -507,6 +507,7 @@ $chat-area-author-avatar-size-mobile: 37px;
     min-width: 0;
     font-size: 13px;
     line-height: 1.45;
+    white-space: pre-wrap;
     @include wrap-long-words;
   }
 
@@ -895,18 +896,24 @@ $chat-area-author-avatar-size-mobile: 37px;
     align-items: center;
     gap: 8px;
     min-width: 0;
-    height: 48px;
-    padding: 0 16px;
+    min-height: 48px;
+    padding: 6px 16px;
     background: #f5faff;
     border-radius: 14px;
 
-    input {
+    textarea {
       flex: 1;
       min-width: 0;
+      max-height: 52px;
+      padding: 0;
+      border: 0;
+      resize: none;
+      field-sizing: content;
       outline: 0;
       background: transparent;
       color: #142033;
       font-size: 14px;
+      line-height: 1.4;
 
       &::placeholder {
         color: #9aa8ba;
@@ -1119,8 +1126,8 @@ $chat-area-author-avatar-size-mobile: 37px;
     }
 
     &__input-wrap {
-      height: 44px;
-      padding: 0 12px;
+      min-height: 44px;
+      padding: 6px 12px;
     }
 
     &__send {

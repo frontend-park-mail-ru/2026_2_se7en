@@ -33,6 +33,8 @@ export interface FormFieldParams {
   name: string;
   label: string;
   type?: string;
+  inputMode?: string;
+  autocomplete?: string;
   value?: string;
   hint?: string;
   error?: string;

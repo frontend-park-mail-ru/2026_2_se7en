@@ -2,15 +2,14 @@
  * Service Worker приложения.
  *
  * Стратегии кэширования:
- * - GET /api/* - сеть, при недоступности сети - кэш;
  * - навигация (index.html) - сеть, при офлайне — кэш;
- * - /pictures/* - кэш, при промахе сеть;
- * - внешние запросы - кэш, при промахе сеть.
+ * - статические файлы приложения — кэш, при промахе сеть.
  *
  * Обновление приложения: поднять версию в имени кэша ниже - старый кэш
  * удалится при активации новой версии.
  */
-const CACHE_NAME = 'svyaz-and-tochka-cache-v1';
+const CACHE_PREFIX = 'svyaz-and-tochka-cache-';
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 
 /**
  * Установка новой версии Service Worker
@@ -27,7 +26,11 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))),
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+            .map((key) => caches.delete(key)),
+        ),
       )
       .then(() => self.clients.claim()),
   );
@@ -36,9 +39,7 @@ self.addEventListener('activate', (event) => {
 /**
  * Маршрутизатор сетевых запросов.
  *
- * (POST/PUT/DELETE) проходят мимо кэша. GET-запросы
- * распределяются по стратегиям: API - networkFirst,
- * навигация - handleNavigate, остальное — cacheFirst.
+ * Данные API и пользовательские изображения загружаются напрямую.
  */
 self.addEventListener('fetch', (event) => {
   const { request } = event;
@@ -47,17 +48,16 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  if (url.pathname.startsWith('/api/')) {
-    event.respondWith(networkFirst(request));
-    return;
-  }
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(handleNavigate(request));
     return;
   }
 
-  event.respondWith(cacheFirst(request));
+  if (/^\/(assets|design-assets|pictures)\//.test(url.pathname)) {
+    event.respondWith(cacheFirst(request));
+  }
 });
 
 /**
@@ -69,9 +69,10 @@ self.addEventListener('fetch', (event) => {
 async function handleNavigate(request) {
   try {
     const response = await fetch(request);
-    const cache = await caches.open(CACHE_NAME);
-
-    cache.put('index.html', response.clone());
+    if (response.ok && response.headers.get('content-type')?.includes('text/html')) {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.put('index.html', response.clone()).catch(() => undefined);
+    }
 
     return response;
   } catch {
@@ -82,39 +83,18 @@ async function handleNavigate(request) {
 }
 
 /**
- * Успешный ответ кэшируется; при недоступности сети возвращается
- * последний закэшированный ответ этого адреса, а при пустом кэше - сетевая ошибка.
- */
-async function networkFirst(request) {
-  const cache = await caches.open(CACHE_NAME);
-
-  try {
-    const response = await fetch(request);
-
-    if (response.ok) {
-      cache.put(request, response.clone());
-    }
-
-    return response;
-  } catch {
-    return (await cache.match(request)) || Response.error();
-  }
-}
-
-/**
  * Мгновенный ответ из кэша, сеть - только при промахе
  */
 async function cacheFirst(request) {
-  const cached = await caches.match(request);
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(request);
 
   if (cached) return cached;
 
   const response = await fetch(request);
 
-  if (response.ok || response.type === 'opaque') {
-    const cache = await caches.open(CACHE_NAME);
-
-    cache.put(request, response.clone());
+  if (response.ok) {
+    await cache.put(request, response.clone()).catch(() => undefined);
   }
 
   return response;

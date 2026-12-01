@@ -232,7 +232,7 @@ export function renderChannelEdit(
 /** Экран информации о канале: вид зависит от роли. */
 export function renderChannelInfo(
   chat: DisplayChat,
-  options: ChannelSubscribersView & { role: 'creator' | 'subscriber' | 'guest' },
+  options: ChannelSubscribersView & { role: 'creator' | 'subscriber' | 'guest'; inert?: boolean },
 ): string {
   const subscribersBlockHtml =
     options.role === 'creator' ? subscribersBlock(chat.members_count ?? 0, options) : '';
@@ -253,7 +253,7 @@ export function renderChannelInfo(
         : '';
 
   return `
-    <section class="channel-view channel-view_info" aria-label="Информация о канале">
+    <section class="channel-view channel-view_info" aria-label="Информация о канале" ${options.inert ? 'inert' : ''}>
       <header class="channel-view__header">
         ${backButton('data-channel-back')}
         <h2>Информация о канале</h2>
@@ -261,7 +261,7 @@ export function renderChannelInfo(
       </header>
       <div class="channel-view__body">
         <div class="channel-view__summary">
-          <span class="channel-view__photo-avatar">${escapeHtml(chat.initials)}</span>
+          <span class="channel-view__photo-avatar">${chat.icon_url ? `<img class="channel-view__photo-preview" src="${escapeHtml(chat.icon_url)}" alt="">` : escapeHtml(chat.initials)}</span>
           <span>
             <strong>${escapeHtml(chat.name)}</strong>
             <small>${formatSubscriberCount(chat.members_count ?? 0)}</small>

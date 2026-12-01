@@ -85,6 +85,10 @@ export function ProfileForm({
                     name: field.name,
                     value: field.value || '',
                     className: inputClass,
+                    attrs: {
+                      ...(field.inputMode ? { inputmode: field.inputMode } : {}),
+                      ...(field.autocomplete ? { autocomplete: field.autocomplete } : {}),
+                    },
                   })
             }
             ${passwordToggle}

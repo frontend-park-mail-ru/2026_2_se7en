@@ -22,7 +22,7 @@ export class BottomTabBar {
   render(): string {
     return `
       <nav class="bottom-bar" id="${BAR_ID}" aria-label="Основная навигация">
-        <a href="${ROUTES.HOME}" class="bottom-bar__tab bottom-bar__tab_chats">
+        <a href="${ROUTES.HOME}" data-chats-nav class="bottom-bar__tab bottom-bar__tab_chats">
           ${ChatsIcon}
           <span>Чаты</span>
         </a>

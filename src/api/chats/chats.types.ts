@@ -13,6 +13,8 @@ export interface MessagePreview {
   content?: string | null;
   type?: MessageType;
   created_at?: string;
+  user_id?: string;
+  is_read?: boolean;
 }
 
 /**

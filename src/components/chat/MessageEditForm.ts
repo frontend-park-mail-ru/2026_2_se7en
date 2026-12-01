@@ -19,7 +19,8 @@ export function MessageEditForm({
         <span class="chat-area__edit-label">Редактирование сообщения</span>
         ${Button({ text: 'Отмена', mode: 'unstyled', className: 'chat-area__edit-cancel', disabled: pending, attrs: { type: 'button', 'data-cancel-message-edit': '' } })}
       </div>
-      <textarea name="message-edit" rows="1" maxlength="4096" placeholder="Текст сообщения…" aria-label="Редактируемое сообщение" ${pending ? 'disabled' : ''} data-message-edit-input>${escapeHtml(draft)}</textarea>
+      <textarea name="message-edit" rows="1" maxlength="4096" placeholder="Текст сообщения…" aria-label="Редактируемое сообщение" ${pending ? 'disabled' : ''} data-message-edit-input>
+${escapeHtml(draft)}</textarea>
       ${error ? `<span class="chat-area__edit-error" role="alert">${escapeHtml(error)}</span>` : '<span class="chat-area__edit-hint">Изменения появятся после сохранения.</span>'}
       ${Button({ text: pending ? 'Сохранение…' : error ? 'Повторить' : 'Сохранить', type: 'submit', mode: 'unstyled', className: 'chat-area__edit-save', disabled: !draft.trim() || pending, attrs: { 'data-save-message-edit': '' } })}
     </form>

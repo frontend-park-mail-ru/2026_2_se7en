@@ -1,17 +1,18 @@
 import { babel } from '@rollup/plugin-babel';
 import { compression } from 'vite-plugin-compression2';
 import { fileURLToPath } from 'node:url';
-import { readFileSync } from 'node:fs';
 import { imagetools } from 'vite-imagetools';
+import { readFileSync } from 'node:fs';
 import { defineConfig, loadEnv } from 'vite';
 import { dirname, resolve } from 'node:path';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+const previewCertDir = '/home/ubuntu/.local/share/se7en-certbot/config/live/161.104.106.93';
 
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), '');
-  const backendUrl = env.VITE_BACKEND_URL || 'http://127.0.0.1:8080';
+export default defineConfig(({ isPreview, mode }) => {
+  const { VITE_BACKEND_URL: backendUrl } = loadEnv(mode, process.cwd(), 'VITE_');
+  const gatewayProxy = { target: backendUrl, changeOrigin: true };
 
   return {
     plugins: [
@@ -68,34 +69,39 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 3000,
       open: true,
-      // VM deploy (dev microservices): auth :8010, messenger :8020, media :8030
-      proxy: {
-        '^/api/v1/ws': {
-          target: 'http://127.0.0.1:8020',
-          changeOrigin: true,
-          ws: true,
-          rewrite: (path) => path.replace(/^\/api\/v1/, ''),
-        },
-        '^/api/v1/(auth|profile|contacts|users|csrf)(/|\\?|$)': {
-          target: 'http://127.0.0.1:8010',
-          changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/api\/v1/, ''),
-        },
-        '^/api/v1/(chats(/|\\?|$)|messages(/|\\?|$)|channels(/|\\?|$))': {
-          target: 'http://127.0.0.1:8020',
-          changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/api\/v1/, ''),
-        },
-        '^/api/v1': {
-          target: 'http://127.0.0.1:8020',
-          changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/api\/v1/, ''),
-        },
-        '/uploads': {
-          target: 'http://127.0.0.1:8030',
-          changeOrigin: true,
-        },
-      },
+      // Docker Compose exposes the gateway. The VM also supports direct service ports.
+      proxy: backendUrl
+        ? {
+            '/api/v1': { ...gatewayProxy, ws: true },
+            '/uploads': gatewayProxy,
+          }
+        : {
+            '^/api/v1/ws': {
+              target: 'http://127.0.0.1:8020',
+              changeOrigin: true,
+              ws: true,
+              rewrite: (path) => path.replace(/^\/api\/v1/, ''),
+            },
+            '^/api/v1/(auth|profile|contacts|users|csrf)(/|\\?|$)': {
+              target: 'http://127.0.0.1:8010',
+              changeOrigin: true,
+              rewrite: (path) => path.replace(/^\/api\/v1/, ''),
+            },
+            '^/api/v1/(chats(/|\\?|$)|messages(/|\\?|$)|channels(/|\\?|$))': {
+              target: 'http://127.0.0.1:8020',
+              changeOrigin: true,
+              rewrite: (path) => path.replace(/^\/api\/v1/, ''),
+            },
+            '^/api/v1': {
+              target: 'http://127.0.0.1:8020',
+              changeOrigin: true,
+              rewrite: (path) => path.replace(/^\/api\/v1/, ''),
+            },
+            '/uploads': {
+              target: 'http://127.0.0.1:8030',
+              changeOrigin: true,
+            },
+          },
     },
 
     build: {
@@ -134,10 +140,12 @@ export default defineConfig(({ mode }) => {
     preview: {
       port: 4173,
       open: true,
-      https: {
-        cert: readFileSync('/home/ubuntu/.local/share/se7en-certbot/config/live/161.104.106.93/fullchain.pem'),
-        key: readFileSync('/home/ubuntu/.local/share/se7en-certbot/config/live/161.104.106.93/privkey.pem'),
-      },
+      https: isPreview
+        ? {
+            cert: readFileSync(resolve(previewCertDir, 'fullchain.pem')),
+            key: readFileSync(resolve(previewCertDir, 'privkey.pem')),
+          }
+        : undefined,
     },
   };
 });

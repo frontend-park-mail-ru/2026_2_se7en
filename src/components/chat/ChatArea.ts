@@ -300,6 +300,12 @@ export class ChatArea {
   private renderHeader(chat: DisplayChat, options: ChatAreaOptions): string {
     const isGroup = chat.type === 'group';
     const isChannel = chat.type === 'channel';
+    const infoAction = isChannel
+      ? { 'data-channel-info': '' }
+      : isGroup
+        ? { 'data-open-group-info': '' }
+        : { 'data-open-user-profile': options.peerUserId ?? '' };
+    const infoUnavailable = !isChannel && !isGroup && !options.peerUserId;
     const channelRole = options.channelRole ?? 'guest';
     const hasChannelMenu = isChannel && channelRole !== 'guest';
     const identityLabel = isChannel
@@ -329,13 +335,8 @@ export class ChatArea {
               : isGroup
                 ? 'Открыть информацию о группе'
                 : 'Открыть профиль собеседника',
-            attrs: isChannel
-              ? { 'data-channel-info': '' }
-              : isGroup
-                ? { 'data-open-group-info': '' }
-                : options.peerUserId
-                  ? { 'data-open-user-profile': options.peerUserId }
-                  : {},
+            disabled: infoUnavailable,
+            attrs: infoAction,
           })}
           <div class="chat-area__actions">
             ${Button({
@@ -366,19 +367,16 @@ export class ChatArea {
             options.menuOpen
               ? `
             <div class="chat-area__menu" role="menu">
-              ${
-                isChannel
-                  ? Button({
-                      text: 'Информация о канале',
-                      mode: 'unstyled',
-                      attrs: { role: 'menuitem', 'data-channel-info': '' },
-                    })
-                  : Button({
-                      text: isGroup ? 'Информация о группе' : 'Информация о диалоге',
-                      mode: 'unstyled',
-                      attrs: { role: 'menuitem', 'data-open-group-info': '' },
-                    })
-              }
+              ${Button({
+                text: isChannel
+                  ? 'Информация о канале'
+                  : isGroup
+                    ? 'Информация о группе'
+                    : 'Профиль собеседника',
+                mode: 'unstyled',
+                disabled: infoUnavailable,
+                attrs: { role: 'menuitem', ...infoAction },
+              })}
               ${
                 !isChannel && isGroup && options.canEditGroup
                   ? `

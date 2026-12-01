@@ -60,8 +60,7 @@ export const CameraIcon = `
 export const MessageSentIcon = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" role="img" aria-label="Отправлено"><path d="M10.5 3 4.5 9 1.5 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 /** Две галочки: сообщение прочитано. */
-export const MessageReadIcon =
-  '<img src="/design-assets/b3d0c.svg" alt="Прочитано" width="12" height="12">';
+export const MessageReadIcon = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" role="img" aria-label="Прочитано"><path d="M9 3 3.5 8.5 1 6m10-.85L7.25 8.75 6.5 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 /** Иконка поиска в шапке переписки. */
 export const SearchIcon = `
