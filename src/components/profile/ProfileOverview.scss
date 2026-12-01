@@ -12,14 +12,15 @@
   }
   width: 100%;
   max-width: 44rem;
+  flex-shrink: 0;
   background: $white;
   border-radius: $radius-xl;
   box-shadow: $shadow-card;
-  overflow: hidden;
 
   &__cover {
     height: 7rem;
     background: linear-gradient(120deg, $blue-100, $login-bg);
+    border-radius: $radius-xl $radius-xl 0 0;
   }
 
   &__body {
@@ -104,6 +105,7 @@
 
   &__about-title {
     margin-top: 1rem;
+    margin-bottom: 0.5rem;
   }
 
   &__bio {

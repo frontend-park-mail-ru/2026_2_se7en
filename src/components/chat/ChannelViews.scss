@@ -26,6 +26,7 @@
 
   &__back {
     @include flex-center;
+    flex-shrink: 0;
     width: 40px;
     height: 40px;
     background: #f5faff;
@@ -247,6 +248,7 @@
   // Блок подписчиков.
   &__add-subscribers {
     align-self: flex-start;
+    margin-top: 16px;
     padding: 10px 16px;
     color: #142033;
     background: #f5faff;
@@ -370,8 +372,13 @@
     gap: 12px;
     margin-bottom: 12px;
 
+    > span:last-child {
+      min-width: 0;
+    }
+
     strong {
       display: block;
+      @include wrap-long-words;
       color: #142033;
       font-size: 16px;
       font-weight: 700;
@@ -396,6 +403,7 @@
     p {
       color: #142033;
       font-size: 14px;
+      white-space: pre-wrap;
       @include wrap-long-words;
     }
   }
@@ -462,7 +470,8 @@
 
 // Мобильная версия каналов.
 @media (max-width: 700px) {
-  .layout_channel-screen .chat-panel {
+  .layout_channel-screen .chat-panel,
+  .layout_group-create .channel-view {
     display: none;
   }
 

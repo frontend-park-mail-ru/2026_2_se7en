@@ -1,12 +1,13 @@
 import './ChatList.scss';
 import { Button } from '@/components/core/Button.ts';
 import type { ChatFilter } from './chat.types.ts';
-import { ChatsIcon } from '@/components/core/Icons.ts';
 import type { DisplayChat } from '@/api/chats/chats.types.ts';
 import type { PaginationState } from '@/helpers/PagedWindow.ts';
 import { PanelSearch } from '@/components/core/PanelSearch.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { renderPageControl } from '@/helpers/PagedScroll.ts';
+import { user } from '@/store/User.ts';
+import { ChatsIcon, MessageReadIcon, MessageSentIcon } from '@/components/core/Icons.ts';
 import { type SidebarSearchResults, renderSidebarSearch } from './SidebarSearch.ts';
 export type { ChatFilter } from './chat.types.ts';
 
@@ -17,9 +18,19 @@ export class ChatList {
   /** Возвращает строку списка с данными одного чата. */
   renderChatItem(chat: DisplayChat, activeChatId: string | null): string {
     const isActive = activeChatId === chat.id;
-    const unreadBadge = chat.unreadCount
-      ? `<span class="chat-item__unread">${chat.unreadCount}</span>`
-      : '';
+    const unreadBadge =
+      chat.type !== 'channel' && chat.unreadCount
+        ? `<span class="chat-item__unread">${chat.unreadCount}</span>`
+        : '';
+    const lastMessage = chat.last_message;
+    const receipt =
+      chat.type !== 'channel' && lastMessage?.user_id === user.getId()
+        ? lastMessage.is_read === true
+          ? MessageReadIcon
+          : lastMessage.is_read === false
+            ? MessageSentIcon
+            : ''
+        : '';
 
     return `
       ${Button({
@@ -33,7 +44,7 @@ export class ChatList {
           <span class="chat-item__message" data-tooltip="${escapeHtml(chat.lastMessage)}">${escapeHtml(chat.lastMessage)}</span>
         </span>
         <span class="chat-item__meta">
-          <span class="chat-item__time">${escapeHtml(chat.time)}</span>
+          <span class="chat-item__time">${receipt}${escapeHtml(chat.time)}</span>
           ${unreadBadge}
         </span>
 `,
@@ -108,7 +119,7 @@ export class ChatList {
     const visibleChats = chats.filter((chat) => {
       switch (filter) {
         case 'unread':
-          return chat.unreadCount !== 0;
+          return chat.type !== 'channel' && chat.unreadCount !== 0;
         case 'dialog':
           return chat.type === 'dialog';
         case 'group':
@@ -125,6 +136,16 @@ export class ChatList {
     }
 
     if (chats.length === 0) {
+      if (filter !== 'all') {
+        // В отфильтрованных разделах не зовём создавать чат — раздел просто пуст.
+        return `
+          <div class="chat-panel__empty">
+            <p>Пока пусто</p>
+            <span>Здесь появятся чаты этого раздела</span>
+          </div>
+        `;
+      }
+
       return `
         <div class="chat-panel__notice">
           <span class="chat-panel__notice-icon">${ChatsIcon}</span>

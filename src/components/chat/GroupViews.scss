@@ -33,7 +33,8 @@
   }
 
   &__header-action,
-  &__section-heading button {
+  &__section-heading button,
+  &__members-heading button {
     height: 36px;
     padding: 0 18px;
     color: #142033;
@@ -260,8 +261,9 @@
   }
 
   &__members-heading {
-    @include flex;
+    @include flex-align-center;
     justify-content: space-between;
+    gap: 8px;
     margin-bottom: 8px;
 
     span {
@@ -709,6 +711,9 @@
 }
 
 @media (max-width: 700px) {
+  .layout_group-create .group-view {
+    display: none;
+  }
   .group-create-panel {
     flex: 1 1 auto;
     width: 100%;

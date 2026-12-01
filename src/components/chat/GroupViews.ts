@@ -155,6 +155,8 @@ export function renderGroupCreateMembers(
     loading?: boolean;
     error?: string;
     membersError?: string;
+    submitting?: boolean;
+    emptyText?: string;
     mode?: 'create' | 'add';
     channel?: boolean;
   } = {},
@@ -165,7 +167,7 @@ export function renderGroupCreateMembers(
     <section class="group-create-panel" aria-label="${options.channel ? 'Добавление подписчиков канала' : adding ? 'Добавление участников группы' : 'Выбор участников группы'}">
       <header class="group-create-panel__header">
         ${backButton()}
-        <h2>${adding ? 'Добавить участников' : 'Новая группа'}</h2>
+        <h2>${options.channel ? 'Добавить подписчиков' : adding ? 'Добавить участников' : 'Новая группа'}</h2>
       </header>
       <p class="group-create-panel__count" data-group-selected-count>${groupSelectionCountText(selectedIds, adding)}</p>
       <div class="group-create-panel__members" aria-busy="${Boolean(options.loading)}">
@@ -180,13 +182,13 @@ export function renderGroupCreateMembers(
                       memberRow(member, { selectable: true, selected: selectedIds.has(member.id) }),
                     )
                     .join('')
-                : '<p class="group-create-panel__empty">Контакты пока недоступны</p>'
+                : `<p class="group-create-panel__empty">${options.emptyText ?? 'Нет контактов'}</p>`
         }
       </div>
       <p class="group-create-panel__selection-error group-view__error" role="status">${escapeHtml(options.membersError)}</p>
       <footer class="group-create-panel__footer">
         <span data-group-selected-count>${groupSelectionCountText(selectedIds, adding)}</span>
-        ${Button({ text: adding ? 'Добавить' : 'Продолжить', mode: 'unstyled', attrs: { [adding ? 'data-group-add-submit' : 'data-group-next']: '' } })}
+        ${Button({ text: options.submitting ? 'Добавление…' : adding ? 'Добавить' : 'Продолжить', mode: 'unstyled', disabled: options.submitting, attrs: { [adding ? 'data-group-add-submit' : 'data-group-next']: '' } })}
       </footer>
     </section>
   `;
@@ -273,7 +275,7 @@ export function renderGroupInfo(
   options: GroupMembersView = {},
 ): string {
   return `
-    <section class="group-view group-view_info" aria-label="Информация о группе">
+    <section class="group-view group-view_info" aria-label="Информация о группе" ${options.inert ? 'inert' : ''}>
       <header class="group-view__header">
         ${backButton()}
         <h2>Информация о группе</h2>
@@ -355,7 +357,7 @@ export function renderGroupEdit(
 ): string {
   const memberToRemove = members.find((member) => member.id === options.removeMemberId);
   return `
-    <section class="group-view group-view_edit" aria-label="Редактирование группы">
+    <section class="group-view group-view_edit" aria-label="Редактирование группы" ${options.inert ? 'inert' : ''}>
       <header class="group-view__header">
         ${backButton()}
         <h2>
@@ -379,6 +381,7 @@ export function renderGroupEdit(
         <div class="group-view__members-heading">
           <strong>Участники</strong>
           <span>${chat.members_count ?? members.length} из 100 участников</span>
+          ${options.canManage ? Button({ text: 'Добавить', mode: 'unstyled', attrs: { 'data-group-add': '' } }) : ''}
         </div>
         <div class="group-view__member-search">
           ${PanelSearch({ label: 'Поиск участников', placeholder: 'Поиск участников', disabled: true })}

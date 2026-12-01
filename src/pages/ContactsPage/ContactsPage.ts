@@ -15,6 +15,8 @@ import { PublicProfileModal } from '@/components/profile/PublicProfileModal.ts';
 import type { PublicProfileView } from '@/components/profile/PublicProfileModal.ts';
 import { ROUTES } from '@/constants/Routes.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
+import { handleMessageSendKeydown } from '@/components/chat/MessageSendForm.ts';
+import { router } from '@/helpers/Router.ts';
 import { user } from '@/store/User.ts';
 import { formatMessageDate, formatMessageTime, getChatInitials } from '@/helpers/chat.ts';
 
@@ -200,7 +202,7 @@ export class ContactsPage extends Page {
     const focusedInput = document.activeElement?.matches(
       'input[name="contact-search"], [data-message-input]',
     )
-      ? (document.activeElement as HTMLInputElement)
+      ? (document.activeElement as HTMLInputElement | HTMLTextAreaElement)
       : null;
     const selector = focusedInput?.matches('[data-message-input]')
       ? '[data-message-input]'
@@ -211,7 +213,7 @@ export class ContactsPage extends Page {
     this.messageScroll.capture(this.container);
     this.replaceContent(this.render());
     if (focusedInput) {
-      const next = this.container.querySelector<HTMLInputElement>(selector);
+      const next = this.container.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector);
       next?.focus();
       if (start != null && end != null) next?.setSelectionRange(start, end);
     }
@@ -279,7 +281,7 @@ export class ContactsPage extends Page {
   };
 
   private readonly handleContainerKeydown = (event: KeyboardEvent): void => {
-    if (this.messageActions.handleKeydown(event)) return;
+    if (this.messageActions.handleKeydown(event) || handleMessageSendKeydown(event)) return;
     if (event.key === 'Escape' && this.publicProfile) {
       this.closePublicProfile();
     }
@@ -402,8 +404,8 @@ export class ContactsPage extends Page {
     const form = event.target as HTMLElement;
     if (!form.matches('[data-message-form]')) return;
     event.preventDefault();
-    const text = this.messageDraft.trim();
-    if (!text || this.chatModel.sending.value) return;
+    const text = this.messageDraft;
+    if (!text.trim() || this.chatModel.sending.value) return;
     void this.chatModel
       .sendMessage(text, this.messageActions.getReplyTargetId() ?? undefined)
       .then(async (message) => {
@@ -411,8 +413,7 @@ export class ContactsPage extends Page {
         this.messageDraft = '';
         this.messageActions.clearReplyTarget();
         this.update();
-        await this.chatModel.loadLatestMessages();
-        if (this.container) {
+        if ((await this.chatModel.loadLatestMessages()) && this.container) {
           this.chatArea.scrollToLatest(this.container, message.chat_id);
         }
       });
@@ -429,9 +430,12 @@ export class ContactsPage extends Page {
       if (this.model.activeContact.value?.id !== peerId) return;
       if (result instanceof ApiError) {
         eventBus.emit('snackbar:show', { text: result.message, type: 'error' });
-      } else {
-        this.container?.querySelector<HTMLInputElement>('[data-message-input]')?.focus();
+        return;
       }
+      // Диалог открыт — переключаемся на чаты: слева список чатов, справа диалог.
+      void router.goTo(ROUTES.HOME).then(() => {
+        eventBus.emit('chats:select', { id: result.data.chat.id });
+      });
     });
   }
 

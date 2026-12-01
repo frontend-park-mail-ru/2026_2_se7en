@@ -33,6 +33,8 @@ export interface FormFieldParams {
   name: string;
   label: string;
   type?: string;
+  inputMode?: string;
+  autocomplete?: string;
   value?: string;
   hint?: string;
   error?: string;
@@ -53,6 +55,8 @@ export interface ProfileFormParams {
   cancelHref?: string;
   isSubmitting?: boolean;
   formError?: string | null;
+  /** Показывать «Отмена»/«Сохранить» только после изменения какого-нибудь поля. */
+  hideActionsUntilDirty?: boolean;
 }
 
 export interface ProfileContentParams {

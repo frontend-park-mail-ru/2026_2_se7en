@@ -45,7 +45,6 @@ function renderPublicForm({ values, errors, isSubmitting, formError }: FormRende
       label: PROFILE_TEXTS.LABEL_NICKNAME,
       value: values.nickname,
       error: getProfileErrorMessage(errors.nickname),
-      copy: true,
     },
     {
       id: 'bio',
@@ -62,6 +61,7 @@ function renderPublicForm({ values, errors, isSubmitting, formError }: FormRende
     cancelHref: ROUTES.PROFILE,
     isSubmitting,
     formError,
+    hideActionsUntilDirty: true,
   });
 }
 
@@ -95,7 +95,8 @@ function renderEmailForm({ values, errors, isSubmitting, formError }: FormRender
       id: 'email',
       name: 'email',
       label: PROFILE_TEXTS.LABEL_EMAIL,
-      type: 'email',
+      inputMode: 'email',
+      autocomplete: 'email',
       value: values.email,
       error: getProfileErrorMessage(errors.email),
     },
@@ -211,7 +212,6 @@ export function ProfileContent({
                 ${Image({ src: '/design-assets/63b18.svg', alt: '', className: 'profile-page__mobile-back-icon' })}
               </a>
               <h2 class="profile-page__mobile-title">Профиль</h2>
-              <a href="${ROUTES.PROFILE_PUBLIC}" class="button button_primary profile-page__mobile-edit">Редактировать</a>
             </div>
             <h1 class="profile-page__title profile-page__title_desktop">Мой профиль</h1>
           </header>
@@ -228,18 +228,20 @@ export function ProfileContent({
         <aside class="profile-page__sidebar">${ProfileMenu(activeTab)}</aside>
         <main class="profile-page__main">
           <header class="profile-page__header">
-            ${Button({
-              text: Image({
-                src: '/design-assets/63b18.svg',
-                alt: '',
-                className: 'profile-menu-hub__back-icon',
-              }),
-              mode: 'unstyled',
-              className: 'profile-menu-hub__back',
-              ariaLabel: 'Назад к чатам',
-              attrs: { 'data-profile-menu-back': '' },
-            })}
-            <h1 class="profile-page__title">Профиль</h1>
+            <div class="profile-menu-hub__bar">
+              ${Button({
+                text: Image({
+                  src: '/design-assets/63b18.svg',
+                  alt: '',
+                  className: 'profile-menu-hub__back-icon',
+                }),
+                mode: 'unstyled',
+                className: 'profile-menu-hub__back',
+                ariaLabel: 'Назад к чатам',
+                attrs: { 'data-profile-menu-back': '' },
+              })}
+              <h1 class="profile-menu-hub__title">Настройки</h1>
+            </div>
           </header>
           <nav class="profile-menu-hub" aria-label="Разделы профиля">
             ${PROFILE_MENU_SECTIONS.map(
@@ -305,13 +307,11 @@ export function ProfileContent({
   let mobileBackHref: string;
   switch (activeTab) {
     case 'public':
-      mobileBackHref = ROUTES.PROFILE;
-      break;
     case 'security':
       mobileBackHref = ROUTES.PROFILE_MENU;
       break;
     default:
-      mobileBackHref = ROUTES.PROFILE_SECURITY;
+      mobileBackHref = ROUTES.PROFILE_MENU;
   }
 
   return `

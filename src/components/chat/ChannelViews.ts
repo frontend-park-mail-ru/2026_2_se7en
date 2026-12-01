@@ -6,6 +6,7 @@ import type { DisplayChat } from '@/api/chats/chats.types.ts';
 import { Image } from '@/components/core/Image.ts';
 import { Input } from '@/components/core/Input.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
+import { formatSubscriberCount } from '@/helpers/chat.ts';
 import { getChatInitials } from '@/helpers/chat.ts';
 import { renderMemberRemoveConfirm } from '@/components/chat/GroupViews.ts';
 
@@ -158,7 +159,7 @@ function subscribersBlock(
     <div class="channel-view__subscribers">
       <div class="channel-view__subscribers-heading">
         <span>Подписчики</span>
-        <span>${count.toLocaleString('ru-RU')} подписчиков</span>
+        <span>${formatSubscriberCount(count)}</span>
       </div>
       <div class="channel-view__search">
         ${Input({ name: 'channel-subscriber-search', placeholder: 'Поиск подписчиков', value: searchQuery, unstyled: true, attrs: { 'data-channel-subscriber-search': '', autocomplete: 'off' } })}
@@ -231,7 +232,7 @@ export function renderChannelEdit(
 /** Экран информации о канале: вид зависит от роли. */
 export function renderChannelInfo(
   chat: DisplayChat,
-  options: ChannelSubscribersView & { role: 'creator' | 'subscriber' | 'guest' },
+  options: ChannelSubscribersView & { role: 'creator' | 'subscriber' | 'guest'; inert?: boolean },
 ): string {
   const subscribersBlockHtml =
     options.role === 'creator' ? subscribersBlock(chat.members_count ?? 0, options) : '';
@@ -252,7 +253,7 @@ export function renderChannelInfo(
         : '';
 
   return `
-    <section class="channel-view channel-view_info" aria-label="Информация о канале">
+    <section class="channel-view channel-view_info" aria-label="Информация о канале" ${options.inert ? 'inert' : ''}>
       <header class="channel-view__header">
         ${backButton('data-channel-back')}
         <h2>Информация о канале</h2>
@@ -260,10 +261,10 @@ export function renderChannelInfo(
       </header>
       <div class="channel-view__body">
         <div class="channel-view__summary">
-          <span class="channel-view__photo-avatar">${escapeHtml(chat.initials)}</span>
+          <span class="channel-view__photo-avatar">${chat.icon_url ? `<img class="channel-view__photo-preview" src="${escapeHtml(chat.icon_url)}" alt="">` : escapeHtml(chat.initials)}</span>
           <span>
             <strong>${escapeHtml(chat.name)}</strong>
-            <small>${(chat.members_count ?? 0).toLocaleString('ru-RU')} подписчиков</small>
+            <small>${formatSubscriberCount(chat.members_count ?? 0)}</small>
           </span>
         </div>
         <div class="channel-view__description">

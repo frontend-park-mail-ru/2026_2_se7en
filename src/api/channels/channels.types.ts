@@ -3,6 +3,19 @@ import type { ChannelPublishPolicy, Chat } from '@/api/chats/chats.types.ts';
 /**
  * Ответ GET /api/v1/channels/:id.
  */
+export interface RecordChannelViewsRequest {
+  message_ids: string[];
+}
+
+export interface ChannelViewCount {
+  message_id: string;
+  views_count: number;
+}
+
+export interface RecordChannelViewsResponse {
+  items: ChannelViewCount[];
+}
+
 export interface ChannelDetailResponse {
   chat: Chat;
   /** Роль пользователя: создатель, подписчик или гость (не подписан). */

@@ -30,6 +30,14 @@ export async function cropAvatarFile(
     throw new Error('Не удалось подготовить кадрирование');
   }
 
+  // Если подтвердить до загрузки картинки, drawImage молча нарисует чёрный квадрат.
+  if (!image.complete || !image.naturalWidth) {
+    await new Promise<void>((resolve, reject) => {
+      image.addEventListener('load', () => resolve(), { once: true });
+      image.addEventListener('error', () => reject(new Error('Не удалось загрузить изображение')), { once: true });
+    });
+  }
+
   const sourceSide = viewSize / state.scale;
   const sourceX = -state.offsetX / state.scale;
   const sourceY = -state.offsetY / state.scale;

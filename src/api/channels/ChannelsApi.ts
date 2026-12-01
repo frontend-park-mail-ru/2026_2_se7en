@@ -15,12 +15,15 @@ import {
   GET_CHANNELS_URL,
   channelMessagesUrl,
   channelSubscriberUrl,
+  channelViewsUrl,
 } from '@/api/channels/channels.constants.ts';
 import type {
   ChannelDetailResponse,
   ChannelSubscriber,
   CreateChannelRequest,
   UpdateChannelRequest,
+  RecordChannelViewsRequest,
+  RecordChannelViewsResponse,
 } from '@/api/channels/channels.types.ts';
 import type {
   ChatDetailResponse,
@@ -146,6 +149,27 @@ export class ChannelsApi extends ServerApi {
       updated_at: post.createdAt,
     }));
 
+    return new ApiSuccess({ items }, 200);
+  }
+
+  /** Записать просмотры публикаций без раскрытия зрителей клиенту. */
+  static async recordViews(
+    id: string,
+    messageIds: string[],
+  ): Promise<ApiResult<RecordChannelViewsResponse>> {
+    if (!USING_MOCK.CHANNELS) {
+      const body: RecordChannelViewsRequest = { message_ids: messageIds };
+      return this._request<RecordChannelViewsResponse>(channelViewsUrl(id), {
+        method: 'POST',
+        body,
+      });
+    }
+    await delay();
+    const channel = findMockChannel(id);
+    if (!channel) return channelNotFound();
+    const items = channel.posts
+      .filter((post) => messageIds.includes(post.id))
+      .map((post) => ({ message_id: post.id, views_count: ++post.views }));
     return new ApiSuccess({ items }, 200);
   }
 

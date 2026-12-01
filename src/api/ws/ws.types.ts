@@ -33,6 +33,7 @@ export type WsServerEventType =
   | 'typing.stopped'
   | 'message.created'
   | 'message.read'
+  | 'message.views_updated'
   | 'message.updated'
   | 'message.deleted'
   | 'error';
