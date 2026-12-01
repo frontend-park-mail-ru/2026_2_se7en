@@ -96,6 +96,7 @@ export interface GroupFormView {
 }
 
 export interface GroupMembersView {
+  inert?: boolean;
   loading?: boolean;
   error?: string;
   openMemberMenuId?: string | null;

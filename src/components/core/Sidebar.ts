@@ -14,7 +14,7 @@ export class Sidebar {
       Array.from(String(user.getName() || '').trim())[0]?.toLocaleUpperCase('ru-RU') || '?';
     const safeFirstLetter = escapeHtml(firstLetter);
 
-    const isChatsActive = activeRoute === ROUTES.HOME;
+    const isChatsActive = activeRoute === ROUTES.HOME || ROUTES.CHANNEL_PATTERN.test(activeRoute);
     const isContactsActive = activeRoute === ROUTES.CONTACTS;
 
     return `
@@ -26,7 +26,7 @@ export class Sidebar {
         </div>
 
         <nav class="sidebar__nav">
-          <a href="${ROUTES.HOME}" class="sidebar__nav-item${isChatsActive ? ' sidebar__nav-item_active' : ''}"${isChatsActive ? ' aria-current="page"' : ''}>
+          <a href="${ROUTES.HOME}" data-chats-nav class="sidebar__nav-item${isChatsActive ? ' sidebar__nav-item_active' : ''}"${isChatsActive ? ' aria-current="page"' : ''}>
             ${ChatsIcon}
             <span class="sidebar__nav-label">Чаты</span>
           </a>

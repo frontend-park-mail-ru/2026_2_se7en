@@ -30,7 +30,7 @@ export class ChatArea {
   bindHistory(
     container: HTMLElement,
     markRead: (id: string) => void,
-    loadLatest: () => Promise<void>,
+    loadLatest: () => Promise<boolean>,
     markViews?: (ids: string[]) => void,
   ): void {
     this.disconnectHistory();
@@ -96,8 +96,7 @@ export class ChatArea {
 
     history.onscroll = onScroll;
     latest.onclick = async () => {
-      await loadLatest();
-      this.scrollToLatest(container, history.dataset.scrollKey);
+      if (await loadLatest()) this.scrollToLatest(container, history.dataset.scrollKey);
     };
     onScroll();
   }
@@ -300,6 +299,12 @@ export class ChatArea {
   private renderHeader(chat: DisplayChat, options: ChatAreaOptions): string {
     const isGroup = chat.type === 'group';
     const isChannel = chat.type === 'channel';
+    const infoAction = isChannel
+      ? { 'data-channel-info': '' }
+      : isGroup
+        ? { 'data-open-group-info': '' }
+        : { 'data-open-user-profile': options.peerUserId ?? '' };
+    const infoUnavailable = !isChannel && !isGroup && !options.peerUserId;
     const channelRole = options.channelRole ?? 'guest';
     const hasChannelMenu = isChannel && channelRole !== 'guest';
     const identityLabel = isChannel
@@ -329,13 +334,8 @@ export class ChatArea {
               : isGroup
                 ? 'Открыть информацию о группе'
                 : 'Открыть профиль собеседника',
-            attrs: isChannel
-              ? { 'data-channel-info': '' }
-              : isGroup
-                ? { 'data-open-group-info': '' }
-                : options.peerUserId
-                  ? { 'data-open-user-profile': options.peerUserId }
-                  : {},
+            disabled: infoUnavailable,
+            attrs: infoAction,
           })}
           <div class="chat-area__actions">
             ${Button({
@@ -366,19 +366,16 @@ export class ChatArea {
             options.menuOpen
               ? `
             <div class="chat-area__menu" role="menu">
-              ${
-                isChannel
-                  ? Button({
-                      text: 'Информация о канале',
-                      mode: 'unstyled',
-                      attrs: { role: 'menuitem', 'data-channel-info': '' },
-                    })
-                  : Button({
-                      text: isGroup ? 'Информация о группе' : 'Информация о диалоге',
-                      mode: 'unstyled',
-                      attrs: { role: 'menuitem', 'data-open-group-info': '' },
-                    })
-              }
+              ${Button({
+                text: isChannel
+                  ? 'Информация о канале'
+                  : isGroup
+                    ? 'Информация о группе'
+                    : 'Профиль собеседника',
+                mode: 'unstyled',
+                disabled: infoUnavailable,
+                attrs: { role: 'menuitem', ...infoAction },
+              })}
               ${
                 !isChannel && isGroup && options.canEditGroup
                   ? `
@@ -450,7 +447,7 @@ export class ChatArea {
         <div class="chat-area__history-wrap">
           <div class="chat-area__history" aria-busy="${Boolean(options.messagesLoading || pagination?.pending)}" data-message-history data-scroll-key="${escapeHtml(chat.id ?? '')}" data-first-unread-id="${escapeHtml(options.firstUnreadId ?? '')}" data-has-newer="${Boolean(pagination?.previous)}">
           ${
-            options.messagesLoading
+            options.messagesLoading && !hasMessages
               ? ''
               : options.messagesError
                 ? `<div class="chat-area__history-status" role="alert"><p>${escapeHtml(options.messagesError)}</p>${Button({ text: 'Повторить', mode: 'unstyled', attrs: { [query ? 'data-message-search-retry' : 'data-messages-retry']: '' } })}</div>`

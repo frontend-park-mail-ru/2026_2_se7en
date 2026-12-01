@@ -42,7 +42,7 @@ export function renderContactPicker(
         `,
                     )
                     .join('')
-                : '<p class="contact-picker__empty">Контакты пока недоступны</p>'
+                : '<p class="contact-picker__empty">Нет контактов</p>'
         }
       </div>
     </section>

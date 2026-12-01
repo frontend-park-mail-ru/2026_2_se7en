@@ -46,9 +46,10 @@ export class ChatsApi extends ServerApi {
     id: string,
     before?: string | MessageCursor,
     search?: string,
+    limit = 50,
   ): Promise<ApiResult<ListMessagesResponse>> {
     const cursor = typeof before === 'string' ? { before } : before;
-    const query = joinSearchParams({ limit: 50, ...cursor, q: search });
+    const query = joinSearchParams({ limit, ...cursor, q: search });
 
     return this._request<ListMessagesResponse>(`${chatMessagesUrl(id)}?${query}`);
   }

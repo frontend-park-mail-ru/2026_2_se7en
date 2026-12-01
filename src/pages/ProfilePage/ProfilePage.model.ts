@@ -1,4 +1,5 @@
 import { DEFAULT_ERROR_MESSAGE } from '@/api/error.constants';
+import { PROFILE_TAB_FIELDS } from '@/constants/Profile';
 import { ProfileApi } from '@/api/profile/ProfileApi';
 import type { ProfileTab } from '@/components/profile/profile.types';
 import { ROUTES } from '@/constants/Routes';
@@ -102,10 +103,12 @@ export class ProfilePageModel {
   }
 
   async loadProfile(): Promise<void> {
+    const accountId = user.getId();
     this.activeTab.value = this.getTabFromUrl();
     this.errorMessage.value = null;
 
     const res = await ProfileApi.getProfile();
+    if (user.getId() !== accountId) return;
     if (res instanceof ApiSuccess) {
       this.syncFormValuesWithProfile(res.data);
       this.profile.value = res.data;
@@ -120,9 +123,11 @@ export class ProfilePageModel {
     if (this.isAvatarUploading.value) return;
 
     this.isAvatarUploading.value = true;
+    const accountId = user.getId();
 
     try {
       const result = await ProfileApi.uploadAvatar(file);
+      if (user.getId() !== accountId) return;
       if (result instanceof ApiSuccess && result.data.icon_url) {
         if (this.profile.value) {
           this.profile.value = { ...this.profile.value, icon_url: result.data.icon_url };
@@ -141,7 +146,8 @@ export class ProfilePageModel {
     }
   }
 
-  private syncFormValuesWithProfile(data: ProfileData | null = this.profile.value): void {    this.formValues = {
+  private syncFormValuesWithProfile(data: ProfileData | null = this.profile.value): void {
+    this.formValues = {
       bio: data?.bio ?? '',
       first_name: data?.first_name ?? '',
       last_name: data?.last_name ?? '',
@@ -156,12 +162,13 @@ export class ProfilePageModel {
 
   /** Изменил ли пользователь хоть одно поле публичного профиля относительно сохранённого. */
   isPublicFormDirty(): boolean {
+    return this.changedPublicFields().length > 0;
+  }
+
+  private changedPublicFields(): Array<'first_name' | 'last_name' | 'nickname' | 'bio'> {
     const data = this.profile.value;
-    return (
-      this.formValues.first_name !== (data?.first_name ?? '') ||
-      this.formValues.last_name !== (data?.last_name ?? '') ||
-      this.formValues.nickname !== (data?.nickname ?? '') ||
-      this.formValues.bio !== (data?.bio ?? '')
+    return (['first_name', 'last_name', 'nickname', 'bio'] as const).filter(
+      (field) => this.formValues[field].trim() !== (data?.[field] ?? '').trim(),
     );
   }
 
@@ -203,7 +210,9 @@ export class ProfilePageModel {
 
     this.formError.value = null;
 
-    const { isValid, fieldErrors } = validateProfileTab(tab, this.formValues);
+    const fields = tab === 'public' ? this.changedPublicFields() : PROFILE_TAB_FIELDS[tab];
+    if (!fields.length) return;
+    const { isValid, fieldErrors } = validateProfileTab(tab, this.formValues, fields);
     if (!isValid) {
       (Object.keys(fieldErrors) as ProfileField[]).forEach((f) => this.touchedFields.add(f));
       this.fieldErrors.value = fieldErrors;
@@ -253,17 +262,12 @@ export class ProfilePageModel {
     this.handleApiError(result);
   }
 
-  private buildUpdatePayload(
-    tab: Exclude<ProfileTab, 'security' | 'password' | 'overview'>,
-  ): UpdateProfileData {
+  private buildUpdatePayload(tab: 'public' | 'email' | 'phone'): UpdateProfileData {
     switch (tab) {
       case 'public':
-        return {
-          first_name: this.formValues.first_name.trim(),
-          last_name: this.formValues.last_name.trim(),
-          nickname: this.formValues.nickname.trim(),
-          bio: this.formValues.bio.trim(),
-        };
+        return Object.fromEntries(
+          this.changedPublicFields().map((field) => [field, this.formValues[field].trim()]),
+        );
       case 'email':
         return {
           email: this.formValues.email.trim().toLowerCase(),
@@ -301,19 +305,10 @@ export class ProfilePageModel {
     }
 
     if (error.status === STATUSES.CONFLICT) {
-      const upperMessage = (error.message || '').toUpperCase();
-      const conflictFields: ProfileField[] = ['email', 'nickname'];
-
-      conflictFields.forEach((field) => {
-        const token = field.toUpperCase();
-        if (error.code === `${token}_TAKEN` || upperMessage.includes(token)) {
-          nextErrors[field] = `${field}_already_exists`;
-        }
-      });
-
-      if (this.activeTab.value === 'phone' || upperMessage.includes('PHONE')) {
-        nextErrors.phone = 'phone_already_exists';
-      }
+      const tab = this.activeTab.value;
+      if (tab === 'public') nextErrors.nickname ??= 'nickname_already_exists';
+      if (tab === 'email') nextErrors.email ??= 'email_already_exists';
+      if (tab === 'phone') nextErrors.phone ??= 'phone_already_exists';
     }
 
     if (
@@ -332,6 +327,8 @@ export class ProfilePageModel {
     this.formError.value =
       error.status === STATUSES.BAD_REQUEST
         ? 'Проверьте правильность заполнения полей'
-        : error.message || DEFAULT_ERROR_MESSAGE;
+        : error.status >= 500
+          ? DEFAULT_ERROR_MESSAGE
+          : error.message || DEFAULT_ERROR_MESSAGE;
   }
 }

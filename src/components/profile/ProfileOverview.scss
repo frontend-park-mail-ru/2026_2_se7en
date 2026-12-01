@@ -12,6 +12,7 @@
   }
   width: 100%;
   max-width: 44rem;
+  flex-shrink: 0;
   background: $white;
   border-radius: $radius-xl;
   box-shadow: $shadow-card;
@@ -104,6 +105,7 @@
 
   &__about-title {
     margin-top: 1rem;
+    margin-bottom: 0.5rem;
   }
 
   &__bio {

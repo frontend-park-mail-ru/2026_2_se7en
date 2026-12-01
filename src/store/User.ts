@@ -17,18 +17,24 @@ class User {
   /** Данные текущего пользователя. */
   private _data: CurrentUser = { id: '', name: '' };
   private avatarUrl = '';
+  private sessionVersion = 0;
 
   constructor() {
     eventBus.on('auth:unauthorized', () => {
-      this._isAuth = false;
-      this._data.id = '';
-      this._data.name = '';
+      this.clearSession();
 
       const currentPath = window.location.pathname;
       if (!isAuthPath(currentPath)) {
         void router.goTo(ROUTES.LOGIN, { replace: true });
       }
     });
+  }
+
+  private clearSession(): void {
+    this.sessionVersion += 1;
+    this._isAuth = false;
+    this._data = { id: '', name: '' };
+    this.setAvatarUrl(null);
   }
 
   getIsAuth(): boolean {
@@ -63,6 +69,7 @@ class User {
   }
 
   setAuthenticatedUser(account: AuthUser): void {
+    if (this._data.id !== account.id) this.clearSession();
     this._isAuth = true;
     this._data.id = account.id;
     this._data.name = account.profile?.nickname || '';
@@ -78,6 +85,7 @@ class User {
 
     if (result.success) {
       this.setAuthenticatedUser(result.data);
+      void this.loadAvatar();
     }
 
     return result;
@@ -90,9 +98,7 @@ class User {
     const result = await AuthApi.logout();
 
     if (result.success || result.status === STATUSES.UNAUTHORIZED) {
-      this._isAuth = false;
-      this._data.id = '';
-      this._data.name = '';
+      this.clearSession();
     }
 
     return result;
@@ -102,21 +108,26 @@ class User {
    * Запрашивает профиль текущего пользователя и обновляет внутреннее состояние.
    */
   async updateCurrentUser() {
+    const version = this.sessionVersion;
     const response = await AuthApi.getCurrentUser();
+    if (version !== this.sessionVersion) return response;
 
     if (response.success) {
-      this._isAuth = true;
-      this._data.id = response.data.id;
-      this._data.name = response.data?.profile?.nickname || '';
-      const profile = await ProfileApi.getProfile();
-      if (profile.success) this.setAvatarUrl(profile.data.icon_url);
+      this.setAuthenticatedUser(response.data);
+      await this.loadAvatar();
     } else {
-      this._isAuth = false;
-      this._data.id = '';
-      this._data.name = '';
+      this.clearSession();
     }
 
     return response;
+  }
+
+  private async loadAvatar(): Promise<void> {
+    const version = this.sessionVersion;
+    const profile = await ProfileApi.getProfile();
+    if (version === this.sessionVersion && profile.success) {
+      this.setAvatarUrl(profile.data.icon_url);
+    }
   }
 }
 

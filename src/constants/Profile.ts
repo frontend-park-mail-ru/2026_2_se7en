@@ -44,9 +44,9 @@ export const PROFILE_ERROR_MESSAGES: Record<string, string> = {
   required: 'Обязательное поле',
   bio_max_length: 'Описание должно содержать не более 1000 символов',
   first_name_length: 'Имя должно содержать от 2 до 32 символов',
-  first_name_no_digits: 'Имя не должно содержать цифры',
+  first_name_letters: 'Имя должно содержать только буквы',
   last_name_length: 'Фамилия должна содержать от 2 до 32 символов',
-  last_name_no_digits: 'Фамилия не должна содержать цифры',
+  last_name_letters: 'Фамилия должна содержать только буквы',
   nickname_length: 'Длина никнейма должна быть от 3 до 16 символов',
   nickname_invalid_format:
     'Можно использовать только латинские буквы, цифры и нижнее подчёркивание',
@@ -77,7 +77,9 @@ export const PROFILE_LIMITS = {
 
 /** Регулярные выражения для полей профиля. */
 export const PROFILE_REGEXES = {
-  NAME_NO_DIGITS: /^[^0-9]+$/,
+  NAME: /^(?:\p{L}\p{M}*)+$/u,
+  EMAIL:
+    /^[a-z\d.!#$%&'*+/=?^_`{|}~-]+@(?:[a-z\d](?:[a-z\d-]*[a-z\d])?\.)+[a-z\d](?:[a-z\d-]*[a-z\d])?$/i,
   NICKNAME: /^[a-zA-Z0-9_]+$/,
   PHONE: /^\+?[1-9]\d{9,14}$/,
 } as const;
