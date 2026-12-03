@@ -1,4 +1,3 @@
-import type { Chat } from '@/api/chats/chats.types.ts';
 import { user } from '@/store/User.ts';
 import type {
   ChannelDetailResponse,
@@ -6,6 +5,7 @@ import type {
   CreateChannelRequest,
   UpdateChannelRequest,
 } from '@/api/channels/channels.types.ts';
+import type { Chat, ChatMessage } from '@/api/chats/chats.types.ts';
 
 /**
  * Формат мок-канала: mutable-состояние, которое читают и меняют
@@ -16,6 +16,7 @@ interface MockChannelPost {
   content: string;
   views: number;
   createdAt: string;
+  comments?: ChatMessage[];
 }
 
 interface MockChannel {
@@ -69,6 +70,23 @@ const MOCK_CHANNELS: MockChannel[] = [
         content: 'Подборка событий на выходные уже готова. Сохраняйте себе план ✨',
         views: 1200,
         createdAt: todayAt(9, 56),
+        comments: [
+          {
+            id: 'channel-1-post-1-comment-1',
+            user_id: 'mock-1',
+            chat_id: 'channel-1',
+            reply_to: { id: 'channel-1-post-1' },
+            content: 'Спасибо, как раз выбирали, куда сходить!',
+            type: 'text',
+            is_edited: false,
+            is_read: true,
+            is_deleted: false,
+            deleted_for_me: false,
+            author: { user_id: 'mock-1', nickname: 'anna', first_name: 'Анна' },
+            created_at: todayAt(10, 4),
+            updated_at: todayAt(10, 4),
+          },
+        ],
       },
     ],
   },
@@ -91,6 +109,23 @@ const MOCK_CHANNELS: MockChannel[] = [
         content: 'Новые маршруты с понедельника: добавили ночные автобусы.',
         views: 3400,
         createdAt: todayAt(11, 6),
+        comments: [
+          {
+            id: 'channel-2-post-1-comment-1',
+            user_id: 'mock-2',
+            chat_id: 'channel-2',
+            reply_to: { id: 'channel-2-post-1' },
+            content: 'Отличная новость. На каких остановках они будут?',
+            type: 'text',
+            is_edited: false,
+            is_read: true,
+            is_deleted: false,
+            deleted_for_me: false,
+            author: { user_id: 'mock-2', nickname: 'mikhail', first_name: 'Михаил' },
+            created_at: todayAt(11, 18),
+            updated_at: todayAt(11, 18),
+          },
+        ],
       },
     ],
   },

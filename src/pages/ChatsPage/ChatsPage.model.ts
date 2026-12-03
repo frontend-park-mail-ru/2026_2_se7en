@@ -32,6 +32,7 @@ export class ChatsPageModel {
   readonly messages = new Signal<ChatMessage[]>([]);
   readonly messageViewCounts = new Signal<Map<string, number>>(new Map());
   readonly messageMutation = new Signal<ChatMessage | null>(null);
+  readonly channelCommentMutation = new Signal<ChatMessage | null>(null);
   readonly firstUnreadId = new Signal<string | undefined>(undefined);
   readonly members = new Signal<ChatMember[]>([]);
   readonly typingUsers = new Signal<string[]>([]);
@@ -57,6 +58,8 @@ export class ChatsPageModel {
   private readonly pendingChatReceipts = new Set<string>();
   private refreshAfterMessageLoad = false;
   private pendingMessages: ChatMessage[] = [];
+  private readonly receivedChannelCommentIds = new Set<string>();
+  private readonly deletedChannelCommentIds = new Set<string>();
   readonly chatPagination = new PagedWindow<DisplayChat & { id: string }, ChatCursor>((cursor) =>
     this.fetchChats(cursor, this.chatFilter, this.chatListVersion),
   );
@@ -276,6 +279,8 @@ export class ChatsPageModel {
     if (this.selectedChatId !== id) {
       this.stopTyping();
       this.clearRemoteTyping();
+      this.receivedChannelCommentIds.clear();
+      this.deletedChannelCommentIds.clear();
     }
     this.selectedChatId = id;
     const version = ++this.selectionVersion;
@@ -486,7 +491,42 @@ export class ChatsPageModel {
   addChannelPost(message: ChatMessage): void {
     if (this.activeChat.value?.type !== 'channel' || this.selectedChatId !== message.chat_id)
       return;
+    if (message.reply_to?.id) return;
     this.messages.value = sortChannelMessages([...this.messages.value, message]);
+  }
+  recordChannelComment(message: ChatMessage): void {
+    const postId = message.reply_to?.id;
+    if (
+      !postId ||
+      this.activeChat.value?.type !== 'channel' ||
+      this.selectedChatId !== message.chat_id
+    )
+      return;
+    if (!this.receivedChannelCommentIds.has(message.id)) {
+      this.receivedChannelCommentIds.add(message.id);
+      this.messages.value = this.messages.value.map((post) =>
+        post.id === postId ? { ...post, comments_count: (post.comments_count ?? 0) + 1 } : post,
+      );
+    }
+    this.channelCommentMutation.value = message;
+  }
+  recordChannelCommentDeletion(message: ChatMessage): void {
+    const postId = message.reply_to?.id;
+    if (
+      !postId ||
+      this.activeChat.value?.type !== 'channel' ||
+      this.selectedChatId !== message.chat_id
+    )
+      return;
+    if (message.is_deleted && !this.deletedChannelCommentIds.has(message.id)) {
+      this.deletedChannelCommentIds.add(message.id);
+      this.messages.value = this.messages.value.map((post) =>
+        post.id === postId
+          ? { ...post, comments_count: Math.max(0, (post.comments_count ?? 0) - 1) }
+          : post,
+      );
+    }
+    this.channelCommentMutation.value = message;
   }
   private finishMessageLoad(): void {
     this.flushMessages();
@@ -842,10 +882,13 @@ export class ChatsPageModel {
   }
   private acceptMessage(message: ChatMessage): void {
     const id = message.chat_id;
+    const isChannelComment =
+      this.activeChat.value?.type === 'channel' && Boolean(message.reply_to?.id);
     if (this.selectedChatId === id) {
       this.removeRemoteTypingUser(message.user_id);
       if (this.activeChat.value?.type === 'channel') {
-        this.addChannelPost(message);
+        if (isChannelComment) this.recordChannelComment(message);
+        else this.addChannelPost(message);
       } else {
         const pagination = this.messagePagination.state.value;
         if (
@@ -867,6 +910,7 @@ export class ChatsPageModel {
         }
       }
     }
+    if (isChannelComment) return;
     this.chatPagination.updateItems((chat) => {
       if (chat.id !== id) {
         return chat;
@@ -904,6 +948,11 @@ export class ChatsPageModel {
       reply_to: message.reply_to ?? currentMessage?.reply_to,
     };
     this.messageMutation.value = updatedMessage;
+    if (updatedMessage.reply_to?.id && this.activeChat.value?.type === 'channel') {
+      if (updatedMessage.is_deleted || updatedMessage.deleted_for_me)
+        this.recordChannelCommentDeletion(updatedMessage);
+      else this.channelCommentMutation.value = updatedMessage;
+    }
     if (updatedMessage.is_deleted && this.firstUnreadId.value === updatedMessage.id) {
       this.firstUnreadId.value = undefined;
     }

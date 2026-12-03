@@ -20,6 +20,20 @@ import {
 const asset = (name: string): string => `/design-assets/${name}`;
 const READ_SCROLL_IDLE_MS = 200;
 
+function commentsCountLabel(count: number): string {
+  const mod100 = count % 100;
+  const mod10 = count % 10;
+  const suffix =
+    mod100 >= 11 && mod100 <= 14
+      ? 'комментариев'
+      : mod10 === 1
+        ? 'комментарий'
+        : mod10 >= 2 && mod10 <= 4
+          ? 'комментария'
+          : 'комментариев';
+  return `${count} ${suffix}`;
+}
+
 /** Отображает выбранный диалог, сообщения и форму отправки. */
 export class ChatArea {
   private positionedUnreadId?: string;
@@ -194,8 +208,20 @@ export class ChatArea {
           attrs: { 'data-message-jump': escapeHtml(message.replyTo.id) },
         })
       : '';
+    const commentCount = message.commentsCount ?? 0;
+    const channelCommentsHtml =
+      message.isChannel && (message.commentsEnabled || commentCount > 0)
+        ? `
+          <button type="button" class="chat-area__channel-comments" data-channel-comment-open="${escapeHtml(String(message.id))}" aria-label="Открыть комментарии к публикации${commentCount ? `, ${commentsCountLabel(commentCount)}` : ''}">
+            <svg class="chat-area__channel-comments-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.75h12a1.75 1.75 0 0 1 1.75 1.75v6A1.75 1.75 0 0 1 16 14.25H9l-4.5 2v-2H4a1.75 1.75 0 0 1-1.75-1.75v-6A1.75 1.75 0 0 1 4 4.75Z"/><path d="M6 8h8M6 10.75h5"/></svg>
+            <span>Комментарии</span>
+            ${commentCount ? `<strong>${commentCount}</strong>` : ''}
+            <span class="chat-area__channel-comments-chevron" aria-hidden="true">›</span>
+          </button>
+        `
+        : '';
     return `
-      <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}${hasGroupAuthor ? ' chat-area__message-row_group' : ''}${menuOpen ? ' chat-area__message-row_context-open' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}" ${!message.isChannel && !message.isOutgoing && !message.isRead ? 'data-unread-message' : ''} ${message.trackView ? 'data-track-view' : ''}>
+      <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}${hasGroupAuthor ? ' chat-area__message-row_group' : ''}${message.isChannel ? ' chat-area__message-row_channel' : ''}${menuOpen ? ' chat-area__message-row_context-open' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}" ${!message.isChannel && !message.isOutgoing && !message.isRead ? 'data-unread-message' : ''} ${message.trackView ? 'data-track-view' : ''}>
         ${
           (canEdit || canDelete || canCopy || canReply) && !menuOpen
             ? `
@@ -221,6 +247,7 @@ export class ChatArea {
               })
             : ''
         }
+        ${message.isChannel ? `<div class="chat-area__channel-thread${channelCommentsHtml ? ' chat-area__channel-thread_has-comments' : ''}">` : ''}
         <div class="chat-area__message${message.isOutgoing ? ' chat-area__message_outgoing' : ''}${author?.name ? ' chat-area__message_group' : ''}${message.replyTo ? ' chat-area__message_reply' : ''}">
           ${
             author?.name
@@ -246,6 +273,8 @@ export class ChatArea {
             ${message.isOutgoing && !message.isChannel ? (message.isRead ? MessageReadIcon : MessageSentIcon) : ''}
           </span>
         </div>
+        ${channelCommentsHtml}
+        ${message.isChannel ? '</div>' : ''}
         ${
           menuOpen
             ? `
@@ -572,7 +601,7 @@ export class ChatArea {
     }
 
     if (role !== 'creator') {
-      return '<div class="chat-area__channel-bar"></div>';
+      return '';
     }
 
     return MessageSendForm({

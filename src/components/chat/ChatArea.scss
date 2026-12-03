@@ -349,6 +349,51 @@ $chat-area-author-avatar-size-mobile: 37px;
       justify-content: flex-end;
     }
 
+    &_channel {
+      align-items: flex-start;
+      flex-direction: column;
+      width: 100%;
+
+      .chat-area__channel-thread {
+        display: flex;
+        flex-direction: column;
+        width: fit-content;
+        min-width: min(290px, 86%);
+        max-width: min(580px, 86%);
+      }
+
+      .chat-area__channel-thread > .chat-area__message,
+      .chat-area__channel-comments {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 100%;
+      }
+
+      .chat-area__channel-thread_has-comments > .chat-area__message {
+        border-bottom-left-radius: 0;
+        border-bottom-right-radius: 0;
+      }
+    }
+
+    &_channel.chat-area__message-row_outgoing {
+      align-items: flex-end;
+
+      .chat-area__channel-comments {
+        color: rgba(255, 255, 255, 0.84);
+        background: #000;
+        border-top-color: rgba(255, 255, 255, 0.2);
+
+        &:hover {
+          color: #fff;
+          background: #111;
+        }
+
+        strong {
+          color: #fff;
+        }
+      }
+    }
+
     &_group {
       align-items: flex-end;
       gap: 8px;
@@ -360,6 +405,65 @@ $chat-area-author-avatar-size-mobile: 37px;
 
     &_reply-target .chat-area__deleted-message {
       animation: message-reply-highlight-deleted 1.5s ease-out;
+    }
+  }
+
+  &__channel-comments {
+    @include flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 40px;
+    margin-top: 0;
+    padding: 8px 12px;
+    color: #52708f;
+    background: rgba(255, 255, 255, 0.72);
+    border-top: 1px solid #dfeaf5;
+    border-radius: 0 0 12px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    transition:
+      color 120ms ease,
+      background-color 120ms ease;
+
+    &:hover {
+      color: #1769d2;
+      background: #fff;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #307df4;
+      outline-offset: 2px;
+    }
+
+    strong {
+      color: #1769d2;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    &-icon {
+      flex: 0 0 17px;
+      width: 17px;
+      height: 17px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.5;
+    }
+
+    &-hint {
+      color: #8a9aaf;
+      font-weight: 400;
+    }
+
+    &-chevron {
+      margin-left: auto;
+      color: #93a6bc;
+      font-size: 20px;
+      font-weight: 400;
+      line-height: 12px;
     }
   }
 
