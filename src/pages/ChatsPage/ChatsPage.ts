@@ -189,6 +189,9 @@ export class ChatsPage extends Page {
       () => this.update(),
     );
     this.model.messageMutation.subscribe(this.handleMessageMutation);
+    this.model.messageViewCounts.subscribe(() => {
+      this.chatArea.updateViewCounts(this.container, this.model.messageViewCounts.value);
+    });
   }
 
   private readonly handleMessageMutation = (): void => {
@@ -282,7 +285,9 @@ export class ChatsPage extends Page {
         isEdited: message.is_edited,
         viewsLabel:
           chat?.type === 'channel' && message.views_count !== undefined
-            ? formatViewsCount(message.views_count)
+            ? formatViewsCount(
+                this.model.messageViewCounts.value.get(message.id) ?? message.views_count,
+              )
             : undefined,
       };
     });
@@ -640,10 +645,11 @@ export class ChatsPage extends Page {
       (id) => {
         if (!this.openingMessage) this.model.markVisibleMessageRead(id);
       },
-      () => this.model.loadLatestMessages(),
-      (ids) => {
-        void this.model.markChannelMessagesViewed(ids);
-      },
+      () =>
+        this.model.activeChat.value?.type === 'channel'
+          ? Promise.resolve(true)
+          : this.model.loadLatestMessages(),
+      (ids) => this.model.markChannelMessagesViewed(ids),
     );
 
     const history = this.container.querySelector<HTMLElement>('[data-message-history]');

@@ -21,9 +21,9 @@ import type {
   ChannelDetailResponse,
   ChannelSubscriber,
   CreateChannelRequest,
-  UpdateChannelRequest,
   RecordChannelViewsRequest,
   RecordChannelViewsResponse,
+  UpdateChannelRequest,
 } from '@/api/channels/channels.types.ts';
 import type {
   ChatDetailResponse,

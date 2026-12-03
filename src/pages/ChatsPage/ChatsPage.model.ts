@@ -30,6 +30,7 @@ export class ChatsPageModel {
   readonly activeChat = new Signal<DisplayChat | null>(null);
   readonly role = new Signal<'creator' | 'admin' | 'member' | null>(null);
   readonly messages = new Signal<ChatMessage[]>([]);
+  readonly messageViewCounts = new Signal<Map<string, number>>(new Map());
   readonly messageMutation = new Signal<ChatMessage | null>(null);
   readonly firstUnreadId = new Signal<string | undefined>(undefined);
   readonly members = new Signal<ChatMember[]>([]);
@@ -469,15 +470,18 @@ export class ChatsPageModel {
     this.messages.value = posts;
     this.messagesLoading.value = false;
   }
-  async markChannelMessagesViewed(messageIds: string[]): Promise<void> {
+  private applyMessageViewCounts(updates: { message_id: string; views_count: number }[]): void {
+    const counts = new Map(this.messageViewCounts.value);
+    for (const update of updates) counts.set(update.message_id, update.views_count);
+    this.messageViewCounts.value = counts;
+  }
+  async markChannelMessagesViewed(messageIds: string[]): Promise<boolean> {
     const chatId = this.selectedChatId;
-    if (this.activeChat.value?.type !== 'channel' || !chatId || !messageIds.length) return;
+    if (this.activeChat.value?.type !== 'channel' || !chatId || !messageIds.length) return false;
     const result = await ChannelsApi.recordViews(chatId, messageIds.slice(0, 50));
-    if (result instanceof ApiError || chatId !== this.selectedChatId) return;
-    const counts = new Map(result.data.items.map((item) => [item.message_id, item.views_count]));
-    this.messages.value = this.messages.value.map((message) =>
-      counts.has(message.id) ? { ...message, views_count: counts.get(message.id) } : message,
-    );
+    if (result instanceof ApiError || chatId !== this.selectedChatId) return false;
+    this.applyMessageViewCounts(result.data.items);
+    return true;
   }
   addChannelPost(message: ChatMessage): void {
     if (this.activeChat.value?.type !== 'channel' || this.selectedChatId !== message.chat_id)
@@ -996,10 +1000,9 @@ export class ChatsPageModel {
         typeof payload.views_count === 'number' &&
         payload.chat_id === this.selectedChatId
       ) {
-        const viewsCount = Number(payload.views_count);
-        this.messages.value = this.messages.value.map((message) =>
-          message.id === payload.message_id ? { ...message, views_count: viewsCount } : message,
-        );
+        this.applyMessageViewCounts([
+          { message_id: payload.message_id, views_count: payload.views_count },
+        ]);
       }
       return;
     }

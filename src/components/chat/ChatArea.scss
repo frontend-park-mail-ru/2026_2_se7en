@@ -606,6 +606,10 @@ $chat-area-author-avatar-size-mobile: 37px;
     color: #9aa8ba;
   }
 
+  &__message_outgoing &__message-views-icon .icon {
+    color: #fff;
+  }
+
   &__deleted-message {
     @include flex;
     align-items: flex-end;
@@ -774,7 +778,7 @@ $chat-area-author-avatar-size-mobile: 37px;
         display: block;
         width: 11px;
         height: 11px;
-        color: #fff;
+        color: #9aa8ba;
       }
     }
 
