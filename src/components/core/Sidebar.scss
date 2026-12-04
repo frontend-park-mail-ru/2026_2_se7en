@@ -90,6 +90,42 @@
     gap: 8px;
   }
 
+  &__theme-button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    color: #6c7b91;
+    border-radius: 50%;
+
+    &:hover {
+      color: #142033;
+      background: #f5faff;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #78b8f1;
+      outline-offset: 2px;
+    }
+  }
+
+  &__theme-icon {
+    width: 23px;
+    height: 23px;
+
+    &_sun {
+      display: none;
+    }
+  }
+
+  :root[data-theme='dark'] &__theme-icon_moon {
+    display: none;
+  }
+
+  :root[data-theme='dark'] &__theme-icon_sun {
+    display: block;
+  }
+
   #logout-button {
     position: static;
     flex: 0 0 44px;
