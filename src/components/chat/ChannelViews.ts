@@ -90,6 +90,20 @@ function channelTypeField(isPublic?: boolean): string {
   `;
 }
 
+function channelCommentsField(enabled = true): string {
+  return `
+    <div class="channel-view__setting">
+      <span>Комментарии к публикациям</span>
+      ${Button({
+        text: `${enabled ? 'Включены' : 'Выключены'}<small>Подписчики смогут обсуждать посты</small><span class="channel-view__setting-state${enabled ? ' channel-view__setting-state_enabled' : ''}" aria-hidden="true"></span>`,
+        mode: 'unstyled',
+        className: 'channel-view__setting-value',
+        attrs: { 'data-channel-setting': 'comments', 'aria-pressed': String(enabled) },
+      })}
+    </div>
+  `;
+}
+
 interface ChannelSubscribersView {
   subscribers: ChannelSubscriber[];
   searchQuery: string;
@@ -190,6 +204,7 @@ export function renderChannelCreate(form: ChannelFormView): string {
         ${nameField('channel-create-name', form.name, form.nameError)}
         ${descriptionField('channel-create-description', form.description)}
         ${channelTypeField(form.isPublic)}
+        ${channelCommentsField(form.commentsEnabled)}
         <p class="channel-view__error" role="status">${escapeHtml(form.submitError)}</p>
         <footer class="channel-view__footer channel-view__footer_create">
           ${Button({ text: form.submitting ? 'Создание…' : 'Создать канал', type: 'submit', mode: 'unstyled', className: 'channel-view__submit', disabled: form.submitting, attrs: { 'data-channel-create-submit': '' } })}
@@ -218,6 +233,7 @@ export function renderChannelEdit(
         ${nameField('channel-edit-name', form.name ?? chat.name, form.nameError)}
         ${descriptionField('channel-edit-description', form.description ?? chat.description)}
         ${channelTypeField(form.isPublic)}
+        ${channelCommentsField(form.commentsEnabled ?? chat.commentsEnabled ?? true)}
         ${subscribersBlock(chat.members_count ?? 0, options)}
         <p class="channel-view__error" role="status">${escapeHtml(form.submitError)}</p>
         <footer class="channel-view__footer">
@@ -240,8 +256,8 @@ export function renderChannelInfo(
   const footer =
     options.role === 'subscriber'
       ? `
-      <footer class="channel-view__footer channel-view__footer_info">
-        ${Button({ text: 'Покинуть канал', mode: 'unstyled', className: 'channel-view__leave', attrs: { 'data-channel-leave': '' } })}
+      <footer class="group-view__footer group-view__footer_info channel-view__footer-spacer">
+        ${Button({ text: `<img src="/design-assets/1df05.svg" alt="" width="19" height="19"> Покинуть канал`, mode: 'unstyled', attrs: { 'data-channel-leave': '' } })}
       </footer>
     `
       : options.role === 'guest' && chat.isPublic

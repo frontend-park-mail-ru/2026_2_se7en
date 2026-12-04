@@ -20,7 +20,7 @@ export function handleMessageSendKeydown(event: KeyboardEvent): boolean {
     event.shiftKey ||
     event.isComposing ||
     !(input instanceof HTMLTextAreaElement) ||
-    !input.matches('[data-message-input]')
+    !input.matches('[data-message-input], [data-channel-comment-input]')
   )
     return false;
 
@@ -28,6 +28,18 @@ export function handleMessageSendKeydown(event: KeyboardEvent): boolean {
   const send = input.form?.querySelector<HTMLButtonElement>('.chat-area__send');
   if (send && !send.disabled) input.form?.requestSubmit(send);
   return true;
+}
+
+/** Та же кнопка отправки используется в форме сообщения и комментария. */
+export function MessageSendButton({ disabled = false }: { disabled?: boolean } = {}): string {
+  return Button({
+    text: `<img src="${asset('1dc80.svg')}" alt="" width="20" height="20">`,
+    type: 'submit',
+    mode: 'unstyled',
+    className: 'chat-area__send',
+    ariaLabel: 'Отправить сообщение',
+    disabled,
+  });
 }
 
 /** Формирует HTML-разметку формы отправки сообщения. */
@@ -46,7 +58,7 @@ export function MessageSendForm({
 ${escapeHtml(draft)}</textarea>
         ${Button({ text: `<img src="${asset('5a40e.svg')}" alt="" width="19" height="19">`, mode: 'unstyled', className: 'chat-area__emoji', ariaLabel: 'Добавить эмодзи', title: 'Выбор эмодзи скоро появится', disabled: true, attrs: { 'data-message-emoji': '' } })}
       </div>
-      ${Button({ text: `<img src="${asset('1dc80.svg')}" alt="" width="20" height="20">`, type: 'submit', mode: 'unstyled', className: 'chat-area__send', ariaLabel: 'Отправить сообщение', disabled: !draft.trim() || Boolean(sending) })}
+      ${MessageSendButton({ disabled: !draft.trim() || Boolean(sending) })}
     </form>
   `;
 }

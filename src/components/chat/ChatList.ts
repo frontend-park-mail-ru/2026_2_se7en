@@ -91,30 +91,13 @@ export class ChatList {
     `;
   }
 
-  /** Заглушка на время первой загрузки списка. */
-  private renderSkeletonRows(): string {
-    const row = `
-      <div class="chat-panel__skeleton-row">
-        <span class="chat-panel__skeleton-avatar"></span>
-        <span class="chat-panel__skeleton-lines">
-          <span class="chat-panel__skeleton-line chat-panel__skeleton-line_short"></span>
-          <span class="chat-panel__skeleton-line"></span>
-        </span>
-        <span class="chat-panel__skeleton-time"></span>
-      </div>
-    `;
-    return row.repeat(6);
-  }
-
   private renderChatItems(
     chats: DisplayChat[],
     activeChat: DisplayChat | null,
     isLoading: boolean,
     filter: ChatFilter,
   ): string {
-    if (isLoading && chats.length === 0) {
-      return this.renderSkeletonRows();
-    }
+    if (isLoading && chats.length === 0) return '';
 
     const visibleChats = chats.filter((chat) => {
       switch (filter) {

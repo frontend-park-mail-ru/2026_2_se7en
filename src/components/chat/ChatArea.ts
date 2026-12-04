@@ -6,6 +6,7 @@ import { MessageSendForm } from './MessageSendForm.ts';
 import { PanelSearch } from '@/components/core/PanelSearch.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { formatSubscriberCount } from '@/helpers/chat.ts';
+import { formatViewsCount } from '@/helpers/chat.ts';
 import { renderPageControl } from '@/helpers/PagedScroll.ts';
 import type { DisplayChat, Message } from '@/api/chats/chats.types.ts';
 import {
@@ -19,6 +20,20 @@ import {
 const asset = (name: string): string => `/design-assets/${name}`;
 const READ_SCROLL_IDLE_MS = 200;
 
+function commentsCountLabel(count: number): string {
+  const mod100 = count % 100;
+  const mod10 = count % 10;
+  const suffix =
+    mod100 >= 11 && mod100 <= 14
+      ? 'комментариев'
+      : mod10 === 1
+        ? 'комментарий'
+        : mod10 >= 2 && mod10 <= 4
+          ? 'комментария'
+          : 'комментариев';
+  return `${count} ${suffix}`;
+}
+
 /** Отображает выбранный диалог, сообщения и форму отправки. */
 export class ChatArea {
   private positionedUnreadId?: string;
@@ -31,7 +46,7 @@ export class ChatArea {
     container: HTMLElement,
     markRead: (id: string) => void,
     loadLatest: () => Promise<boolean>,
-    markViews?: (ids: string[]) => void,
+    markViews?: (ids: string[]) => Promise<boolean>,
   ): void {
     this.disconnectHistory();
     const history = container.querySelector<HTMLElement>('[data-message-history]');
@@ -42,21 +57,42 @@ export class ChatArea {
     const separator = history.querySelector<HTMLElement>('[data-unread-separator]');
     const viewRows = history.querySelectorAll<HTMLElement>('[data-track-view]');
     if (markViews && viewRows.length && 'IntersectionObserver' in window) {
-      const visibleIds = new Set<string>();
+      const pendingViewIds = new Set<string>();
+      const targetsByViewId = new Map<string, Element>();
       this.viewObserver = new IntersectionObserver(
         (entries) => {
+          const visibleIds: string[] = [];
           for (const entry of entries) {
-            if (!entry.isIntersecting || entry.intersectionRatio < 0.6) continue;
-            const id = (entry.target as HTMLElement).dataset.messageId;
-            if (id && !this.trackedViewIds.has(id)) {
-              this.trackedViewIds.add(id);
-              visibleIds.add(id);
-            }
-            this.viewObserver?.unobserve(entry.target);
+            if (!entry.isIntersecting || entry.intersectionRatio < 0.25) continue;
+            const target = entry.target;
+            const id = target instanceof HTMLElement ? target.dataset.messageId : undefined;
+            if (!id || this.trackedViewIds.has(id) || pendingViewIds.has(id)) continue;
+            pendingViewIds.add(id);
+            targetsByViewId.set(id, target);
+            visibleIds.push(id);
           }
-          if (visibleIds.size) markViews([...visibleIds]);
+          if (!visibleIds.length) return;
+
+          const complete = (recorded: boolean) => {
+            for (const id of visibleIds) {
+              pendingViewIds.delete(id);
+              const target = targetsByViewId.get(id);
+              targetsByViewId.delete(id);
+              if (recorded) {
+                this.trackedViewIds.add(id);
+                if (target) this.viewObserver?.unobserve(target);
+              } else if (target?.isConnected) {
+                window.setTimeout(() => {
+                  if (target.isConnected) this.viewObserver?.observe(target);
+                }, 1500);
+              }
+            }
+          };
+          void markViews(visibleIds)
+            .then(complete)
+            .catch(() => complete(false));
         },
-        { root: history, threshold: 0.6 },
+        { root: history, threshold: 0.25 },
       );
       viewRows.forEach((row) => this.viewObserver?.observe(row));
     }
@@ -96,9 +132,24 @@ export class ChatArea {
 
     history.onscroll = onScroll;
     latest.onclick = async () => {
-      if (await loadLatest()) this.scrollToLatest(container, history.dataset.scrollKey);
+      const hasNewerMessages = history.dataset.hasNewer === 'true';
+      if (!hasNewerMessages || (await loadLatest())) {
+        this.scrollToLatest(container, history.dataset.scrollKey);
+      }
     };
     onScroll();
+  }
+
+  updateViewCounts(container: HTMLElement | null, counts: ReadonlyMap<string, number>): void {
+    if (!container) return;
+
+    for (const [messageId, count] of counts) {
+      const row = container.querySelector<HTMLElement>(
+        `[data-message-id="${CSS.escape(messageId)}"]`,
+      );
+      const label = row?.querySelector<HTMLElement>('.chat-area__message-views-count');
+      if (label) label.textContent = formatViewsCount(count);
+    }
   }
 
   scrollToLatest(container: HTMLElement, chatId: string | undefined): void {
@@ -128,7 +179,7 @@ export class ChatArea {
     const canCopy = message.canCopy ?? true;
     const author = message.author;
     const hasGroupAuthor = Boolean(author?.id && author.name);
-    const canReply = !message.isDeleted;
+    const canReply = !message.isDeleted && !message.isChannel;
     if (message.isDeleted) {
       return `
         <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}">
@@ -157,8 +208,20 @@ export class ChatArea {
           attrs: { 'data-message-jump': escapeHtml(message.replyTo.id) },
         })
       : '';
+    const commentCount = message.commentsCount ?? 0;
+    const channelCommentsHtml =
+      message.isChannel && (message.commentsEnabled || commentCount > 0)
+        ? `
+          <button type="button" class="chat-area__channel-comments" data-channel-comment-open="${escapeHtml(String(message.id))}" aria-label="Открыть комментарии к публикации${commentCount ? `, ${commentsCountLabel(commentCount)}` : ''}">
+            <svg class="chat-area__channel-comments-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.75h12a1.75 1.75 0 0 1 1.75 1.75v6A1.75 1.75 0 0 1 16 14.25H9l-4.5 2v-2H4a1.75 1.75 0 0 1-1.75-1.75v-6A1.75 1.75 0 0 1 4 4.75Z"/><path d="M6 8h8M6 10.75h5"/></svg>
+            <span>Комментарии</span>
+            ${commentCount ? `<strong>${commentCount}</strong>` : ''}
+            <span class="chat-area__channel-comments-chevron" aria-hidden="true">›</span>
+          </button>
+        `
+        : '';
     return `
-      <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}${hasGroupAuthor ? ' chat-area__message-row_group' : ''}${menuOpen ? ' chat-area__message-row_context-open' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}" ${!message.isChannel && !message.isOutgoing && !message.isRead ? 'data-unread-message' : ''} ${message.trackView ? 'data-track-view' : ''}>
+      <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}${hasGroupAuthor ? ' chat-area__message-row_group' : ''}${message.isChannel ? ' chat-area__message-row_channel' : ''}${menuOpen ? ' chat-area__message-row_context-open' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}" ${!message.isChannel && !message.isOutgoing && !message.isRead ? 'data-unread-message' : ''} ${message.trackView ? 'data-track-view' : ''}>
         ${
           (canEdit || canDelete || canCopy || canReply) && !menuOpen
             ? `
@@ -184,6 +247,7 @@ export class ChatArea {
               })
             : ''
         }
+        ${message.isChannel ? `<div class="chat-area__channel-thread${channelCommentsHtml ? ' chat-area__channel-thread_has-comments' : ''}">` : ''}
         <div class="chat-area__message${message.isOutgoing ? ' chat-area__message_outgoing' : ''}${author?.name ? ' chat-area__message_group' : ''}${message.replyTo ? ' chat-area__message_reply' : ''}">
           ${
             author?.name
@@ -209,6 +273,8 @@ export class ChatArea {
             ${message.isOutgoing && !message.isChannel ? (message.isRead ? MessageReadIcon : MessageSentIcon) : ''}
           </span>
         </div>
+        ${channelCommentsHtml}
+        ${message.isChannel ? '</div>' : ''}
         ${
           menuOpen
             ? `
@@ -535,7 +601,7 @@ export class ChatArea {
     }
 
     if (role !== 'creator') {
-      return '<div class="chat-area__channel-bar"></div>';
+      return '';
     }
 
     return MessageSendForm({
