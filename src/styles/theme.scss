@@ -1,0 +1,158 @@
+html[data-theme='dark'] {
+  color-scheme: dark;
+
+  body {
+    color: #edf1f5;
+    background: #111315;
+  }
+
+  .layout,
+  .profile-page,
+  .register-page {
+    color: #edf1f5;
+    background: #111315;
+  }
+
+  .chat-area__message_outgoing,
+  .chat-panel__filter_active {
+    color: #f2f4f6;
+  }
+
+  .sidebar .sidebar__theme-button {
+    color: #edf1f5;
+    background: transparent;
+    border: 0;
+
+    &:hover {
+      color: #fff;
+      background: #343c45;
+    }
+  }
+
+  .sidebar #logout-button {
+    color: #edf1f5;
+    background: transparent;
+  }
+
+  .sidebar .sidebar__bottom #logout-button:hover {
+    color: #fff;
+    background: #343c45;
+  }
+
+  .profile-menu__item_active,
+  .profile-menu__item_active:hover {
+    color: #f2f4f6;
+    background: #24282e;
+  }
+
+  .panel-search {
+    background: #24282e;
+    border: 1px solid #3a424c;
+    border-radius: 12px;
+  }
+
+  .sidebar .sidebar__avatar {
+    background: #27333f;
+  }
+
+  .sidebar__avatar-letter {
+    color: #edf1f5;
+  }
+
+  body {
+    .chat-area__actions [data-dialog-menu-toggle] img,
+    img[src*='/63b18.svg'] {
+      filter: brightness(0) invert(1);
+    }
+
+    .chat-area__menu .chat-area__menu-danger,
+    .group-view__member-popover .group-view__member-remove-action,
+    .channel-view__leave,
+    .chat-area__message-actions .chat-area__message-action-danger,
+    .chat-area__message-context .chat-area__message-context-danger,
+    .chat-area__delete-everyone,
+    .chat-area__delete-everyone span {
+      color: #ff5b61;
+    }
+
+    .chat-area__modal-actions .chat-area__modal-danger,
+    .group-view__modal-actions .group-view__modal-danger {
+      color: #fff;
+      background: #ff4b55;
+    }
+
+    .chat-area__message:not(.chat-area__message_outgoing) {
+      color: #edf1f5;
+      background: #252b33;
+      border: 1px solid #353d47;
+      box-shadow: none;
+    }
+
+    .group-create-panel__header {
+      border-bottom: 0;
+    }
+
+    .group-create-panel {
+      --group-view-check-background: #24282e;
+      --group-view-check-border: #596575;
+      --group-view-check-selected-background: #fff;
+      --group-view-check-selected-border: #fff;
+      --group-view-check-mark: #111315;
+    }
+
+    .chat-area__avatar,
+    .chat-area__message-author-avatar,
+    .chat-item__avatar,
+    .contact-item__avatar,
+    .contact-dialog__avatar,
+    .contact-picker__avatar,
+    .group-view__avatar,
+    .channel-view__photo-avatar,
+    .channel-view__subscriber-avatar,
+    .profile-card__avatar,
+    .profile-overview__avatar,
+    .sidebar__avatar {
+      color: #edf1f5;
+      background: #27333f;
+      border-color: #3a4653;
+    }
+
+    .channel-view__link {
+      border: 1px solid #353b43;
+    }
+
+    .channel-view__setting-value {
+      color: #edf1f5;
+      background: #24282e;
+      border: 1px solid #3a424c;
+    }
+
+    .chat-area__input-wrap {
+      background: #1d2229;
+      border: 1px solid #3a424c;
+    }
+
+    input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']):not(
+        [type='reset']
+      ):not([type='hidden']):not([type='file']):not([type='search']),
+    textarea:not([hidden]):not([data-message-input]),
+    select:not([hidden]),
+    .profile-field__input textarea.input__field {
+      color: #edf1f5;
+      background-color: #24282e;
+      border: 1px solid #3a424c;
+
+      &::placeholder {
+        color: #9eacba;
+        opacity: 1;
+      }
+
+      &:focus,
+      &:focus-visible {
+        border-color: #6f9fd2;
+        outline: 2px solid rgba(111, 159, 210, 0.3);
+        outline-offset: 1px;
+      }
+    }
+  }
+}

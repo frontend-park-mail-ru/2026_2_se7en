@@ -1,4 +1,5 @@
 import './styles/base.scss';
+import './styles/theme.scss';
 import { ChatsPage } from '@/pages/ChatsPage/ChatsPage.ts';
 import { ContactsPage } from '@/pages/ContactsPage/ContactsPage.ts';
 import { LoginPage } from '@/pages/LoginPage/LoginPage.ts';
@@ -8,6 +9,7 @@ import { RegisterPage } from '@/pages/RegisterPage/RegisterPage.ts';
 import { UserProfilePage } from '@/pages/UserProfilePage/UserProfilePage';
 import { UsersPage } from '@/pages/UsersPage/UsersPage.ts';
 import { bindTooltips } from '@/components/core/Tooltip.ts';
+import { initTheme } from '@/helpers/Theme.ts';
 import { router } from '@/helpers/Router.ts';
 import { user } from '@/store/User';
 
@@ -24,6 +26,7 @@ router
   .use(ROUTES.PROFILE_PATTERN, ProfilePage, { requiresAuth: true });
 
 async function initApp() {
+  initTheme();
   await user.updateCurrentUser();
   bindTooltips();
   router.start();
