@@ -23,6 +23,7 @@ interface CSRFTokenResponse {
  * Базовый класс для выполнения HTTP-запросов к серверу.
  */
 export class ServerApi {
+  private static readonly requestTimeoutMs = 30_000;
   private static csrfToken: string | null = null;
   private static csrfTokenExpiresAt = 0;
   private static csrfTokenRequest: Promise<string | null> | null = null;
@@ -35,6 +36,28 @@ export class ServerApi {
     this.csrfTokenRequest = null;
   }
 
+  private static async withRequestTimeout<T>(
+    request: (signal: AbortSignal) => Promise<T>,
+    externalSignal?: AbortSignal | null,
+  ): Promise<T> {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), this.requestTimeoutMs);
+    const abortFromExternalSignal = (): void => controller.abort();
+
+    if (externalSignal?.aborted) {
+      controller.abort();
+    } else {
+      externalSignal?.addEventListener('abort', abortFromExternalSignal, { once: true });
+    }
+
+    try {
+      return await request(controller.signal);
+    } finally {
+      window.clearTimeout(timeoutId);
+      externalSignal?.removeEventListener('abort', abortFromExternalSignal);
+    }
+  }
+
   private static async getCsrfToken(): Promise<string | null> {
     if (this.csrfToken && Date.now() < this.csrfTokenExpiresAt) return this.csrfToken;
     if (this.csrfTokenRequest) return this.csrfTokenRequest;
@@ -42,20 +65,23 @@ export class ServerApi {
     const generation = this.csrfGeneration;
     const request = (async () => {
       try {
-        const response = await fetch(`${BASE_URL}${CSRF_URL}`, {
-          credentials: 'include',
-          cache: 'no-store',
+        return await this.withRequestTimeout(async (signal) => {
+          const response = await fetch(`${BASE_URL}${CSRF_URL}`, {
+            credentials: 'include',
+            cache: 'no-store',
+            signal,
+          });
+          if (!response.ok) return null;
+          const data = (await response.json()) as Partial<CSRFTokenResponse> | null;
+          if (!data || typeof data.csrf_token !== 'string') {
+            return null;
+          }
+          if (generation !== this.csrfGeneration) return null;
+          this.csrfToken = data.csrf_token;
+          // Токен backend действует 24 часа; обновляем его с запасом.
+          this.csrfTokenExpiresAt = Date.now() + 23 * 60 * 60 * 1000;
+          return this.csrfToken;
         });
-        if (!response.ok) return null;
-        const data = (await response.json()) as Partial<CSRFTokenResponse> | null;
-        if (!data || typeof data.csrf_token !== 'string') {
-          return null;
-        }
-        if (generation !== this.csrfGeneration) return null;
-        this.csrfToken = data.csrf_token;
-        // Токен backend действует 24 часа; обновляем его с запасом.
-        this.csrfTokenExpiresAt = Date.now() + 23 * 60 * 60 * 1000;
-        return this.csrfToken;
       } catch {
         return null;
       }
@@ -118,15 +144,16 @@ export class ServerApi {
         headers.set(CSRF_HEADER, csrf);
       }
 
-      const send = async (): Promise<{ response: Response; data: unknown }> => {
-        const response = await fetch(url, config);
-        const data =
-          response.headers.get('content-type')?.includes('application/json') &&
-          response.status !== STATUSES.NO_CONTENT
-            ? await response.json().catch(() => null)
-            : null;
-        return { response, data };
-      };
+      const send = (): Promise<{ response: Response; data: unknown }> =>
+        ServerApi.withRequestTimeout(async (signal) => {
+          const response = await fetch(url, { ...config, signal });
+          const data =
+            response.headers.get('content-type')?.includes('application/json') &&
+            response.status !== STATUSES.NO_CONTENT
+              ? await response.json().catch(() => null)
+              : null;
+          return { response, data };
+        }, config.signal);
 
       let { response, data: responseData } = await send();
       if (
