@@ -406,7 +406,7 @@ $chat-text-color: #142033;
 
 .chat-panel__search-section {
   padding: 10px 8px;
-  border-bottom: 1px solid #ecf2f7;
+  border-bottom: 1px solid #c5d5e5;
 
   h3,
   p {
@@ -420,6 +420,11 @@ $chat-text-color: #142033;
 
   p {
     color: #6c7b91;
+  }
+
+  // Разделяем результаты поиска линией.
+  .chat-item:not(:last-child) {
+    border-bottom: 1px solid #ecf2f7;
   }
 }
 
@@ -442,6 +447,11 @@ $chat-text-color: #142033;
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+
+  // На телефоне кнопки переносим на отдельную строку.
+  @media (max-width: 700px) {
+    flex: 0 0 100%;
+  }
 
   .chat-panel__search-more {
     margin: 0;
