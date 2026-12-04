@@ -46,6 +46,12 @@ html[data-theme='dark'] {
     border: 1px solid #3b5064;
   }
 
+  .panel-search {
+    background: #24282e;
+    border: 1px solid #3a424c;
+    border-radius: 12px;
+  }
+
   .sidebar .sidebar__avatar {
     background: #27333f;
   }
@@ -129,7 +135,7 @@ html[data-theme='dark'] {
 
     input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']):not(
         [type='reset']
-      ):not([type='hidden']):not([type='file']),
+      ):not([type='hidden']):not([type='file']):not([type='search']),
     textarea:not([hidden]):not([data-message-input]),
     select:not([hidden]),
     .profile-field__input textarea.input__field {
