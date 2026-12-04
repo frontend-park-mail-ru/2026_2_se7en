@@ -11,7 +11,7 @@ export function setTheme(theme: Theme): void {
   try {
     localStorage.setItem(STORAGE_KEY, theme);
   } catch {
-    // The selected theme remains active for this page when storage is unavailable.
+    return;
   }
 }
 
