@@ -36,6 +36,7 @@ export interface ChannelSubscriber {
   name: string;
   initials: string;
   status: string;
+  avatarUrl?: string | null;
 }
 
 /**

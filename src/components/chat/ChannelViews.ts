@@ -131,7 +131,7 @@ function subscribersBlock(
     .map(
       (subscriber) => `
       <div class="channel-view__subscriber" data-subscriber-name="${escapeHtml(subscriber.name.toLocaleLowerCase('ru-RU'))}" ${query && !subscriber.name.toLocaleLowerCase('ru-RU').includes(query) ? 'hidden' : ''}>
-        <span class="channel-view__subscriber-avatar">${escapeHtml(subscriber.initials)}${subscriber.status === 'в сети' ? '<span class="channel-view__subscriber-online"></span>' : ''}</span>
+        <span class="channel-view__subscriber-avatar">${subscriber.avatarUrl ? `<img class="channel-view__subscriber-photo" src="${escapeHtml(subscriber.avatarUrl)}" alt="">` : escapeHtml(subscriber.initials)}${subscriber.status === 'в сети' ? '<span class="channel-view__subscriber-online"></span>' : ''}</span>
         <span class="channel-view__subscriber-text">
           <strong>${escapeHtml(subscriber.name)}</strong>
           <small>${escapeHtml(subscriber.status)}</small>
