@@ -21,11 +21,12 @@ html[data-theme='dark'] {
   .sidebar .sidebar__theme-button {
     color: #edf1f5;
     background: #24282e;
-    border: 1px solid #353b43;
+    border: 1px solid #2d333a;
 
     &:hover {
       color: #fff;
       background: #343c45;
+      border-color: #3a424c;
     }
   }
 
