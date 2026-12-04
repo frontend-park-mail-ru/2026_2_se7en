@@ -39,6 +39,13 @@ html[data-theme='dark'] {
     background: #343c45;
   }
 
+  .profile-menu__item_active,
+  .profile-menu__item_active:hover {
+    color: #f2f4f6;
+    background: #273746;
+    border: 1px solid #3b5064;
+  }
+
   .sidebar .sidebar__avatar {
     background: #27333f;
   }
