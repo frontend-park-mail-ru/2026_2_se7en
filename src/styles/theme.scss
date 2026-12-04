@@ -32,11 +32,11 @@ html[data-theme='dark'] {
   .sidebar #logout-button {
     color: #edf1f5;
     background: transparent;
+  }
 
-    &:hover {
-      color: #fff;
-      background: #343c45;
-    }
+  .sidebar .sidebar__bottom #logout-button:hover {
+    color: #fff;
+    background: #343c45;
   }
 
   .sidebar .sidebar__avatar {
