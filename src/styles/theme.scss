@@ -20,13 +20,22 @@ html[data-theme='dark'] {
 
   .sidebar .sidebar__theme-button {
     color: #edf1f5;
-    background: #24282e;
-    border: 1px solid #2d333a;
+    background: transparent;
+    border: 0;
 
     &:hover {
       color: #fff;
       background: #343c45;
-      border-color: #3a424c;
+    }
+  }
+
+  .sidebar #logout-button {
+    color: #edf1f5;
+    background: transparent;
+
+    &:hover {
+      color: #fff;
+      background: #343c45;
     }
   }
 
