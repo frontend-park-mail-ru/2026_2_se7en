@@ -17,11 +17,12 @@ const CONFIRM_OPEN_CLASS = 'bottom-bar_confirm-open';
  */
 export class BottomTabBar {
   private outsideBound = false;
+  private barBound = false;
 
   render(): string {
     return `
       <nav class="bottom-bar" id="${BAR_ID}" aria-label="Основная навигация">
-        <a href="${ROUTES.HOME}" class="bottom-bar__tab bottom-bar__tab_chats">
+        <a href="${ROUTES.HOME}" data-chats-nav class="bottom-bar__tab bottom-bar__tab_chats">
           ${ChatsIcon}
           <span>Чаты</span>
         </a>
@@ -63,7 +64,12 @@ export class BottomTabBar {
   }
 
   bindEvents(): void {
-    document.getElementById(BAR_ID)?.addEventListener('click', this.handleBarClick);
+    // Делегирование на document: бар пересоздаётся при перерисовках страниц,
+    // а обработчик должен переживать замены узла.
+    if (!this.barBound) {
+      document.addEventListener('click', this.handleBarClick);
+      this.barBound = true;
+    }
 
     if (!this.outsideBound) {
       document.addEventListener('click', this.handleOutsideClick);
@@ -72,14 +78,19 @@ export class BottomTabBar {
   }
 
   unbindEvents(): void {
+    document.removeEventListener('click', this.handleBarClick);
     document.removeEventListener('click', this.handleOutsideClick);
+    this.barBound = false;
     this.outsideBound = false;
   }
 
   private readonly handleBarClick = (event: MouseEvent): void => {
-    const bar = document.getElementById(BAR_ID);
     const target = event.target as Element | null;
-    if (!bar || !target) {
+    if (!target?.closest(`#${BAR_ID}`)) {
+      return;
+    }
+    const bar = document.getElementById(BAR_ID);
+    if (!bar) {
       return;
     }
 

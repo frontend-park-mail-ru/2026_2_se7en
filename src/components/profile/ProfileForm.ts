@@ -40,6 +40,7 @@ export function ProfileForm({
   cancelHref = ROUTES.PROFILE_SECURITY,
   isSubmitting = false,
   formError = null,
+  hideActionsUntilDirty = false,
 }: ProfileFormParams): string {
   const fieldsHtml = fields
     .map((field) => {
@@ -84,6 +85,10 @@ export function ProfileForm({
                     name: field.name,
                     value: field.value || '',
                     className: inputClass,
+                    attrs: {
+                      ...(field.inputMode ? { inputmode: field.inputMode } : {}),
+                      ...(field.autocomplete ? { autocomplete: field.autocomplete } : {}),
+                    },
                   })
             }
             ${passwordToggle}
@@ -112,7 +117,7 @@ export function ProfileForm({
         ${fieldsHtml}
       </div>
 
-      <div class="profile-form__actions">
+      <div class="profile-form__actions"${hideActionsUntilDirty ? ' data-actions-until-dirty hidden' : ''}>
         <a
           href="${cancelHref}"
           class="button button_secondary profile-form__btn"

@@ -2,7 +2,7 @@ import { Button } from '@/components/core/Button.ts';
 import type { PublicProfileView } from '@/components/profile/PublicProfileModal.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 
-export const SEARCH_SECTIONS = ['users', 'contacts', 'chats', 'messages'] as const;
+export const SEARCH_SECTIONS = ['chats', 'messages', 'contacts', 'users'] as const;
 export type SearchSection = (typeof SEARCH_SECTIONS)[number];
 
 export interface SidebarSearchItem {

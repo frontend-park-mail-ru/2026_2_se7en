@@ -153,6 +153,10 @@ $chat-area-author-avatar-size-mobile: 37px;
     }
   }
 
+  &__channel-members {
+    color: #142033 !important;
+  }
+
   &__actions {
     @include flex;
     gap: 8px;
@@ -503,6 +507,7 @@ $chat-area-author-avatar-size-mobile: 37px;
     min-width: 0;
     font-size: 13px;
     line-height: 1.45;
+    white-space: pre-wrap;
     @include wrap-long-words;
   }
 
@@ -583,7 +588,7 @@ $chat-area-author-avatar-size-mobile: 37px;
     @include flex;
     flex: 0 0 auto;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     color: #9aa8ba;
     font-size: 9px;
     white-space: nowrap;
@@ -594,6 +599,14 @@ $chat-area-author-avatar-size-mobile: 37px;
   }
 
   &__message_outgoing &__message-meta {
+    color: #fff;
+  }
+
+  &__message_outgoing &__message-views {
+    color: #9aa8ba;
+  }
+
+  &__message_outgoing &__message-views-icon .icon {
     color: #fff;
   }
 
@@ -748,11 +761,30 @@ $chat-area-author-avatar-size-mobile: 37px;
   &__message-views {
     @include flex;
     @include flex-align-center;
-    gap: 3px;
+    flex: 0 0 auto;
+    flex-direction: row;
+    gap: 2px;
+    color: #9aa8ba;
 
-    .icon {
-      width: 12px;
-      height: 12px;
+    &-icon {
+      display: flex;
+      flex: 0 0 11px;
+      align-items: center;
+      justify-content: center;
+      width: 11px;
+      height: 11px;
+
+      .icon {
+        display: block;
+        width: 11px;
+        height: 11px;
+        color: #9aa8ba;
+      }
+    }
+
+    &-count {
+      display: block;
+      line-height: 1;
     }
   }
 
@@ -868,18 +900,24 @@ $chat-area-author-avatar-size-mobile: 37px;
     align-items: center;
     gap: 8px;
     min-width: 0;
-    height: 48px;
-    padding: 0 16px;
+    min-height: 48px;
+    padding: 6px 16px;
     background: #f5faff;
     border-radius: 14px;
 
-    input {
+    textarea {
       flex: 1;
       min-width: 0;
+      max-height: 52px;
+      padding: 0;
+      border: 0;
+      resize: none;
+      field-sizing: content;
       outline: 0;
       background: transparent;
       color: #142033;
       font-size: 14px;
+      line-height: 1.4;
 
       &::placeholder {
         color: #9aa8ba;
@@ -1092,8 +1130,8 @@ $chat-area-author-avatar-size-mobile: 37px;
     }
 
     &__input-wrap {
-      height: 44px;
-      padding: 0 12px;
+      min-height: 44px;
+      padding: 6px 12px;
     }
 
     &__send {

@@ -1,7 +1,6 @@
 import type { ProfileTab } from '@/components/profile/profile.types.ts';
 import { validateForbiddenChars } from '@/helpers/Validation.ts';
 import {
-  EMAIL_REGEX,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   VALIDATION_MESSAGES,
@@ -86,8 +85,8 @@ export function validateProfileField(
       ) {
         return 'first_name_length';
       }
-      if (!PROFILE_REGEXES.NAME_NO_DIGITS.test(value)) {
-        return 'first_name_no_digits';
+      if (!PROFILE_REGEXES.NAME.test(value)) {
+        return 'first_name_letters';
       }
       return null;
     }
@@ -100,8 +99,8 @@ export function validateProfileField(
       ) {
         return 'last_name_length';
       }
-      if (!PROFILE_REGEXES.NAME_NO_DIGITS.test(value)) {
-        return 'last_name_no_digits';
+      if (!PROFILE_REGEXES.NAME.test(value)) {
+        return 'last_name_letters';
       }
       return null;
     }
@@ -123,7 +122,13 @@ export function validateProfileField(
       if (value.length > PROFILE_LIMITS.MAX_EMAIL_LENGTH) {
         return 'email_max_length';
       }
-      if (!EMAIL_REGEX.test(value)) {
+      const local = value.split('@')[0];
+      if (
+        !PROFILE_REGEXES.EMAIL.test(value) ||
+        local.startsWith('.') ||
+        local.endsWith('.') ||
+        local.includes('..')
+      ) {
         return 'email_invalid_format';
       }
       return null;
@@ -171,8 +176,8 @@ export function validateProfileField(
 export function validateProfileTab(
   tab: Exclude<ProfileTab, 'security' | 'overview' | 'menu'>,
   values: ProfileFormValues,
+  fields = PROFILE_TAB_FIELDS[tab],
 ): { isValid: boolean; fieldErrors: ProfileFieldErrors } {
-  const fields = PROFILE_TAB_FIELDS[tab];
   const fieldErrors: ProfileFieldErrors = {};
 
   for (const field of fields) {
@@ -224,14 +229,14 @@ export function normalizeProfileBackendReason(field: ProfileField, reason: strin
       return 'phone_invalid_format';
 
     case 'first_name':
-      if (normalized === 'contains_digits' || normalized.includes('digit')) {
-        return 'first_name_no_digits';
+      if (normalized.includes('digit') || normalized.includes('format')) {
+        return 'first_name_letters';
       }
       return 'first_name_length';
 
     case 'last_name':
-      if (normalized === 'contains_digits' || normalized.includes('digit')) {
-        return 'last_name_no_digits';
+      if (normalized.includes('digit') || normalized.includes('format')) {
+        return 'last_name_letters';
       }
       return 'last_name_length';
 

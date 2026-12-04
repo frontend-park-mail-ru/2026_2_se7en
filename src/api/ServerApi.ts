@@ -93,6 +93,7 @@ export class ServerApi {
       ...restOptions,
       headers,
       credentials: 'include',
+      cache: 'no-store',
     };
 
     if (options.body !== undefined) {
@@ -151,9 +152,13 @@ export class ServerApi {
       const errorData: ErrorData =
         responseData && typeof responseData === 'object' ? (responseData as ErrorData) : {};
 
-      if (response.status === STATUSES.UNAUTHORIZED) this.clearCsrfToken();
-      if (response.status === STATUSES.UNAUTHORIZED && !skipAuthRedirect)
-        eventBus.emit('auth:unauthorized');
+      if (
+        response.status === STATUSES.UNAUTHORIZED &&
+        sessionGeneration === ServerApi.csrfGeneration
+      ) {
+        this.clearCsrfToken();
+        if (!skipAuthRedirect) eventBus.emit('auth:unauthorized');
+      }
 
       return new ApiError(
         errorData.code ?? ERROR_CODES.UNKNOWN_ERROR,
