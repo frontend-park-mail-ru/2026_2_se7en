@@ -72,7 +72,7 @@ export const toChannelDetail = (detail: BackendChannelDetail): ChannelDetailResp
   is_muted: false,
   is_public: detail.is_public ?? false,
   publish_policy: 'creator',
-  comments_enabled: false,
+  comments_enabled: detail.comments_enabled ?? true,
   link:
     detail.link && detail.chat.id
       ? new URL(
@@ -145,11 +145,100 @@ export class ChannelsApi extends ServerApi {
       is_deleted: false,
       deleted_for_me: false,
       views_count: post.views,
+      comments_count: post.comments?.length ?? 0,
       created_at: post.createdAt,
       updated_at: post.createdAt,
     }));
 
     return new ApiSuccess({ items }, 200);
+  }
+
+  static async getPostComments(
+    channelId: string,
+    postId: string,
+    before?: string,
+  ): Promise<ApiResult<ListMessagesResponse>> {
+    if (!USING_MOCK.CHANNELS) {
+      const query = new URLSearchParams({ limit: '50' });
+      if (before) query.set('before', before);
+      return this._request<ListMessagesResponse>(
+        `${channelMessagesUrl(channelId)}/${encodeURIComponent(postId)}/comments?${query}`,
+      );
+    }
+
+    await delay();
+    const channel = findMockChannel(channelId);
+    const post = channel?.posts.find((item) => item.id === postId);
+    if (!channel || !post) return channelNotFound();
+    const comments = post.comments ?? [];
+    const beforeIndex = before ? comments.findIndex((comment) => comment.id === before) : -1;
+    const end = beforeIndex < 0 ? comments.length : beforeIndex;
+    const start = Math.max(0, end - 50);
+    const page = comments.slice(start, end).reverse();
+    return new ApiSuccess({ items: page, has_more: start > 0 }, 200);
+  }
+
+  static async commentOnPost(
+    channelId: string,
+    postId: string,
+    content: string,
+  ): Promise<ApiResult<ChatMessage>> {
+    if (!USING_MOCK.CHANNELS) {
+      return this._request<ChatMessage>(channelMessagesUrl(channelId), {
+        method: 'POST',
+        body: { content, type: 'text', reply_to_message_id: postId },
+      });
+    }
+
+    await delay();
+    const channel = findMockChannel(channelId);
+    const post = channel?.posts.find((item) => item.id === postId);
+    if (!channel || !post) return channelNotFound();
+    const now = new Date().toISOString();
+    const comment: ChatMessage = {
+      id: `${postId}-comment-${(post.comments?.length ?? 0) + 1}`,
+      user_id: user.getId(),
+      chat_id: channel.id,
+      reply_to: { id: postId },
+      content,
+      type: 'text',
+      is_edited: false,
+      is_read: true,
+      is_deleted: false,
+      deleted_for_me: false,
+      author: { user_id: user.getId(), nickname: user.getName(), first_name: user.getName() },
+      created_at: now,
+      updated_at: now,
+    };
+    post.comments ??= [];
+    post.comments.push(comment);
+    return new ApiSuccess(comment, 201);
+  }
+
+  static async deletePostComment(
+    channelId: string,
+    commentId: string,
+  ): Promise<ApiResult<ChatMessage>> {
+    if (!USING_MOCK.CHANNELS) {
+      const query = new URLSearchParams({ scope: 'everyone' });
+      return this._request<ChatMessage>(
+        `${channelMessagesUrl(channelId)}/${encodeURIComponent(commentId)}?${query}`,
+        { method: 'DELETE' },
+      );
+    }
+
+    await delay();
+    const channel = findMockChannel(channelId);
+    if (!channel) return channelNotFound();
+    const post = channel.posts.find((item) =>
+      item.comments?.some((comment) => comment.id === commentId),
+    );
+    const comment = post?.comments?.find((item) => item.id === commentId);
+    if (!post || !comment) return channelNotFound();
+    comment.is_deleted = true;
+    comment.content = null;
+    post.comments = post.comments?.filter((item) => item.id !== commentId);
+    return new ApiSuccess(comment, 200);
   }
 
   /** Записать просмотры публикаций без раскрытия зрителей клиенту. */
@@ -288,6 +377,7 @@ export class ChannelsApi extends ServerApi {
           name: payload.name,
           description: payload.description,
           is_public: payload.is_public,
+          comments_enabled: payload.comments_enabled,
         },
       });
       if (result instanceof ApiError) return result;
@@ -335,6 +425,7 @@ export class ChannelsApi extends ServerApi {
           description: payload.description,
           set_description: true,
           is_public: payload.is_public,
+          comments_enabled: payload.comments_enabled,
         },
       });
       if (result instanceof ApiError) return result;

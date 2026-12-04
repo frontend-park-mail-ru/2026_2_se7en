@@ -71,6 +71,7 @@ export interface WsMessage {
   is_read: boolean;
   is_deleted: boolean;
   deleted_for_me: boolean;
+  comments_count?: number;
   type: 'text' | 'sticker';
   created_at: string;
   updated_at: string;

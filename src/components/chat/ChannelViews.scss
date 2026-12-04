@@ -441,13 +441,8 @@
     }
   }
 
-  &__leave {
-    color: #ff4b55;
-    font-size: 14px;
-
-    &:hover {
-      text-decoration: underline;
-    }
+  &__footer-spacer {
+    margin-top: auto;
   }
 
   &__channel-subscribe {
