@@ -66,6 +66,18 @@ html[data-theme='dark'] {
       box-shadow: none;
     }
 
+    .group-create-panel__header {
+      border-bottom: 0;
+    }
+
+    .group-create-panel {
+      --group-view-check-background: #24282e;
+      --group-view-check-border: #596575;
+      --group-view-check-selected-background: #fff;
+      --group-view-check-selected-border: #fff;
+      --group-view-check-mark: #111315;
+    }
+
     .chat-area__avatar,
     .chat-area__message-author-avatar,
     .chat-item__avatar,
@@ -87,11 +99,18 @@ html[data-theme='dark'] {
       border: 1px solid #353b43;
     }
 
+    .channel-view__setting-value {
+      color: #edf1f5;
+      background: #24282e;
+      border: 1px solid #3a424c;
+    }
+
     input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']):not(
         [type='reset']
       ):not([type='hidden']):not([type='file']),
-    textarea,
-    select {
+    textarea:not([hidden]),
+    select:not([hidden]),
+    .profile-field__input textarea.input__field {
       color: #edf1f5;
       background-color: #24282e;
       border: 1px solid #3a424c;

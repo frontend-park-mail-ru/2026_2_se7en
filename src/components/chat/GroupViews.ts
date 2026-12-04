@@ -55,13 +55,7 @@ function avatarPicker(
 /** Иконка-галочка выбора участника: отмечена или нет. */
 function checkIcon(selected: boolean): string {
   return `
-    <img
-      class="group-view__check"
-      src="${asset(selected ? '22ee3.svg' : '44f03.svg')}"
-      alt="${selected ? 'Выбран' : 'Не выбран'}"
-      width="22"
-      height="22"
-    >
+    <span class="group-view__check${selected ? ' group-view__check_selected' : ''}" aria-hidden="true"></span>
   `;
 }
 

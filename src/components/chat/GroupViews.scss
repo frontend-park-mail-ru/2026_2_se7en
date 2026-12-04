@@ -548,6 +548,11 @@
 .group-create-panel {
   flex: 0 0 402px;
   border-right: 1px solid #ecf2f7;
+  --group-view-check-background: #fff;
+  --group-view-check-border: #99a8ba;
+  --group-view-check-selected-background: #000;
+  --group-view-check-selected-border: #000;
+  --group-view-check-mark: #fff;
 
   &__header {
     border-bottom: 0;
@@ -700,9 +705,36 @@
   }
 
   .group-view__check {
+    position: relative;
+    display: block;
     flex: 0 0 22px;
     width: 22px;
     height: 22px;
+    background: var(--group-view-check-background);
+    border: 1px solid var(--group-view-check-border);
+    border-radius: 6px;
+
+    &::after {
+      position: absolute;
+      top: 3px;
+      left: 7px;
+      width: 5px;
+      height: 10px;
+      content: '';
+      opacity: 0;
+      border: solid var(--group-view-check-mark);
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+
+    &_selected {
+      background: var(--group-view-check-selected-background);
+      border-color: var(--group-view-check-selected-border);
+
+      &::after {
+        opacity: 1;
+      }
+    }
   }
 }
 
@@ -786,4 +818,8 @@
   .group-create-panel__footer {
     padding: 8px 24px 24px;
   }
+}
+
+.group-create-panel__header {
+  border-bottom: 0;
 }
