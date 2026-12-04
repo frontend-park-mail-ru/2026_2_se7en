@@ -105,10 +105,15 @@ html[data-theme='dark'] {
       border: 1px solid #3a424c;
     }
 
+    .chat-area__input-wrap {
+      background: #1d2229;
+      border: 1px solid #3a424c;
+    }
+
     input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']):not(
         [type='reset']
       ):not([type='hidden']):not([type='file']),
-    textarea:not([hidden]),
+    textarea:not([hidden]):not([data-message-input]),
     select:not([hidden]),
     .profile-field__input textarea.input__field {
       color: #edf1f5;
