@@ -1,6 +1,6 @@
 import './ContactsPage.scss';
-import { ChatsApi } from '@/api/chats/ChatsApi.ts';
 import { ApiError } from '@/api/ApiResponse.ts';
+import { ChatsApi } from '@/api/chats/ChatsApi.ts';
 import { ContactDialog } from '@/components/contacts/ContactDialog.ts';
 import { ContactsApi } from '@/api/contacts/ContactsApi.ts';
 import { ContactsList } from '@/components/contacts/ContactsList.ts';

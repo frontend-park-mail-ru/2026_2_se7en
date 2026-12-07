@@ -58,6 +58,7 @@ export class ChatsPageModel {
   private readonly pendingChatReceipts = new Set<string>();
   private refreshAfterMessageLoad = false;
   private pendingMessages: ChatMessage[] = [];
+  private channelPostsRequestVersion = 0;
   private readonly receivedChannelCommentIds = new Set<string>();
   private readonly deletedChannelCommentIds = new Set<string>();
   readonly chatPagination = new PagedWindow<DisplayChat & { id: string }, ChatCursor>((cursor) =>
@@ -461,15 +462,20 @@ export class ChatsPageModel {
   }
   /** Загружает публикации канала в общий список сообщений. */
   private async loadChannelPosts(id: string, version: number): Promise<void> {
+    const requestVersion = ++this.channelPostsRequestVersion;
+    const previousPosts = new Set(this.messages.value);
     const result = await ChannelsApi.getChannelPosts(id);
-    if (version !== this.selectionVersion) return;
+    if (version !== this.selectionVersion || requestVersion !== this.channelPostsRequestVersion)
+      return;
     if (result instanceof ApiError) {
       this.messagesError.value = result.message;
       this.messagesLoading.value = false;
       return;
     }
-    const currentPosts = this.messages.value.filter((message) => message.chat_id === id);
-    const posts = sortChannelMessages([...result.data.items, ...currentPosts]);
+    const liveUpdates = this.messages.value.filter(
+      (message) => message.chat_id === id && !previousPosts.has(message),
+    );
+    const posts = sortChannelMessages([...result.data.items, ...liveUpdates]);
     // Для каналов используем просмотры публикаций вместо статуса прочтения.
     if (posts.length) {
       this.chatPagination.updateItems((chat) =>
@@ -569,7 +575,11 @@ export class ChatsPageModel {
   private async reconcileAfterReconnect(): Promise<void> {
     await this.loadChats(false);
     void this.loadChatReceipts(true);
-    await this.refreshMessages();
+    if (this.activeChat.value?.type === 'channel') {
+      await this.loadMessages();
+    } else {
+      await this.refreshMessages();
+    }
   }
   private async refreshMessages(): Promise<void> {
     if (this.destroyed || !this.selectedChatId || this.messagePagination.state.value.previous)
