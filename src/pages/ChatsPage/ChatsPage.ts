@@ -9,6 +9,7 @@ import { ChatMessageActions } from '@/components/chat/ChatMessageActions.ts';
 import { ChatsPageModel } from './ChatsPage.model.ts';
 import { ChatsView } from './ChatsPage.types.ts';
 import { Contact } from '@/api/contacts/contacts.types.ts';
+import { bindCopyValue } from '@/helpers/CopyValue.ts';
 import { ContactsApi } from '@/api/contacts/ContactsApi.ts';
 import type { CropState } from '@/helpers/ImageCrop.ts';
 import { DefaultLayout } from '@/layouts/DefaultLayout.ts';
@@ -1066,6 +1067,7 @@ export class ChatsPage extends Page {
 
   bindEvents(): void {
     this.layout.bindEvents();
+    if (this.publicProfile && this.container) bindCopyValue(this.container);
     if (this.avatarCrop) {
       bindAvatarCrop(this.container, this.avatarCrop, {
         onConfirm: (file) => this.applyAvatarCropResult(file),

@@ -43,7 +43,20 @@ export function PublicProfileModal(profile: PublicProfileView | null): string {
           </div>
           <div class="public-profile-modal__field">
             <dt>Никнейм</dt>
-            <dd>${valueOrFallback(profile.nickname)}</dd>
+            <dd class="public-profile-modal__nickname">
+              <span>${valueOrFallback(profile.nickname)}</span>
+              ${
+                profile.nickname
+                  ? Button({
+                      text: 'Скопировать',
+                      ariaLabel: 'Скопировать никнейм',
+                      mode: 'secondary',
+                      className: 'public-profile-modal__copy',
+                      attrs: { 'data-copy-value': profile.nickname },
+                    })
+                  : ''
+              }
+            </dd>
           </div>
           <div class="public-profile-modal__field public-profile-modal__field_about">
             <dt>О себе</dt>

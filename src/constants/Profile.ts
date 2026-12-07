@@ -6,7 +6,7 @@ export const PROFILE_SUBMIT_ID = 'profile-submit';
 
 export const PROFILE_TEXTS = {
   TITLE_SECURITY: 'Аккаунт и безопасность',
-  TITLE_PUBLIC: 'Профиль',
+  TITLE_PUBLIC: 'Редактировать профиль',
   TITLE_PHONE: 'Новый телефон',
   TITLE_PASSWORD: 'Новый пароль',
   TITLE_EMAIL: 'Новая почта',
@@ -14,7 +14,7 @@ export const PROFILE_TEXTS = {
   SUBTITLE_SECURITY: 'Аккаунт и безопасность',
   SUBTITLE_PUBLIC: 'Публичный профиль',
 
-  MENU_PUBLIC: 'Публичный профиль',
+  MENU_PUBLIC: 'Редактировать профиль',
   MENU_SECURITY: 'Аккаунт и безопасность',
 
   LABEL_EMAIL: 'Почта',

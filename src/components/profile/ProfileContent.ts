@@ -15,7 +15,7 @@ import type { FormFieldParams, FormRenderOptions, ProfileContentParams } from '.
 /** Разделы мобильного экрана выбора раздела профиля (таб menu). */
 const PROFILE_MENU_SECTIONS = [
   { path: ROUTES.PROFILE, label: 'Профиль' },
-  { path: ROUTES.PROFILE_PUBLIC, label: 'Публичная информация' },
+  { path: ROUTES.PROFILE_PUBLIC, label: PROFILE_TEXTS.MENU_PUBLIC },
   { path: ROUTES.PROFILE_SECURITY, label: 'Аккаунт и безопасность' },
 ];
 

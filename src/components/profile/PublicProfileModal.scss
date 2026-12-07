@@ -55,6 +55,28 @@
     gap: 12px;
   }
 
+  &__nickname {
+    @include flex-align-center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  &__copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    &::before {
+      content: '';
+      width: 10px;
+      height: 12px;
+      border: 1px solid currentColor;
+      border-radius: 2px;
+      box-shadow: -2px -2px 0 -1px currentColor;
+    }
+  }
+
   &__actions {
     display: flex;
     justify-content: flex-end;

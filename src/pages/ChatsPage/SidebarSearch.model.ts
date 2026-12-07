@@ -112,7 +112,12 @@ export class SidebarSearchModel {
             section.items.push({
               id: item.id,
               title: chat.name || 'Чат',
-              description: chat.type === 'channel' ? 'Канал' : chat.lastMessage,
+              description:
+                chat.type === 'channel'
+                  ? 'Канал'
+                  : chat.type === 'group'
+                    ? 'Группа'
+                    : chat.lastMessage,
               isChannel: chat.type === 'channel',
             });
           }
