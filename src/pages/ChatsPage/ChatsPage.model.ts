@@ -336,7 +336,7 @@ export class ChatsPageModel {
             ? 'member'
             : null;
       if (detail.data.is_subscribed) {
-        await this.loadChannelPosts(id, version);
+        await this.loadMessages(id, version);
       } else {
         this.messagesLoading.value = false;
       }
@@ -437,7 +437,9 @@ export class ChatsPageModel {
   }
   async loadMessages(id = this.selectedChatId, version = this.selectionVersion): Promise<void> {
     if (this.activeChat.value?.id === id && this.activeChat.value?.type === 'channel') {
-      if (!this.activeChat.value.isSubscribed && !this.activeChat.value.isPublic) return;
+      if (!this.activeChat.value.isSubscribed) return;
+      this.socket.subscribe(id);
+      this.messagesError.value = '';
       await this.loadChannelPosts(id, version);
       return;
     }
@@ -457,7 +459,7 @@ export class ChatsPageModel {
     await this.messagePagination.load(direction);
     if (version === this.selectionVersion) this.finishMessageLoad();
   }
-  /** Загружает публикации мок-канала в общий список сообщений. */
+  /** Загружает публикации канала в общий список сообщений. */
   private async loadChannelPosts(id: string, version: number): Promise<void> {
     const result = await ChannelsApi.getChannelPosts(id);
     if (version !== this.selectionVersion) return;
@@ -884,8 +886,11 @@ export class ChatsPageModel {
   }
   private acceptMessage(message: ChatMessage): void {
     const id = message.chat_id;
-    const isChannelComment =
-      this.activeChat.value?.type === 'channel' && Boolean(message.reply_to?.id);
+    const chat =
+      this.activeChat.value?.id === id
+        ? this.activeChat.value
+        : this.chats.value.find((item) => item.id === id);
+    const isChannelComment = chat?.type === 'channel' && Boolean(message.reply_to?.id);
     if (this.selectedChatId === id) {
       this.removeRemoteTypingUser(message.user_id);
       if (this.activeChat.value?.type === 'channel') {
@@ -1071,7 +1076,12 @@ export class ChatsPageModel {
       ) {
         const message = payload as ChatMessage;
         this.acceptMessage(message);
-        if (message.reply_to?.id && !message.reply_to.nickname) {
+        if (
+          this.selectedChatId === message.chat_id &&
+          this.activeChat.value?.type !== 'channel' &&
+          message.reply_to?.id &&
+          !message.reply_to.nickname
+        ) {
           if (this.messagePagination.state.value.pending) {
             this.refreshAfterMessageLoad = true;
           } else {
