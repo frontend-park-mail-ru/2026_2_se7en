@@ -242,6 +242,27 @@ $chat-area-author-avatar-size-mobile: 37px;
     }
   }
 
+  &__notices {
+    position: absolute;
+    z-index: 1;
+    inset: 12px 12px auto;
+    display: grid;
+    justify-items: center;
+    gap: 5px;
+    pointer-events: none;
+
+    p {
+      max-width: min(100%, 38rem);
+      padding: 6px 12px;
+      color: #fff;
+      background: #34445a;
+      border-radius: 12px;
+      font-size: 13px;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+  }
+
   &__history-wrap {
     position: relative;
     display: flex;

@@ -40,6 +40,7 @@ export interface ChatAreaOptions {
   messagePagination?: PaginationState;
   firstUnreadId?: string;
   typingLabel?: string;
+  notices?: string[];
   peerUserId?: string;
   canEditGroup?: boolean;
   canDeleteGroup?: boolean;

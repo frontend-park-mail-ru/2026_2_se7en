@@ -4,6 +4,7 @@ import { ChatsApi } from '@/api/chats/ChatsApi.ts';
 import { ERROR_CODES } from '@/api/error.constants.ts';
 import type { PageDirection } from '@/helpers/PagedWindow.ts';
 import { PagedWindow } from '@/helpers/PagedWindow.ts';
+import { ProfileApi } from '@/api/profile/ProfileApi.ts';
 import { STATUSES } from '@/constants/Statuses.ts';
 import { Signal } from '@/reactive/Signal.ts';
 import { WebSocketApi } from '@/api/ws/WebSocketApi.ts';
@@ -25,6 +26,14 @@ import { sortChatsByLastMessage, toDisplayChat } from '@/helpers/chat.ts';
 const CHATS_PAGE_SIZE = 20;
 const MESSAGES_PAGE_SIZE = 50;
 type ChatCursor = { after_time: string; after_id: string };
+interface MemberChangePayload {
+  chat_id?: string;
+  actor_id?: string;
+  user_id?: string;
+  member?: ChatMember;
+  role?: string;
+}
+
 export class ChatsPageModel {
   readonly chats = new Signal<DisplayChat[]>([]);
   readonly activeChat = new Signal<DisplayChat | null>(null);
@@ -36,6 +45,7 @@ export class ChatsPageModel {
   readonly firstUnreadId = new Signal<string | undefined>(undefined);
   readonly members = new Signal<ChatMember[]>([]);
   readonly typingUsers = new Signal<string[]>([]);
+  readonly chatNotices = new Signal<string[]>([]);
   readonly isLoading = new Signal(true);
   readonly hasNetworkError = new Signal(false);
   readonly messagesLoading = new Signal(false);
@@ -58,6 +68,7 @@ export class ChatsPageModel {
   private readonly pendingChatReceipts = new Set<string>();
   private refreshAfterMessageLoad = false;
   private pendingMessages: ChatMessage[] = [];
+  private chatNoticeTimer: number | undefined;
   private channelPostsRequestVersion = 0;
   private readonly receivedChannelCommentIds = new Set<string>();
   private readonly deletedChannelCommentIds = new Set<string>();
@@ -121,6 +132,7 @@ export class ChatsPageModel {
     this.dialogRequestVersion += 1;
     this.selectionVersion += 1;
     this.resetMessages();
+    window.clearTimeout(this.chatNoticeTimer);
     window.clearTimeout(this.activityTimer ?? undefined);
     this.stopTyping();
     this.clearRemoteTyping();
@@ -280,6 +292,7 @@ export class ChatsPageModel {
     if (this.selectedChatId !== id) {
       this.stopTyping();
       this.clearRemoteTyping();
+      this.clearChatNotices();
       this.receivedChannelCommentIds.clear();
       this.deletedChannelCommentIds.clear();
     }
@@ -812,6 +825,7 @@ export class ChatsPageModel {
     this.socket.unsubscribe(id);
     this.selectedChatId = null;
     this.selectionVersion += 1;
+    this.clearChatNotices();
     this.activeChat.value = null;
     this.role.value = null;
     this.resetMessages();
@@ -1028,6 +1042,62 @@ export class ChatsPageModel {
       },
     };
   }
+  private clearChatNotices(): void {
+    window.clearTimeout(this.chatNoticeTimer);
+    this.chatNoticeTimer = undefined;
+    if (this.chatNotices.value.length) this.chatNotices.value = [];
+  }
+
+  private showChatNotice(text: string): void {
+    window.clearTimeout(this.chatNoticeTimer);
+    this.chatNotices.value = [...this.chatNotices.value.slice(-2), text];
+    this.chatNoticeTimer = window.setTimeout(() => this.clearChatNotices(), 6000);
+  }
+
+  private async getNoticeName(id: string, member?: ChatMember): Promise<string> {
+    if (id === user.getId()) return user.getName() || 'Вы';
+    const profile =
+      member?.profile ?? this.members.value.find((item) => item.user_id === id)?.profile;
+    const name = profile?.nickname || profile?.first_name;
+    if (name) return name;
+    const result = await ProfileApi.getUserProfile(id);
+    return result instanceof ApiError
+      ? 'Участник'
+      : result.data.nickname || result.data.first_name || 'Участник';
+  }
+
+  private async notifyMemberChange(
+    type: 'member.added' | 'member.deleted' | 'member.updated',
+    payload: MemberChangePayload,
+  ): Promise<void> {
+    const actorId = payload.actor_id;
+    const memberId = payload.member?.user_id ?? payload.user_id;
+    if (!actorId || !memberId || payload.chat_id !== this.selectedChatId) return;
+    if (type === 'member.deleted' && memberId === user.getId()) return;
+
+    const version = this.selectionVersion;
+    const actorName = this.getNoticeName(actorId);
+    const [actor, member] = await Promise.all([
+      actorName,
+      actorId === memberId ? actorName : this.getNoticeName(memberId, payload.member),
+    ]);
+    if (version !== this.selectionVersion || this.destroyed) return;
+
+    if (type === 'member.added') {
+      this.showChatNotice(`«${actor}» добавил участника «${member}»`);
+    } else if (type === 'member.deleted') {
+      this.showChatNotice(
+        actorId === memberId
+          ? `«${member}» покинул чат`
+          : `«${actor}» удалил участника «${member}»`,
+      );
+    } else if (payload.role === 'admin') {
+      this.showChatNotice(`«${actor}» назначил «${member}» администратором`);
+    } else if (payload.role === 'member') {
+      this.showChatNotice(`«${actor}» снял с «${member}» права администратора`);
+    }
+  }
+
   private handleSocketEvent(event: WsServerEvent): void {
     if (event.type === 'typing.started' || event.type === 'typing.stopped') {
       const payload = event.payload;
@@ -1167,8 +1237,23 @@ export class ChatsPageModel {
       return;
     }
     if (event.type === 'chat.created' || event.type === 'chat.updated') {
-      const payload = event.payload as { chat_id?: string } | undefined;
-      if (payload?.chat_id) void this.refreshChatFromEvent(payload.chat_id);
+      const payload = event.payload as
+        { chat_id?: string; change?: string; name?: string } | undefined;
+      const chatId = payload?.chat_id;
+      if (!chatId) return;
+      if (event.type === 'chat.updated' && chatId === this.selectedChatId) {
+        const channel = this.activeChat.value?.type === 'channel';
+        if (payload.change === 'rename' && typeof payload.name === 'string') {
+          this.showChatNotice(
+            `Название ${channel ? 'канала' : 'группы'} изменено на «${payload.name}»`,
+          );
+        } else if (payload.change === 'settings') {
+          this.showChatNotice(`Настройки ${channel ? 'канала' : 'группы'} обновлены`);
+        } else if (payload.change === 'avatar') {
+          this.showChatNotice(`Фото ${channel ? 'канала' : 'группы'} обновлено`);
+        }
+      }
+      void this.refreshChatFromEvent(chatId);
       return;
     }
     if (event.type === 'chat.activity') {
@@ -1177,13 +1262,13 @@ export class ChatsPageModel {
       return;
     }
     if (event.type === 'member.updated') {
-      const payload = event.payload as
-        { chat_id?: string; user_id?: string; role?: string } | undefined;
+      const payload = event.payload as MemberChangePayload | undefined;
       if (
         payload?.chat_id === this.selectedChatId &&
         payload.user_id &&
         (payload.role === 'admin' || payload.role === 'member')
       ) {
+        void this.notifyMemberChange('member.updated', payload);
         this.members.value = this.members.value.map((member) =>
           member.user_id === payload.user_id
             ? { ...member, role: payload.role as 'admin' | 'member' }
@@ -1194,11 +1279,10 @@ export class ChatsPageModel {
       return;
     }
     if (event.type === 'member.added' || event.type === 'member.deleted') {
-      const payload = event.payload as
-        { chat_id?: string; user_id?: string; member?: ChatMember } | undefined;
+      const payload = event.payload as MemberChangePayload | undefined;
       const chatId = payload?.chat_id;
       const memberId = payload?.member?.user_id ?? payload?.user_id;
-      if (!chatId) return;
+      if (!payload || !chatId) return;
       if (event.type === 'member.deleted' && memberId === user.getId()) {
         this.chatEventVersions.set(chatId, (this.chatEventVersions.get(chatId) ?? 0) + 1);
         if (chatId === this.selectedChatId) this.removeCurrentChat();
@@ -1206,6 +1290,10 @@ export class ChatsPageModel {
         return;
       }
       if (chatId === this.selectedChatId) {
+        void this.notifyMemberChange(
+          event.type === 'member.added' ? 'member.added' : 'member.deleted',
+          payload,
+        );
         if (event.type === 'member.added' && payload?.member) {
           this.members.value = [
             ...this.members.value.filter((member) => member.user_id !== payload.member?.user_id),
