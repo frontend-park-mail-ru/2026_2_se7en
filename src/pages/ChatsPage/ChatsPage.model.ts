@@ -26,6 +26,12 @@ import { sortChatsByLastMessage, toDisplayChat } from '@/helpers/chat.ts';
 const CHATS_PAGE_SIZE = 20;
 const MESSAGES_PAGE_SIZE = 50;
 type ChatCursor = { after_time: string; after_id: string };
+interface ChannelPostsRequest {
+  chatId: string;
+  selectionVersion: number;
+  pendingUpdates: Map<string, ChatMessage>;
+}
+
 interface MemberChangePayload {
   chat_id?: string;
   actor_id?: string;
@@ -69,7 +75,7 @@ export class ChatsPageModel {
   private refreshAfterMessageLoad = false;
   private pendingMessages: ChatMessage[] = [];
   private chatNoticeTimer: number | undefined;
-  private channelPostsRequestVersion = 0;
+  private channelPostsRequest: ChannelPostsRequest | null = null;
   private readonly receivedChannelCommentIds = new Set<string>();
   private readonly deletedChannelCommentIds = new Set<string>();
   readonly chatPagination = new PagedWindow<DisplayChat & { id: string }, ChatCursor>((cursor) =>
@@ -424,6 +430,7 @@ export class ChatsPageModel {
     };
   }
   private resetMessages(fromUnread = false): void {
+    this.channelPostsRequest = null;
     this.pendingMessages = [];
     this.refreshAfterMessageLoad = false;
     this.firstUnreadId.value = undefined;
@@ -475,11 +482,21 @@ export class ChatsPageModel {
   }
   /** Загружает публикации канала в общий список сообщений. */
   private async loadChannelPosts(id: string, version: number): Promise<void> {
-    const requestVersion = ++this.channelPostsRequestVersion;
+    const previousRequest = this.channelPostsRequest;
+    const request: ChannelPostsRequest = {
+      chatId: id,
+      selectionVersion: version,
+      pendingUpdates:
+        previousRequest?.chatId === id && previousRequest.selectionVersion === version
+          ? previousRequest.pendingUpdates
+          : new Map(),
+    };
+    this.channelPostsRequest = request;
     const previousPosts = new Set(this.messages.value);
     const result = await ChannelsApi.getChannelPosts(id);
-    if (version !== this.selectionVersion || requestVersion !== this.channelPostsRequestVersion)
-      return;
+    if (this.channelPostsRequest !== request) return;
+    this.channelPostsRequest = null;
+    if (version !== this.selectionVersion) return;
     if (result instanceof ApiError) {
       this.messagesError.value = result.message;
       this.messagesLoading.value = false;
@@ -488,7 +505,19 @@ export class ChatsPageModel {
     const liveUpdates = this.messages.value.filter(
       (message) => message.chat_id === id && !previousPosts.has(message),
     );
-    const posts = sortChannelMessages([...result.data.items, ...liveUpdates]);
+    const loadedPosts = result.data.items.map((post) => {
+      const update = request.pendingUpdates.get(post.id);
+      if (!update || Date.parse(post.updated_at) > Date.parse(update.updated_at)) return post;
+      return {
+        ...post,
+        content: update.content,
+        is_deleted: update.is_deleted,
+        deleted_for_me: update.deleted_for_me,
+        is_edited: update.is_edited,
+        updated_at: update.updated_at,
+      };
+    });
+    const posts = sortChannelMessages([...loadedPosts, ...liveUpdates]);
     // Для каналов используем просмотры публикаций вместо статуса прочтения.
     if (posts.length) {
       this.chatPagination.updateItems((chat) =>
@@ -995,6 +1024,15 @@ export class ChatsPageModel {
     }
     if (this.selectedChatId === message.chat_id) {
       if (this.activeChat.value?.type === 'channel') {
+        const request = this.channelPostsRequest;
+        if (
+          !currentMessage &&
+          !updatedMessage.reply_to?.id &&
+          request?.chatId === message.chat_id &&
+          request.selectionVersion === this.selectionVersion
+        ) {
+          request.pendingUpdates.set(message.id, updatedMessage);
+        }
         this.messages.value = this.messages.value.map((current) =>
           current.id === message.id ? updatedMessage : this.updateReplyPreview(current, message),
         );
