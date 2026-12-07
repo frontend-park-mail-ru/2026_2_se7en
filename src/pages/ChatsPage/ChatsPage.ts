@@ -772,6 +772,11 @@ export class ChatsPage extends Page {
     const previousHistory = this.container.querySelector<HTMLElement>('[data-message-history]');
     const historyScroll = previousHistory?.scrollTop;
     const historyKey = previousHistory?.dataset.scrollKey;
+    const filters = this.container.querySelector('.chat-panel__filters');
+    const filterScroll = filters?.scrollLeft;
+    const focusedFilter = filters?.contains(activeElement)
+      ? activeElement?.closest<HTMLButtonElement>('[data-chat-filter]')?.dataset.chatFilter
+      : undefined;
     this.chatScroll.capture(this.container);
     this.messageScroll.capture(this.container);
     this.replaceContent(this.render());
@@ -784,6 +789,16 @@ export class ChatsPage extends Page {
       nextForm.closest('section')?.className === formClass
     ) {
       nextForm.scrollTop = formScroll;
+    }
+
+    const nextFilters = this.container.querySelector('.chat-panel__filters');
+    if (nextFilters && nextFilters !== filters && filterScroll !== undefined) {
+      nextFilters.scrollLeft = filterScroll;
+      if (focusedFilter) {
+        nextFilters
+          .querySelector<HTMLButtonElement>(`[data-chat-filter="${focusedFilter}"]`)
+          ?.focus({ preventScroll: true });
+      }
     }
 
     if (inputSelector) {
