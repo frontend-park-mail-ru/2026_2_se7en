@@ -795,6 +795,7 @@ export class ChatsPageModel {
     description: string,
   ): Promise<ApiResult<ChatDetailResponse> | null> {
     const id = this.selectedChatId;
+    const version = this.selectionVersion;
     if (!id) {
       return null;
     }
@@ -805,7 +806,7 @@ export class ChatsPageModel {
     });
     if (result.success) {
       await this.loadChats(false);
-      await this.selectChat(id);
+      if (version === this.selectionVersion) await this.selectChat(id);
     }
     return result;
   }

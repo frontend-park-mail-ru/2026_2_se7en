@@ -2162,43 +2162,49 @@ export class ChatsPage extends Page {
 
     if (form.matches('[data-channel-edit-form]')) {
       event.preventDefault();
-      if (this.channelForm.submitting) return;
-
+      const edit = this.channelForm;
       const chat = this.model.activeChat.value;
-      if (chat?.type !== 'channel') return;
-
-      const name = this.channelForm.name?.trim() ?? '';
+      if (edit.submitting || chat?.type !== 'channel' || !chat.id) return;
+      const id = chat.id;
+      const navigation = this.chatNavigationVersion;
+      const name = edit.name?.trim() ?? '';
       if (!name) {
-        this.channelForm.nameError = 'Введите название канала';
+        edit.nameError = 'Введите название канала';
         this.update();
         return;
       }
-      this.channelForm.nameError = '';
-      this.channelForm.submitting = true;
+      edit.nameError = '';
+      edit.submitting = true;
       this.update();
 
-      void ChannelsApi.updateChannel(chat.id ?? '', {
+      void ChannelsApi.updateChannel(id, {
         name,
-        description: this.channelForm.description?.trim() || null,
+        description: edit.description?.trim() || null,
         icon_url: this.channelAvatarObjectUrl ?? chat.icon_url ?? null,
-        is_public: this.channelForm.isPublic ?? false,
-        publish_policy: this.channelForm.publishPolicy ?? 'creator',
-        comments_enabled: this.channelForm.commentsEnabled ?? true,
+        is_public: edit.isPublic ?? false,
+        publish_policy: edit.publishPolicy ?? 'creator',
+        comments_enabled: edit.commentsEnabled ?? true,
       }).then((result) => {
-        this.channelForm.submitting = false;
+        edit.submitting = false;
+        if (
+          this.view !== 'channel-edit' ||
+          this.channelForm !== edit ||
+          this.chatNavigationVersion !== navigation ||
+          this.model.activeChat.value?.id !== id
+        )
+          return;
         if (result instanceof ApiError) {
-          this.channelForm.submitError = result.message;
+          edit.submitError = result.message;
           this.update();
           return;
         }
 
         this.view = 'channel-info';
-        this.channelForm = { ...this.channelForm, submitting: false };
         this.mergeChannelDetail(result.data);
         eventBus.emit('snackbar:show', { text: 'Изменения сохранены', type: 'success' });
         const avatarFile = this.channelAvatarFile;
-        if (avatarFile && (chat.id ?? '')) {
-          void ChannelsApi.uploadChannelAvatar(chat.id ?? '', avatarFile).then((avatarResult) => {
+        if (avatarFile) {
+          void ChannelsApi.uploadChannelAvatar(id, avatarFile).then((avatarResult) => {
             if (!(avatarResult instanceof ApiError)) {
               this.mergeChannelDetail(avatarResult.data);
             }
@@ -2269,41 +2275,52 @@ export class ChatsPage extends Page {
 
     if (form.matches('[data-group-edit-form]')) {
       event.preventDefault();
-      if (this.editForm.submitting) {
-        return;
-      }
+      const edit = this.editForm;
+      const chatId = this.model.activeChat.value?.id;
+      if (edit.submitting || !chatId) return;
+      const navigation = this.chatNavigationVersion;
+      const avatar = this.editAvatarFile;
+      const isCurrentEdit = () =>
+        this.view === 'group-edit' &&
+        this.editForm === edit &&
+        this.chatNavigationVersion === navigation &&
+        this.model.activeChat.value?.id === chatId;
 
-      const valid = validateGroupForm(
-        this.editForm,
-        this.model.members.value.length,
-        this.editAvatarFile,
-      );
+      const valid = validateGroupForm(edit, this.model.members.value.length, avatar);
 
       if (!valid) {
         this.update();
         return;
       }
 
-      this.editForm.submitting = true;
-      this.editForm.submitError = '';
+      edit.submitting = true;
+      edit.submitError = '';
       this.update();
 
       void this.model
-        .updateGroup(this.editForm.name!.trim(), (this.editForm.description ?? '').trim())
+        .updateGroup(edit.name!.trim(), (edit.description ?? '').trim())
         .then(async (result) => {
-          if (!(result instanceof ApiError) && this.editAvatarFile) {
-            const upload = await this.model.uploadGroupAvatar(this.editAvatarFile);
+          if (!isCurrentEdit()) {
+            edit.submitting = false;
+            return;
+          }
+          if (result?.success && avatar) {
+            const upload = await this.model.uploadGroupAvatar(avatar);
+            if (!isCurrentEdit()) {
+              edit.submitting = false;
+              return;
+            }
             if (upload instanceof ApiError) {
-              this.editForm.submitError = upload.message;
-              this.editForm.submitting = false;
+              edit.submitError = upload.message;
+              edit.submitting = false;
               this.update();
               return;
             }
           }
-          this.editForm.submitting = false;
+          edit.submitting = false;
 
           if (result instanceof ApiError) {
-            this.editForm.submitError = result.message;
+            edit.submitError = result.message;
           } else {
             this.view = 'group-info';
             this.editForm = {};
