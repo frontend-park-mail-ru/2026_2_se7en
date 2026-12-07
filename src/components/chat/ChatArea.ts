@@ -381,7 +381,7 @@ export class ChatArea {
           ? 'в сети'
           : '';
     return `
-          ${Button({ text: `<img src="${asset('63b18.svg')}" alt="" width="20" height="20">`, mode: 'unstyled', className: 'chat-area__back', ariaLabel: 'Назад к чатам', attrs: { 'data-chat-back': '' } })}
+          ${Button({ text: '<span class="chat-area__back-icon" aria-hidden="true"></span>', mode: 'unstyled', className: 'chat-area__back', ariaLabel: 'Назад к чатам', attrs: { 'data-chat-back': '' } })}
           ${Button({
             text: `
             <span class="chat-area__avatar">
@@ -415,7 +415,7 @@ export class ChatArea {
             ${
               hasChannelMenu || !isChannel
                 ? Button({
-                    text: `<img src="${asset('d4d19.svg')}" alt="" width="19" height="19">`,
+                    text: '<span class="chat-area__menu-icon" aria-hidden="true"></span>',
                     mode: 'unstyled',
                     className: `chat-area__icon-button${options.menuOpen ? ' chat-area__icon-button_active' : ''}`,
                     ariaLabel: isChannel ? 'Меню канала' : 'Меню диалога',

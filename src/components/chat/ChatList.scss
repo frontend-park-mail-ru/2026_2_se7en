@@ -89,8 +89,9 @@ $chat-text-color: #142033;
     flex: 0 0 auto;
     height: 30px;
     padding: 0 12px;
-    color: #6c7b91;
-    background: #f5faff;
+    color: #34445a;
+    background: #edf4fb;
+    border: 1px solid #b8c8d9;
     border-radius: 999px;
     font-size: 12px;
     font-weight: 600;
@@ -100,9 +101,15 @@ $chat-text-color: #142033;
       outline-offset: 2px;
     }
 
-    &_active {
+    &:hover {
+      background: #dcecff;
+    }
+
+    &_active,
+    &_active:hover {
       color: #fff;
-      background: #000;
+      background: #142033;
+      border-color: #142033;
     }
   }
 
@@ -287,7 +294,7 @@ $chat-text-color: #142033;
     width: 40px;
     height: 40px;
     color: $chat-text-color;
-    background: #e8f3ff url('/design-assets/69aeb.svg') center / 40px 40px no-repeat;
+    background: #e8f3ff;
     border: 1px solid #c5d5e5;
     border-radius: 50%;
     font-size: 12px;
