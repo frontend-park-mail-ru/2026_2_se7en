@@ -163,7 +163,7 @@
   }
 }
 
-@media (max-width: 700px) {
+@include mobile {
   .sidebar {
     display: none;
   }

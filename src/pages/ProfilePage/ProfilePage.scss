@@ -202,7 +202,7 @@
 }
 
 // Мобильные экраны профиля.
-@media (max-width: 700px) {
+@include mobile {
   .profile-page__sidebar,
   .profile-page__title_desktop {
     display: none;

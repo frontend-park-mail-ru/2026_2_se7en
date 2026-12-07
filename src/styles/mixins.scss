@@ -81,3 +81,10 @@
     @content;
   }
 }
+
+// Свойства только для телефона.
+@mixin mobile {
+  @media (max-width: 700px) {
+    @content;
+  }
+}

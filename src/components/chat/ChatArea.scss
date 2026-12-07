@@ -1142,7 +1142,7 @@ $chat-area-author-avatar-size-mobile: 37px;
   background: #31b77a;
 }
 
-@media (max-width: 700px) {
+@include mobile {
   .layout_chat-list .chat-area,
   .layout_group-create .chat-area,
   .layout_contact-picker .chat-area {

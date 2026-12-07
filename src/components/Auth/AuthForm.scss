@@ -110,7 +110,7 @@
     }
   }
 
-  @media (max-width: 700px) {
+  @include mobile {
     .auth-form__alert {
       position: static;
       padding: 0;

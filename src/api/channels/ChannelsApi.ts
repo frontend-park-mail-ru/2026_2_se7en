@@ -464,7 +464,8 @@ export class ChannelsApi extends ServerApi {
           [member.profile.first_name, member.profile.last_name].filter(Boolean).join(' ').trim() ||
           member.profile.nickname,
         initials: member.profile.nickname.slice(0, 2).toUpperCase(),
-        status: member.is_online ? 'online' : 'offline',
+        status: member.is_online ? 'в сети' : 'не в сети',
+        avatarUrl: member.profile.icon_url ?? null,
       }));
       return new ApiSuccess({ items }, result.status);
     }

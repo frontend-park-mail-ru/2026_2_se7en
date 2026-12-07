@@ -710,7 +710,7 @@
   display: none;
 }
 
-@media (max-width: 700px) {
+@include mobile {
   .layout_group-create .group-view {
     display: none;
   }
