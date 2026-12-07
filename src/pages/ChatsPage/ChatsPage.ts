@@ -119,6 +119,7 @@ export class ChatsPage extends Page {
   private chatNavigationVersion = 0;
   private openingMessage = false;
   private replyHighlightTimer?: number;
+  private replyScroll?: AbortController;
   private highlightedMessage: HTMLElement | null = null;
   private messageSearchTimer?: number;
   private messageSearchVersion = 0;
@@ -976,6 +977,8 @@ export class ChatsPage extends Page {
   };
 
   private openChat(chatId: string, messageId?: string, channelResult = false): void {
+    if (!messageId && this.view === 'chat' && this.model.activeChat.value?.id === chatId) return;
+    this.replyScroll?.abort();
     if (ROUTES.CHANNEL_PATTERN.test(window.location.pathname)) router.replaceState(ROUTES.HOME);
     const version = ++this.chatNavigationVersion;
     this.openingMessage = Boolean(messageId);
@@ -1031,8 +1034,7 @@ export class ChatsPage extends Page {
       `[data-message-id="${CSS.escape(messageId)}"]`,
     );
     if (visibleMessage) {
-      visibleMessage.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      this.highlightMessage(visibleMessage);
+      this.scrollToReply(visibleMessage);
       return;
     }
 
@@ -1046,12 +1048,41 @@ export class ChatsPage extends Page {
       `[data-message-id="${CSS.escape(messageId)}"]`,
     );
     if (found && message) {
-      message.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      this.highlightMessage(message);
+      this.scrollToReply(message);
       return;
     }
 
     eventBus.emit('snackbar:show', { text: 'Не удалось открыть сообщение', type: 'error' });
+  }
+
+  private scrollToReply(message: HTMLElement): void {
+    this.replyScroll?.abort();
+    const history = message.closest<HTMLElement>('[data-message-history]');
+    if (!history) return;
+    const rect = message.getBoundingClientRect();
+    const viewport = history.getBoundingClientRect();
+    const top =
+      history.scrollTop + rect.top - viewport.top - (history.clientHeight - rect.height) / 2;
+    const destination = Math.max(0, Math.min(top, history.scrollHeight - history.clientHeight));
+    if (
+      Math.abs(destination - history.scrollTop) < 1 ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      history.scrollTo({ top: destination, behavior: 'instant' });
+      this.highlightMessage(message);
+      return;
+    }
+
+    const scroll = new AbortController();
+    this.replyScroll = scroll;
+    const finish = () => {
+      scroll.abort();
+      if (message.isConnected) this.highlightMessage(message);
+    };
+    const timeout = window.setTimeout(finish, 750);
+    scroll.signal.addEventListener('abort', () => window.clearTimeout(timeout), { once: true });
+    history.addEventListener('scrollend', finish, { once: true, signal: scroll.signal });
+    history.scrollTo({ top: destination, behavior: 'smooth' });
   }
 
   private highlightMessage(message: HTMLElement): void {
@@ -1778,6 +1809,7 @@ export class ChatsPage extends Page {
   }
 
   private closeChat(): boolean {
+    this.replyScroll?.abort();
     const id = this.model.activeChat.value?.id;
     this.chatNavigationVersion += 1;
     this.openingMessage = false;
@@ -1844,6 +1876,15 @@ export class ChatsPage extends Page {
       event.preventDefault();
       this.moveSearchResult(event.shiftKey ? -1 : 1);
     }
+  };
+
+  private readonly handleFilterWheel = (event: WheelEvent): void => {
+    const filters = (event.target as Element | null)?.closest<HTMLElement>('.chat-panel__filters');
+    if (!filters || event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+    const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? filters.clientWidth : 1;
+    const start = filters.scrollLeft;
+    filters.scrollLeft += event.deltaY * scale;
+    if (filters.scrollLeft !== start) event.preventDefault();
   };
 
   private readonly handleContainerInput = (event: Event): void => {
@@ -2403,6 +2444,7 @@ export class ChatsPage extends Page {
     this.container?.addEventListener('contextmenu', this.handleContainerContextMenu);
     this.container?.addEventListener('keydown', this.handleContainerKeydown);
     document.addEventListener('keydown', this.handleEscape);
+    this.container?.addEventListener('wheel', this.handleFilterWheel, { passive: false });
     this.container?.addEventListener('input', this.handleContainerInput);
     this.container?.addEventListener('change', this.handleContainerChange);
     this.container?.addEventListener('submit', this.handleContainerSubmit);
@@ -2412,6 +2454,7 @@ export class ChatsPage extends Page {
   }
 
   unmount(): void {
+    this.replyScroll?.abort();
     window.removeEventListener('popstate', this.openChannelFromLocation);
     window.clearTimeout(this.searchTimer);
     this.sidebarSearch = null;
@@ -2425,6 +2468,7 @@ export class ChatsPage extends Page {
     this.container?.removeEventListener('contextmenu', this.handleContainerContextMenu);
     this.container?.removeEventListener('keydown', this.handleContainerKeydown);
     document.removeEventListener('keydown', this.handleEscape);
+    this.container?.removeEventListener('wheel', this.handleFilterWheel);
     this.container?.removeEventListener('input', this.handleContainerInput);
     this.container?.removeEventListener('change', this.handleContainerChange);
     this.container?.removeEventListener('submit', this.handleContainerSubmit);

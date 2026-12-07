@@ -554,7 +554,7 @@ export class ChatArea {
           `
                   : `
             <p class="chat-area__empty-conversation">
-              ${query ? `По запросу «${escapeHtml(query)}» ничего не найдено` : chat.type === 'channel' ? (options.channelRole === 'guest' && !chat.isPublic ? 'Публикации доступны после подписки' : 'Публикаций пока нет') : 'Напишите первое сообщение в диалоге'}
+              ${query ? `По запросу «${escapeHtml(query)}» ничего не найдено` : chat.type === 'channel' ? (options.channelRole === 'guest' && !chat.isPublic ? 'Публикации доступны после подписки' : 'Публикаций пока нет') : isGroup ? 'Напишите первое сообщение в группе' : 'Напишите первое сообщение в диалоге'}
             </p>
           `
           }
