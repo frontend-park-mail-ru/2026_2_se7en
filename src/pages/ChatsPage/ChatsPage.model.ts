@@ -971,7 +971,7 @@ export class ChatsPageModel {
       }
     }
 
-    if (updatedMessage.is_deleted) return;
+    const deleted = updatedMessage.is_deleted || updatedMessage.deleted_for_me;
     this.chatPagination.updateItems((chat) => {
       if (chat.id !== message.chat_id || chat.last_message?.id !== message.id) return chat;
       return {
@@ -979,14 +979,16 @@ export class ChatsPageModel {
           ...chat,
           is_online: chat.isOnline,
           unread_count: chat.unreadCount,
-          last_message: {
-            ...chat.last_message,
-            content: message.content,
-            type: message.type,
-            created_at: message.created_at,
-            user_id: message.user_id,
-            is_read: message.is_read || chat.last_message.is_read,
-          },
+          last_message: deleted
+            ? undefined
+            : {
+                ...chat.last_message,
+                content: message.content,
+                type: message.type,
+                created_at: message.created_at,
+                user_id: message.user_id,
+                is_read: message.is_read || chat.last_message.is_read,
+              },
         }),
         id: chat.id,
       };
