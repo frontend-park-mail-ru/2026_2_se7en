@@ -306,6 +306,7 @@ $chat-area-author-avatar-size-mobile: 37px;
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
+    overflow-anchor: none;
     padding: 24px 48px;
 
     &::before {

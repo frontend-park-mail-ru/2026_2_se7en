@@ -62,6 +62,7 @@ export class SidebarSearchModel {
               [contact.first_name, contact.last_name].filter(Boolean).join(' ') ||
               contact.nickname,
             description: '@' + contact.nickname,
+            avatarUrl: contact.icon_url,
           })),
         );
         this.contactOffset += contacts.length;
@@ -112,13 +113,9 @@ export class SidebarSearchModel {
             section.items.push({
               id: item.id,
               title: chat.name || 'Чат',
-              description:
-                chat.type === 'channel'
-                  ? 'Канал'
-                  : chat.type === 'group'
-                    ? 'Группа'
-                    : chat.lastMessage,
-              isChannel: chat.type === 'channel',
+              description: chat.lastMessage,
+              chatType: chat.type,
+              avatarUrl: chat.icon_url,
             });
           }
         }

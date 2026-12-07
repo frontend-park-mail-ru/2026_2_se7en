@@ -279,6 +279,16 @@ $chat-text-color: #142033;
     background: #eaf5ff;
   }
 
+  &__kind {
+    color: #355d8c;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  &_search-user &__avatar {
+    align-self: start;
+  }
+
   &__avatar-box {
     position: relative;
     flex: 0 0 40px;
