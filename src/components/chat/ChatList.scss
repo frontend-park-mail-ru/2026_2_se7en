@@ -21,6 +21,8 @@ $chat-text-color: #142033;
   border-right: 1px solid #ecf2f7;
 
   &__header {
+    position: relative;
+    z-index: 1;
     @include flex;
     flex: 0 0 76px;
     align-items: center;
@@ -224,8 +226,8 @@ $chat-text-color: #142033;
   &__create-menu {
     position: absolute;
     z-index: 20;
-    top: 74px;
-    right: 16px;
+    top: calc(100% - 6px);
+    right: 22px;
     @include flex-column;
     width: 220px;
     padding: 12px 16px;
@@ -391,16 +393,6 @@ $chat-text-color: #142033;
 
   .layout_channel-screen .chat-panel {
     display: none;
-  }
-
-  .chat-panel__create-menu {
-    position: fixed;
-    top: auto;
-    right: 16px;
-    // Поднимаем над нижним таб-баром (64px + safe-area).
-    bottom: calc(64px + env(safe-area-inset-bottom, 0px) + 16px);
-    left: 16px;
-    width: auto;
   }
 }
 

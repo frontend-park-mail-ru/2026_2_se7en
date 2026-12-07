@@ -62,7 +62,8 @@ export class ChatList {
           <h2 class="chat-panel__title">Чаты</h2>
           <p class="chat-panel__status${networkError ? ' chat-panel__status_error' : ''}">${networkError ? 'Нет подключения' : 'В сети'}</p>
         </div>
-        ${Button({ text: `<img src="${asset('f1f87.svg')}" alt="" width="19" height="19">`, id: 'new-chat-button', mode: 'unstyled', className: 'chat-panel__new', ariaLabel: 'Создать чат', attrs: { 'aria-haspopup': 'menu', 'aria-expanded': String(isCreateMenuOpen) } })}
+        ${Button({ text: `<img src="${asset('f1f87.svg')}" alt="" width="19" height="19">`, id: 'new-chat-button', mode: 'unstyled', className: 'chat-panel__new', ariaLabel: 'Создать чат', attrs: { 'aria-haspopup': 'menu', 'aria-expanded': String(isCreateMenuOpen), ...(isCreateMenuOpen ? { 'aria-controls': 'chat-create-menu' } : {}) } })}
+        ${this.renderCreateMenu(isCreateMenuOpen)}
       </div>
     `;
   }
@@ -83,7 +84,7 @@ export class ChatList {
     if (!isOpen) return '';
 
     return `
-      <div class="chat-panel__create-menu" role="menu" aria-label="Создать чат">
+      <div id="chat-create-menu" class="chat-panel__create-menu" role="menu" aria-label="Создать чат">
         ${Button({ text: 'Новый диалог', mode: 'unstyled', attrs: { role: 'menuitem', 'data-create-dialog': '' } })}
         ${Button({ text: 'Новая группа', mode: 'unstyled', attrs: { role: 'menuitem', 'data-create-group': '' } })}
         ${Button({ text: 'Новый канал', mode: 'unstyled', attrs: { role: 'menuitem', 'data-create-channel': '' } })}
@@ -188,7 +189,6 @@ export class ChatList {
           ${listContent}
           ${pagination ? renderPageControl('next', pagination, 'Следующие чаты') : ''}
         </div>
-        ${this.renderCreateMenu(isCreateMenuOpen)}
       </section>
     `;
   }

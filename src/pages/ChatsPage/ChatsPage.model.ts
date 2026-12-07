@@ -803,20 +803,26 @@ export class ChatsPageModel {
     }
     return result;
   }
-  private removeCurrentChat(): void {
+  closeChat(): boolean {
+    const id = this.selectedChatId;
+    if (!id) return false;
+
     this.stopTyping();
     this.clearRemoteTyping();
-    const id = this.selectedChatId;
-    if (id) {
-      this.socket.unsubscribe(id);
-      this.chatPagination.updateItems((chat) => (chat.id === id ? null : chat));
-    }
+    this.socket.unsubscribe(id);
     this.selectedChatId = null;
     this.selectionVersion += 1;
     this.activeChat.value = null;
     this.role.value = null;
     this.resetMessages();
     this.members.value = [];
+    return true;
+  }
+  private removeCurrentChat(): void {
+    const id = this.selectedChatId;
+    if (this.closeChat()) {
+      this.chatPagination.updateItems((chat) => (chat.id === id ? null : chat));
+    }
   }
   markVisibleMessageRead(messageId: string): void {
     if (this.activeChat.value?.type === 'channel') return;

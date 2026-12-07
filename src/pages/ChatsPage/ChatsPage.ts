@@ -1260,8 +1260,7 @@ export class ChatsPage extends Page {
     }
 
     if (target.closest('#new-chat-button, [data-new-chat-toggle]')) {
-      this.createMenuOpen = !this.createMenuOpen;
-      this.update();
+      this.setCreateMenuOpen(!this.createMenuOpen);
       return;
     }
 
@@ -1593,10 +1592,7 @@ export class ChatsPage extends Page {
     }
 
     if (target.closest('[data-chat-back]')) {
-      this.chatNavigationVersion += 1;
-      this.model.stopTyping();
-      this.view = 'list';
-      this.update();
+      this.closeChat();
       return;
     }
 
@@ -1769,23 +1765,76 @@ export class ChatsPage extends Page {
     this.container?.querySelector<HTMLButtonElement>(selector)?.focus();
   }
 
-  private readonly handleContainerKeydown = (event: KeyboardEvent): void => {
-    if (this.messageActions.handleKeydown(event)) return;
-    if (event.key === 'Escape' && this.channelCommentsPostId) {
-      event.preventDefault();
+  private setCreateMenuOpen(open: boolean): void {
+    this.createMenuOpen = open;
+    this.update();
+    this.container
+      ?.querySelector<HTMLButtonElement>(
+        open ? '#chat-create-menu [role="menuitem"]' : '#new-chat-button',
+      )
+      ?.focus({ preventScroll: true });
+  }
+
+  private closeChat(): boolean {
+    const id = this.model.activeChat.value?.id;
+    this.chatNavigationVersion += 1;
+    this.openingMessage = false;
+    if (!this.model.closeChat()) return false;
+    if (ROUTES.CHANNEL_PATTERN.test(window.location.pathname)) router.replaceState(ROUTES.HOME);
+    this.view = 'list';
+    this.messageDraft = '';
+    this.dialogMenuOpen = false;
+    this.update();
+    if (id) {
+      this.container
+        ?.querySelector<HTMLButtonElement>(`[data-chat-id="${CSS.escape(id)}"]`)
+        ?.focus({ preventScroll: true });
+    }
+    return true;
+  }
+
+  private readonly handleEscape = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+    if (this.avatarCrop) {
+      this.closeAvatarCrop();
+    } else if (this.publicProfile) {
+      this.closePublicProfile();
+      this.container
+        ?.querySelector<HTMLButtonElement>('.chat-area__identity[data-open-user-profile]')
+        ?.focus({ preventScroll: true });
+    } else if (this.messageActions.handleKeydown(event)) {
+      return;
+    } else if (this.channelCommentsPostId) {
       this.closeChannelComments();
+    } else if (this.deleteConfirmOpen) {
+      this.closeDeleteConfirm();
+    } else if (this.leaveConfirmOpen || this.removeMemberId) {
+      this.container
+        ?.querySelector<HTMLButtonElement>('[data-group-leave-cancel], [data-member-remove-cancel]')
+        ?.click();
+    } else if (this.messageSearch) {
+      this.closeMessageSearch();
+    } else if (this.createMenuOpen) {
+      this.setCreateMenuOpen(false);
+    } else if (this.dialogMenuOpen || this.openMemberMenuId) {
+      this.dialogMenuOpen = false;
+      this.openMemberMenuId = null;
+      this.update();
+    } else if (this.view !== 'chat' && this.view !== 'list') {
+      this.container
+        ?.querySelector<HTMLButtonElement>(
+          '[data-group-back], [data-channel-back], [data-contact-back]',
+        )
+        ?.click();
+    } else if (!this.closeChat()) {
       return;
     }
+    event.preventDefault();
+  };
+
+  private readonly handleContainerKeydown = (event: KeyboardEvent): void => {
     if (handleMessageSendKeydown(event)) return;
-    if (event.key === 'Escape' && this.publicProfile) {
-      this.closePublicProfile();
-    } else if (this.deleteConfirmOpen && event.key === 'Escape') {
-      event.preventDefault();
-      this.closeDeleteConfirm();
-    } else if (this.messageSearch && event.key === 'Escape') {
-      event.preventDefault();
-      this.closeMessageSearch();
-    } else if (
+    if (
       event.key === 'Enter' &&
       (event.target as HTMLElement)?.matches('[name="message-search"]') &&
       !event.isComposing
@@ -2334,6 +2383,7 @@ export class ChatsPage extends Page {
     this.container?.addEventListener('click', this.handleContainerClick);
     this.container?.addEventListener('contextmenu', this.handleContainerContextMenu);
     this.container?.addEventListener('keydown', this.handleContainerKeydown);
+    document.addEventListener('keydown', this.handleEscape);
     this.container?.addEventListener('input', this.handleContainerInput);
     this.container?.addEventListener('change', this.handleContainerChange);
     this.container?.addEventListener('submit', this.handleContainerSubmit);
@@ -2355,6 +2405,7 @@ export class ChatsPage extends Page {
     this.container?.removeEventListener('click', this.handleContainerClick);
     this.container?.removeEventListener('contextmenu', this.handleContainerContextMenu);
     this.container?.removeEventListener('keydown', this.handleContainerKeydown);
+    document.removeEventListener('keydown', this.handleEscape);
     this.container?.removeEventListener('input', this.handleContainerInput);
     this.container?.removeEventListener('change', this.handleContainerChange);
     this.container?.removeEventListener('submit', this.handleContainerSubmit);
