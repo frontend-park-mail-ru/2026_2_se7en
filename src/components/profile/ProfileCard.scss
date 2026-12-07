@@ -4,6 +4,8 @@
   margin-bottom: 2rem;
 
   &__avatar {
+    outline: 1px solid #aebed0;
+    outline-offset: -1px;
     @include flex-center;
     @include size(4rem);
     flex: 0 0 4rem;

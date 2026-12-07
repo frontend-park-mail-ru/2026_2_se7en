@@ -39,6 +39,7 @@
     padding: 0 20px;
     color: #142033;
     background: #f5faff;
+    border: 1px solid #718cac;
     border-radius: 10px;
     font-size: 13px;
     font-weight: 600;
@@ -67,6 +68,8 @@
     cursor: pointer;
 
     &-avatar {
+      outline: 1px solid #aebed0;
+      outline-offset: -1px;
       @include flex-center;
       @include size(56px);
       flex: 0 0 56px;
@@ -122,6 +125,11 @@
 
       &:focus-visible {
         outline: 2px solid #307df4;
+      }
+
+      &[aria-invalid='true'] {
+        border-color: #d12639;
+        box-shadow: inset 0 0 0 1px #d12639;
       }
     }
 
@@ -215,12 +223,23 @@
 
     &-secondary {
       color: #142033;
-      background: #f5faff;
+      background: #eaf3fb;
+      border: 1px solid #718cac;
+
+      &:hover,
+      &:focus-visible {
+        background: #d7e9fc;
+      }
     }
 
     &-primary {
       color: #fff;
       background: #000;
+
+      &:hover:not(:disabled),
+      &:focus-visible {
+        background: #23466a;
+      }
 
       &:disabled {
         opacity: 0.6;
@@ -239,6 +258,11 @@
     font-weight: 600;
     cursor: pointer;
 
+    &:hover:not(:disabled),
+    &:focus-visible {
+      background: #23466a;
+    }
+
     &:disabled {
       opacity: 0.6;
       cursor: wait;
@@ -252,6 +276,7 @@
     padding: 10px 16px;
     color: #142033;
     background: #f5faff;
+    border: 1px solid #718cac;
     border-radius: 10px;
     font-size: 13px;
     font-weight: 600;
@@ -321,6 +346,8 @@
   }
 
   &__subscriber-avatar {
+    outline: 1px solid #aebed0;
+    outline-offset: -1px;
     position: relative;
     @include flex-center;
     @include size(44px);
@@ -481,27 +508,26 @@
     border-left: 0;
 
     &__header {
-      position: relative;
-      justify-content: center;
+      display: grid;
+      grid-template-columns: 36px minmax(0, 1fr) auto;
       flex-basis: 64px;
       padding: 0 10px;
       border-bottom: 0;
 
       h2 {
-        font-size: 18px;
-        line-height: 24px;
+        min-width: 0;
+        font-size: 16px;
+        line-height: 20px;
+        overflow-wrap: anywhere;
       }
     }
 
     &__back {
-      position: absolute;
-      left: 10px;
+      width: 36px;
       background: none;
     }
 
     &__header-edit {
-      position: absolute;
-      right: 10px;
       min-width: 0;
       height: 36px;
       padding: 0 14px;

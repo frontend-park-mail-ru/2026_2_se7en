@@ -36,6 +36,8 @@
   &__label {
     @include flex;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
     margin-bottom: 0.5rem;
     font-size: 0.875rem;
     font-weight: 500;
@@ -47,6 +49,8 @@
   }
 
   &__hint {
+    max-width: 100%;
+    overflow-wrap: anywhere;
     color: $gray-400;
     font-weight: 400;
   }

@@ -124,6 +124,8 @@ $chat-area-author-avatar-size-mobile: 37px;
   }
 
   &__avatar {
+    outline: 1px solid #aebed0;
+    outline-offset: -1px;
     position: relative;
     display: grid;
     flex: 0 0 48px;
@@ -278,6 +280,7 @@ $chat-area-author-avatar-size-mobile: 37px;
     z-index: 1;
     width: 40px;
     height: 40px;
+    border: 1px solid #718cac;
     border-radius: 50%;
     background: #fff;
     box-shadow: 0 4px 16px rgba(20, 32, 51, 0.18);
@@ -369,12 +372,13 @@ $chat-area-author-avatar-size-mobile: 37px;
     align-self: center;
     margin: 4px 0;
     padding: 4px 12px;
-    color: #6c7b91;
+    color: #3d526c;
+    border: 1px solid #b8c8d9;
     background: #fff;
     border-radius: 999px;
     box-shadow: 0 10px 28px -8px rgba(34, 108, 165, 0.1);
     font-size: 11px;
-    font-weight: 500;
+    font-weight: 600;
   }
 
   &__messages {
@@ -447,12 +451,8 @@ $chat-area-author-avatar-size-mobile: 37px;
       gap: 8px;
     }
 
-    &_reply-target .chat-area__message {
+    &_reply-target :is(.chat-area__message, .chat-area__deleted-message) {
       animation: message-reply-highlight 1.5s ease-out;
-    }
-
-    &_reply-target .chat-area__deleted-message {
-      animation: message-reply-highlight-deleted 1.5s ease-out;
     }
   }
 
@@ -515,14 +515,6 @@ $chat-area-author-avatar-size-mobile: 37px;
     }
   }
 
-  &__message-row_outgoing.chat-area__message-row_reply-target .chat-area__message {
-    animation-name: message-reply-highlight-outgoing;
-  }
-
-  &__message-row_outgoing.chat-area__message-row_reply-target .chat-area__deleted-message {
-    animation-name: message-reply-highlight-deleted-outgoing;
-  }
-
   &__message-actions,
   &__message-context {
     position: absolute;
@@ -534,6 +526,7 @@ $chat-area-author-avatar-size-mobile: 37px;
     width: 190px;
     padding: 6px;
     background: #fff;
+    border: 1px solid #718cac;
     border-radius: 12px;
     box-shadow: 0 8px 24px rgba(20, 32, 51, 0.14);
 
@@ -547,8 +540,10 @@ $chat-area-author-avatar-size-mobile: 37px;
       font-weight: 500;
       white-space: nowrap;
 
-      &:hover {
-        background: #f5faff;
+      &:hover,
+      &:focus-visible {
+        background: #d7e9fc;
+        outline: 1px solid #718cac;
       }
     }
 
@@ -577,7 +572,7 @@ $chat-area-author-avatar-size-mobile: 37px;
     @include flex;
     align-items: flex-end;
     gap: 8px;
-    max-width: min(360px, 78%);
+    max-width: min(520px, 78%);
     padding: 12px 12px 8px;
     color: #142033;
     background: #fff;
@@ -599,6 +594,7 @@ $chat-area-author-avatar-size-mobile: 37px;
     }
 
     &_reply {
+      min-width: min(12rem, 55%);
       @include flex-column;
       align-items: stretch;
       gap: 4px;
@@ -615,10 +611,12 @@ $chat-area-author-avatar-size-mobile: 37px;
   }
 
   &__message-row_group &__message {
-    max-width: min(360px, calc(78% - #{$chat-area-author-avatar-size} - 8px));
+    max-width: min(520px, calc(78% - #{$chat-area-author-avatar-size} - 8px));
   }
 
   &__message-author-avatar {
+    outline: 1px solid #aebed0;
+    outline-offset: -1px;
     display: grid;
     flex: 0 0 $chat-area-author-avatar-size;
     place-items: center;
@@ -647,11 +645,8 @@ $chat-area-author-avatar-size-mobile: 37px;
   }
 
   .chat-area__message-row_context-open &__message {
-    background: #f0f3f6;
-  }
-
-  .chat-area__message-row_outgoing.chat-area__message-row_context-open &__message {
-    background: #383838;
+    outline: 2px solid #4388d5;
+    outline-offset: 2px;
   }
 
   &__message-text {
@@ -766,7 +761,7 @@ $chat-area-author-avatar-size-mobile: 37px;
     @include flex;
     align-items: flex-end;
     gap: 8px;
-    max-width: min(360px, 78%);
+    max-width: min(520px, 78%);
     padding: 8px 12px;
     color: #8f9aaa;
     background: #edf2f7;
@@ -1241,7 +1236,7 @@ $chat-area-author-avatar-size-mobile: 37px;
     }
 
     &__message-row_group &__message {
-      max-width: min(360px, calc(78% - #{$chat-area-author-avatar-size-mobile} - 6px));
+      max-width: min(520px, calc(78% - #{$chat-area-author-avatar-size-mobile} - 6px));
     }
 
     &__message-author-avatar {
@@ -1289,10 +1284,6 @@ $chat-area-author-avatar-size-mobile: 37px;
       flex-basis: 44px;
       width: 44px;
       height: 44px;
-    }
-
-    &__emoji {
-      display: none;
     }
 
     &__composer_edit {
@@ -1366,44 +1357,13 @@ $chat-area-author-avatar-size-mobile: 37px;
 
 @keyframes message-reply-highlight {
   0%,
-  65% {
-    background-color: #d9efff;
+  55% {
+    outline: 2px solid #4388d5;
+    outline-offset: 3px;
   }
 
   100% {
-    background-color: #fff;
-  }
-}
-
-@keyframes message-reply-highlight-outgoing {
-  0%,
-  65% {
-    background-color: #3a566b;
-  }
-
-  100% {
-    background-color: #000;
-  }
-}
-
-@keyframes message-reply-highlight-deleted {
-  0%,
-  65% {
-    background-color: #d9efff;
-  }
-
-  100% {
-    background-color: #edf2f7;
-  }
-}
-
-@keyframes message-reply-highlight-deleted-outgoing {
-  0%,
-  65% {
-    background-color: #3a566b;
-  }
-
-  100% {
-    background-color: #edf2f7;
+    outline: 2px solid transparent;
+    outline-offset: 3px;
   }
 }

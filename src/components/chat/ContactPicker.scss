@@ -66,6 +66,8 @@
   }
 
   &__avatar {
+    outline: 1px solid #aebed0;
+    outline-offset: -1px;
     position: relative;
     display: grid;
     flex: 0 0 48px;

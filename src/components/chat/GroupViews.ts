@@ -100,6 +100,7 @@ function memberRow(
   const memberText = `
     <span class="group-view__member-text">
       <strong data-tooltip="${escapeHtml(member.name)}">${escapeHtml(member.name)}</strong>
+      ${!options.selectable && member.nickname ? `<small title="${escapeHtml('@' + member.nickname)}">${escapeHtml('@' + member.nickname)}</small>` : ''}
       <small>${escapeHtml(member.status)}</small>
     </span>
   `;
