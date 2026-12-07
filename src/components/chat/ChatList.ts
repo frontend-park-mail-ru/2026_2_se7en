@@ -38,12 +38,19 @@ export class ChatList {
             ? MessageSentIcon
             : ''
         : '';
-    const typeIcon =
-      chat.type === 'group'
-        ? ChatGroupIcon
-        : chat.type === 'channel'
-          ? ChatChannelIcon
-          : ChatDialogIcon;
+
+    let typeIcon: string;
+    switch (chat.type) {
+      case 'group':
+        typeIcon = ChatGroupIcon;
+        break;
+      case 'channel':
+        typeIcon = ChatChannelIcon;
+        break;
+      case 'dialog':
+      default:
+        typeIcon = ChatDialogIcon;
+    }
 
     return `
       ${Button({
