@@ -291,8 +291,10 @@ export class ChatsPageModel {
     this.role.value = null;
     // Чат может отсутствовать в ещё не загруженном списке (переход из контактов):
     // тогда берём его данные напрямую.
-    if (!this.activeChat.value) {
+    let chatDetail;
+    if (!this.activeChat.value && !channelSource) {
       const detail = await ChatsApi.getChat(id);
+      chatDetail = detail;
       if (version !== this.selectionVersion) return false;
       if (!(detail instanceof ApiError)) {
         const existing = this.chats.value.find((chat) => chat.id === id);
@@ -340,7 +342,7 @@ export class ChatsPageModel {
       }
       return true;
     }
-    const detail = await ChatsApi.getChat(id);
+    const detail = chatDetail ?? (await ChatsApi.getChat(id));
     if (version !== this.selectionVersion) {
       return false;
     }
