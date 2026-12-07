@@ -53,14 +53,15 @@ function showTooltip(host: Element): void {
  * Включает кастомные тултипы по всему приложению.
  */
 export function bindTooltips(): void {
-  document.addEventListener('mouseover', (event) => {
+  document.addEventListener('pointerover', (event) => {
+    if (event.pointerType === 'touch') return;
     const host = (event.target as Element | null)?.closest(`[${TOOLTIP_ATTR}]`);
     if (host) {
       showTooltip(host);
     }
   });
 
-  document.addEventListener('mouseout', (event) => {
+  document.addEventListener('pointerout', (event) => {
     const host = (event.target as Element | null)?.closest(`[${TOOLTIP_ATTR}]`);
     if (!host) {
       return;
@@ -68,6 +69,7 @@ export function bindTooltips(): void {
     hideTooltip();
   });
 
+  document.addEventListener('pointerdown', hideTooltip, true);
   document.addEventListener('scroll', hideTooltip, true);
   window.addEventListener('resize', hideTooltip);
 }
