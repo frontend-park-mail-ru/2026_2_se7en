@@ -374,7 +374,7 @@ $chat-text-color: #142033;
   }
 }
 
-@media (max-width: 700px) {
+@include mobile {
   .chat-panel {
     flex: 1 1 auto;
     width: 100%;
@@ -449,7 +449,7 @@ $chat-text-color: #142033;
   gap: 4px;
 
   // На телефоне кнопки переносим на отдельную строку.
-  @media (max-width: 700px) {
+  @include mobile {
     flex: 0 0 100%;
   }
 

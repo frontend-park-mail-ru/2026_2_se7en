@@ -471,7 +471,7 @@
 }
 
 // Мобильная версия каналов.
-@media (max-width: 700px) {
+@include mobile {
   .layout_channel-screen .chat-panel,
   .layout_group-create .channel-view {
     display: none;

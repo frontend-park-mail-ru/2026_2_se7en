@@ -83,7 +83,7 @@
   }
 }
 
-@media (max-width: 700px) {
+@include mobile {
   .profile-card__avatar_button {
     display: none;
   }

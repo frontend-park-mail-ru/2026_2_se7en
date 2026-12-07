@@ -5,7 +5,7 @@
   display: none;
 }
 
-@media (max-width: 700px) {
+@include mobile {
   .layout_chat-list .bottom-bar,
   .layout_contacts .bottom-bar,
   .layout_users .bottom-bar {
