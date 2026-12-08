@@ -3,6 +3,7 @@ import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
 import type { ChatAreaOptions } from './chat.types.ts';
 import { MessageEditForm } from './MessageEditForm.ts';
+import type { MessageReplyView } from './chat.types.ts';
 import { MessageSendButton } from './MessageSendForm.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 
@@ -17,11 +18,17 @@ export interface ChannelCommentView {
   isOwn: boolean;
   isEdited?: boolean;
   isDeleted?: boolean;
+  replyTo?: MessageReplyView;
 }
 
 export interface ChannelCommentsModalOptions extends Pick<
   ChatAreaOptions,
-  'messageMenuId' | 'editingMessageId' | 'messageEdit' | 'messageDelete' | 'messageActionPending'
+  | 'messageMenuId'
+  | 'editingMessageId'
+  | 'messageEdit'
+  | 'messageDelete'
+  | 'messageActionPending'
+  | 'replyingTo'
 > {
   channelName: string;
   postText: string;
@@ -46,6 +53,15 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
       const editing = String(options.editingMessageId ?? '') === comment.id;
       const canChange = comment.isOwn && !comment.isDeleted;
       const canCopy = !comment.isDeleted && Boolean(comment.text);
+      const canReply = !comment.isDeleted;
+      const replyQuote = comment.replyTo
+        ? Button({
+            text: `<span class="chat-area__reply-quote-author">${escapeHtml(comment.replyTo.authorName)}</span><span class="chat-area__reply-quote-text">${escapeHtml(comment.replyTo.text)}</span>`,
+            mode: 'unstyled',
+            className: 'chat-area__reply-quote',
+            attrs: { 'data-channel-comment-jump': escapeHtml(comment.replyTo.id) },
+          })
+        : '';
       const message = comment.isDeleted ? 'Комментарий удалён' : comment.text;
       const avatar =
         comment.isDeleted || comment.isOwn
@@ -69,6 +85,8 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
               pending: options.messageActionPending,
             })
           : `
+            ${!comment.isOwn ? `<span class="chat-area__message-author" data-tooltip="${escapeHtml(comment.authorName)}">${escapeHtml(comment.authorName)}</span>` : ''}
+            ${replyQuote}
             <span class="chat-area__message-text">${escapeHtml(message)}</span>
             <span class="chat-area__message-meta">
               ${comment.isEdited ? '<span class="chat-area__message-edited">Ред.</span>' : ''}
@@ -80,11 +98,12 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
         <article class="channel-comments__item chat-area__message-row chat-area__message-row_group${comment.isOwn ? ' channel-comments__item_own chat-area__message-row_outgoing' : ''}" data-channel-comment-id="${id}" data-scroll-row="${id}" data-message-id="${id}" tabindex="-1">
           <div class="channel-comments__actions-anchor" data-message-actions aria-hidden="true"></div>
           ${avatar}
-          ${comment.isDeleted ? content : `<div class="chat-area__message${comment.isOwn ? ' chat-area__message_outgoing' : ''}">${content}</div>`}
+          ${comment.isDeleted ? content : `<div class="chat-area__message${comment.isOwn ? ' chat-area__message_outgoing' : ''}${!comment.isOwn ? ' chat-area__message_group' : ''}${comment.replyTo ? ' chat-area__message_reply' : ''}">${content}</div>`}
           ${
             menuOpen
               ? `
                 <div class="chat-area__message-context" role="menu" data-message-context>
+                  ${canReply ? Button({ text: 'Ответить', mode: 'unstyled', attrs: { role: 'menuitem', 'data-comment-reply': id } }) : ''}
                   ${canChange ? Button({ text: 'Редактировать', mode: 'unstyled', attrs: { role: 'menuitem', 'data-message-edit': id } }) : ''}
                   ${canChange ? Button({ text: 'Удалить', mode: 'unstyled', className: 'chat-area__message-context-danger', attrs: { role: 'menuitem', 'data-message-delete': id } }) : ''}
                   ${canCopy ? Button({ text: 'Копировать', mode: 'unstyled', attrs: { role: 'menuitem', 'data-message-copy': id } }) : ''}
@@ -153,7 +172,20 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
           options.canComment
             ? options.commentsEnabled
               ? `
-              <form class="chat-area__composer chat-area__composer_edit channel-comments__composer" data-channel-comment-form>
+              <form class="chat-area__composer chat-area__composer_edit${options.replyingTo ? ' chat-area__composer_reply' : ''} channel-comments__composer" data-channel-comment-form>
+                ${
+                  options.replyingTo
+                    ? `
+                  <div class="chat-area__replying-to">
+                    <div class="chat-area__replying-to-copy">
+                      <strong>В ответ ${escapeHtml(options.replyingTo.authorName)}</strong>
+                      <span>${escapeHtml(options.replyingTo.text)}</span>
+                    </div>
+                    ${Button({ text: '×', mode: 'unstyled', className: 'chat-area__reply-cancel', ariaLabel: 'Отменить ответ', attrs: { 'data-cancel-comment-reply': '' } })}
+                  </div>
+                `
+                    : ''
+                }
                 <textarea name="channel-comment" maxlength="4000" rows="1" placeholder="Написать комментарий…" aria-label="Комментарий" data-channel-comment-input>${escapeHtml(options.draft ?? '')}</textarea>
                 ${MessageSendButton({ disabled: options.sending || !options.draft?.trim() })}
               </form>

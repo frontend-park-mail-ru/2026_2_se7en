@@ -182,11 +182,12 @@ export class ChannelsApi extends ServerApi {
     channelId: string,
     postId: string,
     content: string,
+    replyToMessageId?: string,
   ): Promise<ApiResult<ChatMessage>> {
     if (!USING_MOCK.CHANNELS) {
       return this._request<ChatMessage>(channelMessagesUrl(channelId), {
         method: 'POST',
-        body: { content, type: 'text', reply_to_message_id: postId },
+        body: { content, type: 'text', reply_to_message_id: replyToMessageId ?? postId },
       });
     }
 
@@ -199,7 +200,7 @@ export class ChannelsApi extends ServerApi {
       id: `${postId}-comment-${(post.comments?.length ?? 0) + 1}`,
       user_id: user.getId(),
       chat_id: channel.id,
-      reply_to: { id: postId },
+      reply_to: { id: replyToMessageId ?? postId },
       content,
       type: 'text',
       is_edited: false,
