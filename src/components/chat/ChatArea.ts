@@ -510,14 +510,6 @@ export class ChatArea {
         </header>
 
         <div class="chat-area__history-wrap">
-          ${
-            options.notices?.length
-              ? `
-            <div class="chat-area__notices" role="status">
-              ${options.notices.map((notice) => `<p>${escapeHtml(notice)}</p>`).join('')}
-            </div>`
-              : ''
-          }
           <div class="chat-area__history" aria-busy="${Boolean(options.messagesLoading || pagination?.pending)}" data-message-history data-scroll-key="${escapeHtml(chat.id ?? '')}" data-first-unread-id="${escapeHtml(options.firstUnreadId ?? '')}" data-has-newer="${Boolean(pagination?.previous)}">
           ${
             options.messagesLoading && !hasMessages
