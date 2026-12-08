@@ -71,6 +71,8 @@ export class ChatsPageModel {
   private destroyed = false;
   private pendingChatsRefresh = false;
   private readonly chatEventVersions = new Map<string, number>();
+  private readonly chatPreviewVersions = new Map<string, number>();
+  private readonly deletedMessageIds = new Set<string>();
   private readonly pendingChatReceipts = new Set<string>();
   private refreshAfterMessageLoad = false;
   private pendingMessages: ChatMessage[] = [];
@@ -150,6 +152,7 @@ export class ChatsPageModel {
     return ChatsApi.getMessages(chatId, before, query);
   }
   private async fetchChats(cursor: ChatCursor | null, filter: ChatFilter, version: number) {
+    const previewVersions = new Map(this.chatPreviewVersions);
     const items: (DisplayChat & { id: string })[] = [];
     // Каналы приходят из общего списка чатов бэкенда (type=channel).
     const type =
@@ -165,16 +168,22 @@ export class ChatsPageModel {
       for (const chat of response.data?.items ?? []) {
         if (!chat.id || (filter === 'unread' && (chat.type === 'channel' || !chat.unread_count)))
           continue;
-        const known = this.chats.value.find((item) => item.id === chat.id)?.last_message;
-        const preview = chat.last_message;
+        const knownChat = this.chats.value.find((item) => item.id === chat.id);
+        const known = knownChat?.last_message;
+        const preview =
+          knownChat && previewVersions.get(chat.id) !== this.chatPreviewVersions.get(chat.id)
+            ? known
+            : chat.last_message;
         const lastMessage =
-          preview?.id && known?.id === preview.id
-            ? {
-                ...preview,
-                user_id: preview.user_id ?? known.user_id,
-                is_read: preview.is_read ?? known.is_read,
-              }
-            : preview;
+          preview?.id && this.deletedMessageIds.has(preview.id)
+            ? undefined
+            : preview?.id && known?.id === preview.id
+              ? {
+                  ...preview,
+                  user_id: preview.user_id ?? known.user_id,
+                  is_read: preview.is_read ?? known.is_read,
+                }
+              : preview;
         items.push({ ...toDisplayChat({ ...chat, last_message: lastMessage }), id: chat.id });
       }
       cursor =
@@ -946,6 +955,7 @@ export class ChatsPageModel {
     }
   }
   private acceptMessage(message: ChatMessage): void {
+    if (this.deletedMessageIds.has(message.id)) return;
     const id = message.chat_id;
     const chat =
       this.activeChat.value?.id === id
@@ -979,6 +989,7 @@ export class ChatsPageModel {
       }
     }
     if (isChannelComment) return;
+    this.chatPreviewVersions.set(id, (this.chatPreviewVersions.get(id) ?? 0) + 1);
     this.chatPagination.updateItems((chat) => {
       if (chat.id !== id) {
         return chat;
@@ -1007,6 +1018,13 @@ export class ChatsPageModel {
     });
   }
   private applyMessageUpdate(message: ChatMessage): void {
+    const deleted = message.is_deleted || message.deleted_for_me;
+    if (!deleted && this.deletedMessageIds.has(message.id)) return;
+    if (deleted) this.deletedMessageIds.add(message.id);
+    this.chatPreviewVersions.set(
+      message.chat_id,
+      (this.chatPreviewVersions.get(message.chat_id) ?? 0) + 1,
+    );
     const currentMessage =
       this.selectedChatId === message.chat_id
         ? this.messages.value.find((current) => current.id === message.id)
@@ -1048,7 +1066,6 @@ export class ChatsPageModel {
       }
     }
 
-    const deleted = updatedMessage.is_deleted || updatedMessage.deleted_for_me;
     this.chatPagination.updateItems((chat) => {
       if (chat.id !== message.chat_id || chat.last_message?.id !== message.id) return chat;
       return {
