@@ -598,9 +598,11 @@ export class ChatsPage extends Page {
   private channelCommentAuthorName(comment: ChatMessage): string {
     const author = comment.author;
     const fullName = [author?.first_name, author?.last_name].filter(Boolean).join(' ').trim();
+    const member = this.model.members.value.find((item) => item.user_id === comment.user_id);
     return (
-      fullName ||
       author?.nickname ||
+      member?.profile.nickname ||
+      fullName ||
       (comment.user_id === user.getId() ? user.getName() : 'Участник канала')
     );
   }

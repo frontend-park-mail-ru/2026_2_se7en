@@ -85,6 +85,7 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
               pending: options.messageActionPending,
             })
           : `
+            ${!comment.isOwn ? `<span class="chat-area__message-author" data-tooltip="${escapeHtml(comment.authorName)}">${escapeHtml(comment.authorName)}</span>` : ''}
             ${replyQuote}
             <span class="chat-area__message-text">${escapeHtml(message)}</span>
             <span class="chat-area__message-meta">
@@ -97,7 +98,7 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
         <article class="channel-comments__item chat-area__message-row chat-area__message-row_group${comment.isOwn ? ' channel-comments__item_own chat-area__message-row_outgoing' : ''}" data-channel-comment-id="${id}" data-scroll-row="${id}" data-message-id="${id}" tabindex="-1">
           <div class="channel-comments__actions-anchor" data-message-actions aria-hidden="true"></div>
           ${avatar}
-          ${comment.isDeleted ? content : `<div class="chat-area__message${comment.isOwn ? ' chat-area__message_outgoing' : ''}">${content}</div>`}
+          ${comment.isDeleted ? content : `<div class="chat-area__message${comment.isOwn ? ' chat-area__message_outgoing' : ''}${!comment.isOwn ? ' chat-area__message_group' : ''}${comment.replyTo ? ' chat-area__message_reply' : ''}">${content}</div>`}
           ${
             menuOpen
               ? `
