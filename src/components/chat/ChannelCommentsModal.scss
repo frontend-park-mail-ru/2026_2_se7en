@@ -71,8 +71,11 @@
   }
 
   &__post {
+    max-height: min(40dvh, 320px);
     padding: 18px 22px 20px;
+    overflow-y: auto;
     border-bottom: 1px solid #e8eff6;
+    overscroll-behavior: contain;
 
     > p {
       margin: 13px 0 0 44px;
