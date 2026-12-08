@@ -286,6 +286,19 @@ $chat-area-author-avatar-size-mobile: 37px;
     box-shadow: 0 4px 16px rgba(20, 32, 51, 0.18);
     color: #142033;
     font-size: 24px;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease;
+
+    &:hover {
+      background: #dceaf7;
+      border-color: #365f8c;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #365f8c;
+      outline-offset: 3px;
+    }
   }
 
   &__unread {

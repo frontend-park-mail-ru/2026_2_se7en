@@ -84,8 +84,7 @@ html[data-theme='dark'] {
     .chat-area__message:not(.chat-area__message_outgoing) {
       color: #edf1f5;
       background: #252b33;
-      border: 1px solid #353d47;
-      box-shadow: none;
+      box-shadow: inset 0 0 0 1px #353d47;
     }
 
     .group-create-panel__header {
@@ -152,6 +151,11 @@ html[data-theme='dark'] {
         border-color: #6f9fd2;
         outline: 2px solid rgba(111, 159, 210, 0.3);
         outline-offset: 1px;
+      }
+
+      &[aria-invalid='true'] {
+        border-color: #ff737a;
+        box-shadow: inset 0 0 0 1px #ff737a;
       }
     }
   }
