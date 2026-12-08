@@ -1,10 +1,12 @@
 import './Sidebar.scss';
+import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.js';
 import { ROUTES } from '@/constants/Routes.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { router } from '@/helpers/Router.ts';
 import { user } from '@/store/User';
-import { ChatsIcon, ContactsIcon, LogoutIcon } from '@/components/core/Icons.js';
+import { ChatsIcon, ContactsIcon, LogoutIcon, ThemeIcon } from '@/components/core/Icons.js';
+import { getTheme, toggleTheme } from '@/helpers/Theme.ts';
 
 /** Компонент боковой панели навигации. */
 export class Sidebar {
@@ -16,6 +18,7 @@ export class Sidebar {
 
     const isChatsActive = activeRoute === ROUTES.HOME || ROUTES.CHANNEL_PATTERN.test(activeRoute);
     const isContactsActive = activeRoute === ROUTES.CONTACTS;
+    const dark = getTheme() === 'dark';
 
     return `
       <aside class="sidebar">
@@ -39,6 +42,15 @@ export class Sidebar {
 
         <div class="sidebar__bottom">
           ${Button({
+            id: 'theme-button',
+            text: ThemeIcon,
+            mode: 'unstyled',
+            ariaLabel: dark ? 'Включить светлую тему' : 'Включить тёмную тему',
+            title: dark ? 'Светлая тема' : 'Тёмная тема',
+            className: 'sidebar__theme-button',
+            attrs: { 'aria-pressed': String(dark) },
+          })}
+          ${Button({
             id: 'logout-button',
             text: '',
             type: 'button',
@@ -51,7 +63,7 @@ export class Sidebar {
           <a href="${ROUTES.PROFILE}" class="sidebar__avatar-box" aria-label="Профиль" title="Профиль">
             <div class="sidebar__avatar">
               <span class="sidebar__avatar-letter">${safeFirstLetter}</span>
-              ${user.getAvatarUrl() ? `<img class="sidebar__avatar-image" src="${escapeHtml(user.getAvatarUrl())}" alt="">` : ''}
+              ${user.getAvatarUrl() ? AvatarImage(user.getAvatarUrl(), '', 'sidebar__avatar-image') : ''}
             </div>
             <div class="sidebar__status"></div>
           </a>
@@ -61,8 +73,19 @@ export class Sidebar {
   }
 
   bindEvents(): void {
+    document.getElementById('theme-button')?.addEventListener('click', this.handleThemeToggle);
     document.getElementById('logout-button')?.addEventListener('click', this.handleLogout);
   }
+
+  private readonly handleThemeToggle = (event: MouseEvent): void => {
+    const dark = toggleTheme() === 'dark';
+    const button = event.currentTarget;
+    if (button instanceof HTMLButtonElement) {
+      button.setAttribute('aria-pressed', String(dark));
+      button.setAttribute('aria-label', dark ? 'Включить светлую тему' : 'Включить тёмную тему');
+      button.title = dark ? 'Светлая тема' : 'Тёмная тема';
+    }
+  };
 
   handleLogout = async (event: MouseEvent): Promise<void> => {
     const btn = event.currentTarget;
@@ -74,6 +97,7 @@ export class Sidebar {
   };
 
   unbindEvents(): void {
+    document.getElementById('theme-button')?.removeEventListener('click', this.handleThemeToggle);
     document.getElementById('logout-button')?.removeEventListener('click', this.handleLogout);
   }
 }

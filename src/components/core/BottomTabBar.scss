@@ -92,6 +92,23 @@
     }
   }
 
+  .bottom-bar__theme-button .sidebar__theme-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .bottom-bar__theme-label_dark {
+    display: none;
+  }
+
+  :root[data-theme='dark'] .bottom-bar__theme-label_light {
+    display: none;
+  }
+
+  :root[data-theme='dark'] .bottom-bar__theme-label_dark {
+    display: inline;
+  }
+
   // Подтверждение выхода.
   .bottom-bar__modal-backdrop {
     position: fixed;

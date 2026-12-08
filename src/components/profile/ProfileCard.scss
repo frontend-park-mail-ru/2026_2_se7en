@@ -4,8 +4,11 @@
   margin-bottom: 2rem;
 
   &__avatar {
+    outline: 1px solid #aebed0;
+    outline-offset: -1px;
     @include flex-center;
     @include size(4rem);
+    flex: 0 0 4rem;
     overflow: hidden;
     background-color: $blue-50;
     color: $gray-900;
@@ -29,10 +32,15 @@
         outline-offset: 3px;
       }
 
-      &:hover .profile-card__avatar-overlay,
       &:focus-visible .profile-card__avatar-overlay,
       &.profile-card__avatar_uploading .profile-card__avatar-overlay {
         opacity: 1;
+      }
+
+      @media (hover: hover) {
+        &:hover .profile-card__avatar-overlay {
+          opacity: 1;
+        }
       }
 
       &:disabled {
@@ -80,11 +88,5 @@
     font-weight: 600;
     color: $gray-900;
     margin-top: 0.25rem;
-  }
-}
-
-@include mobile {
-  .profile-card__avatar_button {
-    display: none;
   }
 }

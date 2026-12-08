@@ -1,4 +1,5 @@
 import './ContactsList.scss';
+import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
 import { DEMO_PROFILES } from '@/api/contacts/contacts.mock';
 import type { DisplayContact } from '@/api/contacts/contacts.types.ts';
@@ -43,7 +44,7 @@ export class ContactsList {
         ${Button({
           text: `
             <span class="contact-item__avatar-box">
-              <span class="contact-item__avatar">${contact.avatarUrl ? `<img src="${escapeHtml(contact.avatarUrl)}" alt="">` : escapeHtml(contact.initials)}</span>
+              <span class="contact-item__avatar">${AvatarImage(contact.avatarUrl, contact.initials)}</span>
               ${contact.isOnline ? '<span class="contact-item__online"></span>' : ''}
             </span>
             <span class="contact-item__details">

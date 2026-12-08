@@ -1,4 +1,5 @@
 import './ChatArea.scss';
+import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
 import type { ChatAreaOptions } from './chat.types.ts';
 import { MessageEditForm } from './MessageEditForm.ts';
@@ -237,9 +238,7 @@ export class ChatArea {
         ${
           hasGroupAuthor
             ? Button({
-                text: author?.avatarUrl
-                  ? `<img src="${escapeHtml(author.avatarUrl)}" alt="">`
-                  : escapeHtml(author?.initials ?? ''),
+                text: AvatarImage(author?.avatarUrl, author?.initials ?? ''),
                 mode: 'unstyled',
                 className: 'chat-area__message-author-avatar',
                 ariaLabel: `Открыть профиль ${author?.name ?? ''}`,
@@ -381,11 +380,11 @@ export class ChatArea {
           ? 'в сети'
           : '';
     return `
-          ${Button({ text: `<img src="${asset('63b18.svg')}" alt="" width="20" height="20">`, mode: 'unstyled', className: 'chat-area__back', ariaLabel: 'Назад к чатам', attrs: { 'data-chat-back': '' } })}
+          ${Button({ text: '<span class="chat-area__back-icon" aria-hidden="true"></span>', mode: 'unstyled', className: 'chat-area__back', ariaLabel: 'Назад к чатам', attrs: { 'data-chat-back': '' } })}
           ${Button({
             text: `
             <span class="chat-area__avatar">
-              ${chat.icon_url ? `<img class="chat-area__avatar-image" src="${escapeHtml(chat.icon_url)}" alt="">` : escapeHtml(chat.initials)}
+              ${AvatarImage(chat.icon_url, chat.initials, 'chat-area__avatar-image')}
               ${chat.isOnline ? '<span class="chat-area__online"></span>' : ''}
             </span>
             <span class="chat-area__identity-text">
@@ -415,7 +414,7 @@ export class ChatArea {
             ${
               hasChannelMenu || !isChannel
                 ? Button({
-                    text: `<img src="${asset('d4d19.svg')}" alt="" width="19" height="19">`,
+                    text: '<span class="chat-area__menu-icon" aria-hidden="true"></span>',
                     mode: 'unstyled',
                     className: `chat-area__icon-button${options.menuOpen ? ' chat-area__icon-button_active' : ''}`,
                     ariaLabel: isChannel ? 'Меню канала' : 'Меню диалога',
@@ -546,7 +545,7 @@ export class ChatArea {
           `
                   : `
             <p class="chat-area__empty-conversation">
-              ${query ? `По запросу «${escapeHtml(query)}» ничего не найдено` : chat.type === 'channel' ? (options.channelRole === 'guest' && !chat.isPublic ? 'Публикации доступны после подписки' : 'Публикаций пока нет') : 'Напишите первое сообщение в диалоге'}
+              ${query ? `По запросу «${escapeHtml(query)}» ничего не найдено` : chat.type === 'channel' ? (options.channelRole === 'guest' && !chat.isPublic ? 'Публикации доступны после подписки' : 'Публикаций пока нет') : isGroup ? 'Напишите первое сообщение в группе' : 'Напишите первое сообщение в диалоге'}
             </p>
           `
           }
