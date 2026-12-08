@@ -8,7 +8,14 @@ import { PanelSearch } from '@/components/core/PanelSearch.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { renderPageControl } from '@/helpers/PagedScroll.ts';
 import { user } from '@/store/User.ts';
-import { ChatsIcon, MessageReadIcon, MessageSentIcon } from '@/components/core/Icons.ts';
+import {
+  ChatChannelIcon,
+  ChatDialogIcon,
+  ChatGroupIcon,
+  ChatsIcon,
+  MessageReadIcon,
+  MessageSentIcon,
+} from '@/components/core/Icons.ts';
 import { type SidebarSearchResults, renderSidebarSearch } from './SidebarSearch.ts';
 export type { ChatFilter } from './chat.types.ts';
 
@@ -33,6 +40,19 @@ export class ChatList {
             : ''
         : '';
 
+    let typeIcon: string;
+    switch (chat.type) {
+      case 'group':
+        typeIcon = ChatGroupIcon;
+        break;
+      case 'channel':
+        typeIcon = ChatChannelIcon;
+        break;
+      case 'dialog':
+      default:
+        typeIcon = ChatDialogIcon;
+    }
+
     return `
       ${Button({
         text: `
@@ -41,7 +61,7 @@ export class ChatList {
           ${chat.isOnline ? '<span class="chat-item__online"></span>' : ''}
         </span>
         <span class="chat-item__body">
-          <span class="chat-item__name" data-tooltip="${escapeHtml(chat.name)}">${escapeHtml(chat.name)}</span>
+          <span class="chat-item__name" data-tooltip="${escapeHtml(chat.name)}">${typeIcon} ${escapeHtml(chat.name)}</span>
           <span class="chat-item__message">${escapeHtml(chat.lastMessage)}</span>
         </span>
         <span class="chat-item__meta">

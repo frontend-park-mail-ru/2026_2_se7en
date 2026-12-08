@@ -355,6 +355,11 @@ $chat-text-color: #142033;
     font-weight: 600;
   }
 
+  &__type-icon {
+    display: inline-block;
+    vertical-align: -3px;
+  }
+
   &__message {
     color: #6c7b91;
     font-size: 10px;
