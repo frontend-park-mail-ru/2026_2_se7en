@@ -1,4 +1,5 @@
 import './ChatArea.scss';
+import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
 import type { ChatAreaOptions } from './chat.types.ts';
 import { MessageEditForm } from './MessageEditForm.ts';
@@ -237,9 +238,7 @@ export class ChatArea {
         ${
           hasGroupAuthor
             ? Button({
-                text: author?.avatarUrl
-                  ? `<img src="${escapeHtml(author.avatarUrl)}" alt="">`
-                  : escapeHtml(author?.initials ?? ''),
+                text: AvatarImage(author?.avatarUrl, author?.initials ?? ''),
                 mode: 'unstyled',
                 className: 'chat-area__message-author-avatar',
                 ariaLabel: `Открыть профиль ${author?.name ?? ''}`,
@@ -385,7 +384,7 @@ export class ChatArea {
           ${Button({
             text: `
             <span class="chat-area__avatar">
-              ${chat.icon_url ? `<img class="chat-area__avatar-image" src="${escapeHtml(chat.icon_url)}" alt="">` : escapeHtml(chat.initials)}
+              ${AvatarImage(chat.icon_url, chat.initials, 'chat-area__avatar-image')}
               ${chat.isOnline ? '<span class="chat-area__online"></span>' : ''}
             </span>
             <span class="chat-area__identity-text">

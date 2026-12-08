@@ -1,4 +1,5 @@
 import './GroupViews.scss';
+import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
 import type { DisplayChat } from '@/api/chats/chats.types.ts';
 import { GROUP_MAX_MEMBERS } from '@/pages/ChatsPage/chats.constants.ts';
@@ -13,7 +14,7 @@ const asset = (name: string): string => `/design-assets/${name}`;
 function avatar(initials: string, small = false, online = true, imageUrl?: string): string {
   return `
     <span class="group-view__avatar${small ? ' group-view__avatar_small' : ''}">
-      ${imageUrl ? `<img class="group-view__avatar-image" src="${escapeHtml(imageUrl)}" alt="">` : escapeHtml(initials)}
+      ${AvatarImage(imageUrl, initials, 'group-view__avatar-image')}
       ${online ? '<span class="group-view__online"></span>' : ''}
     </span>
   `;

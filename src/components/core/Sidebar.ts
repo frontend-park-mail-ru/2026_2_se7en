@@ -1,4 +1,5 @@
 import './Sidebar.scss';
+import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.js';
 import { ROUTES } from '@/constants/Routes.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
@@ -51,7 +52,7 @@ export class Sidebar {
           <a href="${ROUTES.PROFILE}" class="sidebar__avatar-box" aria-label="Профиль" title="Профиль">
             <div class="sidebar__avatar">
               <span class="sidebar__avatar-letter">${safeFirstLetter}</span>
-              ${user.getAvatarUrl() ? `<img class="sidebar__avatar-image" src="${escapeHtml(user.getAvatarUrl())}" alt="">` : ''}
+              ${user.getAvatarUrl() ? AvatarImage(user.getAvatarUrl(), '', 'sidebar__avatar-image') : ''}
             </div>
             <div class="sidebar__status"></div>
           </a>

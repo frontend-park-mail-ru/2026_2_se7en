@@ -1,4 +1,5 @@
 import './ChatList.scss';
+import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
 import type { ChatFilter } from './chat.types.ts';
 import type { DisplayChat } from '@/api/chats/chats.types.ts';
@@ -36,7 +37,7 @@ export class ChatList {
       ${Button({
         text: `
         <span class="chat-item__avatar-box">
-          <span class="chat-item__avatar">${chat.icon_url ? `<img class="chat-item__avatar-image" src="${escapeHtml(chat.icon_url)}" alt="">` : escapeHtml(chat.initials)}</span>
+          <span class="chat-item__avatar">${AvatarImage(chat.icon_url, chat.initials, 'chat-item__avatar-image')}</span>
           ${chat.isOnline ? '<span class="chat-item__online"></span>' : ''}
         </span>
         <span class="chat-item__body">

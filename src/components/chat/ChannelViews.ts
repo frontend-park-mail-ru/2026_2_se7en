@@ -1,9 +1,9 @@
 import './ChannelViews.scss';
+import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
 import { ChannelFormView } from '@/components/chat/chat.types.ts';
 import { ChannelSubscriber } from '@/api/channels/channels.types.ts';
 import type { DisplayChat } from '@/api/chats/chats.types.ts';
-import { Image } from '@/components/core/Image.ts';
 import { Input } from '@/components/core/Input.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { formatSubscriberCount } from '@/helpers/chat.ts';
@@ -41,7 +41,7 @@ function avatarPicker(
     <div class="channel-view__avatar-field">
       <label class="channel-view__photo" for="${id}">
         <span class="channel-view__photo-avatar">
-          ${imageUrl ? Image({ src: imageUrl, alt: '', className: 'channel-view__photo-preview' }) : escapeHtml(initials)}
+          ${AvatarImage(imageUrl, initials, 'channel-view__photo-preview')}
         </span>
         <span>
           <strong>${mode === 'create' ? 'Добавить фото канала' : 'Изменить фото канала'}</strong>
@@ -131,7 +131,7 @@ function subscribersBlock(
     .map(
       (subscriber) => `
       <div class="channel-view__subscriber" data-subscriber-name="${escapeHtml(subscriber.name.toLocaleLowerCase('ru-RU'))}" ${query && !subscriber.name.toLocaleLowerCase('ru-RU').includes(query) ? 'hidden' : ''}>
-        <span class="channel-view__subscriber-avatar">${subscriber.avatarUrl ? `<img class="channel-view__subscriber-photo" src="${escapeHtml(subscriber.avatarUrl)}" alt="">` : escapeHtml(subscriber.initials)}${subscriber.status === 'в сети' ? '<span class="channel-view__subscriber-online"></span>' : ''}</span>
+        <span class="channel-view__subscriber-avatar">${AvatarImage(subscriber.avatarUrl, subscriber.initials, 'channel-view__subscriber-photo')}${subscriber.status === 'в сети' ? '<span class="channel-view__subscriber-online"></span>' : ''}</span>
         <span class="channel-view__subscriber-text">
           <strong>${escapeHtml(subscriber.name)}</strong>
           <small>${escapeHtml(subscriber.status)}</small>
@@ -277,7 +277,7 @@ export function renderChannelInfo(
       </header>
       <div class="channel-view__body">
         <div class="channel-view__summary">
-          <span class="channel-view__photo-avatar">${chat.icon_url ? `<img class="channel-view__photo-preview" src="${escapeHtml(chat.icon_url)}" alt="">` : escapeHtml(chat.initials)}</span>
+          <span class="channel-view__photo-avatar">${AvatarImage(chat.icon_url, chat.initials, 'channel-view__photo-preview')}</span>
           <span>
             <strong>${escapeHtml(chat.name)}</strong>
             <small>${formatSubscriberCount(chat.members_count ?? 0)}</small>

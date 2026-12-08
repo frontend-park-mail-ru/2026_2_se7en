@@ -1,4 +1,5 @@
 import './ChannelCommentsModal.scss';
+import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
 import type { ChatAreaOptions } from './chat.types.ts';
 import { MessageEditForm } from './MessageEditForm.ts';
@@ -50,9 +51,7 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
         comment.isDeleted || comment.isOwn
           ? ''
           : Button({
-              text: comment.avatarUrl
-                ? `<img src="${escapeHtml(comment.avatarUrl)}" alt="">`
-                : escapeHtml(comment.initials),
+              text: AvatarImage(comment.avatarUrl, comment.initials),
               mode: 'unstyled',
               className: 'chat-area__message-author-avatar',
               ariaLabel: `Открыть профиль ${comment.authorName}`,

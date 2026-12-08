@@ -1,3 +1,4 @@
+import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
 import type { ChatType } from '@/api/chats/chats.types.ts';
 import type { PublicProfileView } from '@/components/profile/PublicProfileModal.ts';
@@ -51,7 +52,7 @@ export function renderSidebarSearch(results: SidebarSearchResults): string {
             ? ''
             : `
           <span class="chat-item__avatar" aria-hidden="true">
-            ${avatarUrl ? `<img class="chat-item__avatar-image" src="${escapeHtml(avatarUrl)}" alt="">` : escapeHtml(getChatInitials(item.title))}
+            ${AvatarImage(avatarUrl, getChatInitials(item.title), 'chat-item__avatar-image')}
           </span>`;
         const text = `${avatar}<span class="chat-item__body">
         <span class="chat-item__name" data-tooltip="${escapeHtml(item.title)}">${escapeHtml(item.title)}</span>

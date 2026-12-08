@@ -1,4 +1,5 @@
 import './ContactPicker.scss';
+import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import type { ContactPickerView, ContactPreview } from './chat.types.ts';
@@ -30,7 +31,7 @@ export function renderContactPicker(
             attrs: { 'data-contact-id': contact.id },
             text: `
             <span class="contact-picker__avatar">
-              ${contact.avatarUrl ? `<img class="contact-picker__avatar-image" src="${escapeHtml(contact.avatarUrl)}" alt="">` : escapeHtml(contact.initials)}
+              ${AvatarImage(contact.avatarUrl, contact.initials, 'contact-picker__avatar-image')}
               ${contact.online ? '<span class="contact-picker__online"></span>' : ''}
             </span>
             <span class="contact-picker__text">
