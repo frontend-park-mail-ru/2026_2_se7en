@@ -133,7 +133,23 @@ export class ChatsPage extends Page {
     loading: boolean;
     error: boolean;
   } | null = null;
-  private messageDraft = '';
+  private readonly messageDrafts = new Map<string, string>();
+  private readonly chatPositions = new Map<
+    string,
+    { messageId: string; top: number; before?: string; after?: string; pinned: boolean }
+  >();
+
+  private get messageDraft(): string {
+    const id = this.model.activeChat.value?.id;
+    return id ? (this.messageDrafts.get(id) ?? '') : '';
+  }
+
+  private set messageDraft(value: string) {
+    const id = this.model.activeChat.value?.id;
+    if (!id) return;
+    if (value) this.messageDrafts.set(id, value);
+    else this.messageDrafts.delete(id);
+  }
   private actionPending = false;
   private createForm: GroupFormView = {};
   private editForm: GroupFormView = {};
@@ -938,6 +954,7 @@ export class ChatsPage extends Page {
     if (this.actionPending) return;
     this.actionPending = true;
     const fromContactPicker = this.view === 'contact-picker';
+    this.saveChatPosition();
     const result = await this.model.createDialog(userId);
     this.actionPending = false;
     if (!this.container) return;
@@ -948,7 +965,6 @@ export class ChatsPage extends Page {
     } else {
       this.view = 'chat';
       this.contactsError = '';
-      this.messageDraft = '';
       this.dialogMenuOpen = false;
       this.deleteConfirmOpen = false;
       this.messageActions.reset();
@@ -976,16 +992,39 @@ export class ChatsPage extends Page {
     });
   };
 
+  private saveChatPosition(): void {
+    const history = this.container?.querySelector<HTMLElement>('[data-message-history]');
+    const chatId = history?.dataset.scrollKey;
+    if (!history || !chatId || !history.clientHeight || this.messageSearch?.query.trim()) return;
+    const bounds = history.getBoundingClientRect();
+    const rows = [...history.querySelectorAll<HTMLElement>('[data-message-id]')];
+    const index = rows.findIndex((row) => row.getBoundingClientRect().bottom > bounds.top);
+    const row = rows[index];
+    if (!row?.dataset.messageId) return;
+    this.chatPositions.set(chatId, {
+      messageId: row.dataset.messageId,
+      top: row.getBoundingClientRect().top - bounds.top,
+      before: rows.find((item) => item.getBoundingClientRect().top > bounds.bottom)?.dataset
+        .messageId,
+      after: rows[index - 1]?.dataset.messageId,
+      pinned:
+        history.dataset.hasNewer !== 'true' &&
+        history.scrollHeight - history.clientHeight - history.scrollTop < 32,
+    });
+  }
+
   private openChat(chatId: string, messageId?: string, channelResult = false): void {
     if (!messageId && this.view === 'chat' && this.model.activeChat.value?.id === chatId) return;
+    this.saveChatPosition();
     this.replyScroll?.abort();
     if (ROUTES.CHANNEL_PATTERN.test(window.location.pathname)) router.replaceState(ROUTES.HOME);
     const version = ++this.chatNavigationVersion;
-    this.openingMessage = Boolean(messageId);
+    const position = !messageId ? this.chatPositions.get(chatId) : undefined;
+    const targetId = messageId ?? (position && !position.pinned ? position.messageId : undefined);
+    this.openingMessage = Boolean(targetId);
     window.clearTimeout(this.messageSearchTimer);
     this.messageSearch = null;
     this.view = 'chat';
-    this.messageDraft = '';
     this.deleteConfirmOpen = false;
     this.leaveConfirmOpen = false;
     this.openMemberMenuId = null;
@@ -994,36 +1033,53 @@ export class ChatsPage extends Page {
     this.dialogMenuOpen = false;
     this.messageActions.reset();
 
-    if (!messageId) {
-      if (channelResult) {
-        void this.model.selectChat(chatId, undefined, 'search').then((found) => {
-          if (!found && version === this.chatNavigationVersion) {
+    void this.model
+      .selectChat(
+        chatId,
+        targetId,
+        channelResult ? 'search' : undefined,
+        position && !position.pinned
+          ? position.after
+            ? { after: position.after }
+            : { before: position.before }
+          : undefined,
+      )
+      .then(async (found) => {
+        if (!this.container || version !== this.chatNavigationVersion) return;
+        if (position?.pinned && this.model.activeChat.value?.type !== 'channel') {
+          await this.model.loadLatestMessages();
+          if (!this.container || version !== this.chatNavigationVersion) return;
+        }
+        this.openingMessage = false;
+        const history = this.container.querySelector<HTMLElement>('[data-message-history]');
+        if (position?.pinned && history) {
+          this.chatArea.scrollToLatest(this.container, chatId);
+        } else if (position && history) {
+          const row = history.querySelector<HTMLElement>(
+            `[data-message-id="${CSS.escape(position.messageId)}"]`,
+          );
+          if (row) {
+            history.scrollTop +=
+              row.getBoundingClientRect().top - history.getBoundingClientRect().top - position.top;
+          }
+        }
+        if (!messageId) {
+          if (!found && channelResult) {
             eventBus.emit('snackbar:show', { text: 'Не удалось открыть канал', type: 'error' });
           }
-        });
-        return;
-      }
-      eventBus.emit('chats:select', { id: chatId });
-      return;
-    }
-
-    void this.model.selectChat(chatId, messageId).then((found) => {
-      if (!this.container || version !== this.chatNavigationVersion) {
-        return;
-      }
-
-      this.openingMessage = false;
-      const message = this.container.querySelector<HTMLElement>(
-        `[data-message-id="${CSS.escape(messageId)}"]`,
-      );
-      if (found && message) {
-        message.focus({ preventScroll: true });
-        message.scrollIntoView({ block: 'center' });
-        this.highlightMessage(message);
-      } else if (this.view === 'chat') {
-        eventBus.emit('snackbar:show', { text: 'Не удалось открыть сообщение', type: 'error' });
-      }
-    });
+          return;
+        }
+        const message = history?.querySelector<HTMLElement>(
+          `[data-message-id="${CSS.escape(messageId)}"]`,
+        );
+        if (found && message) {
+          message.focus({ preventScroll: true });
+          message.scrollIntoView({ block: 'center' });
+          this.highlightMessage(message);
+        } else if (this.view === 'chat') {
+          eventBus.emit('snackbar:show', { text: 'Не удалось открыть сообщение', type: 'error' });
+        }
+      });
   }
 
   private async jumpToMessage(messageId: string): Promise<void> {
@@ -1809,6 +1865,7 @@ export class ChatsPage extends Page {
   }
 
   private closeChat(): boolean {
+    this.saveChatPosition();
     this.replyScroll?.abort();
     const id = this.model.activeChat.value?.id;
     this.chatNavigationVersion += 1;
@@ -2114,7 +2171,8 @@ export class ChatsPage extends Page {
             eventBus.emit('snackbar:show', { text: result.message, type: 'error' });
             return;
           }
-          this.messageDraft = '';
+          if (this.messageDrafts.get(channelId) === text) this.messageDrafts.delete(channelId);
+          if (this.model.activeChat.value?.id !== channelId) return;
           this.model.addChannelPost(result.data);
           this.update();
           if (this.container) {
@@ -2127,8 +2185,10 @@ export class ChatsPage extends Page {
       void this.model
         .sendMessage(text, this.messageActions.getReplyTargetId() ?? undefined)
         .then(async (message) => {
-          if (!message || this.model.activeChat.value?.id !== message.chat_id) return;
-          this.messageDraft = '';
+          if (!message) return;
+          if (this.messageDrafts.get(message.chat_id) === text)
+            this.messageDrafts.delete(message.chat_id);
+          if (this.model.activeChat.value?.id !== message.chat_id) return;
           this.messageActions.clearReplyTarget();
           this.update();
           if ((await this.model.loadLatestMessages()) && this.container) {

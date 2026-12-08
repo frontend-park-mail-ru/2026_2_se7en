@@ -294,6 +294,7 @@ export class ChatsPageModel {
     id: string,
     messageId?: string,
     channelSource?: 'link' | 'search',
+    cursor?: MessageCursor,
   ): Promise<boolean> {
     if (this.selectedChatId !== id) {
       this.stopTyping();
@@ -322,7 +323,7 @@ export class ChatsPageModel {
         this.role.value = detail.data.role;
       }
     }
-    this.resetMessages(!messageId);
+    this.resetMessages(!messageId, cursor);
     this.messagesError.value = '';
     this.sendError.value = '';
     this.messagesLoading.value = true;
@@ -429,12 +430,12 @@ export class ChatsPageModel {
       previous: cursor?.before && items.length ? { after: items[0].id } : null,
     };
   }
-  private resetMessages(fromUnread = false): void {
+  private resetMessages(fromUnread = false, cursor?: MessageCursor): void {
     this.channelPostsRequest = null;
     this.pendingMessages = [];
     this.refreshAfterMessageLoad = false;
     this.firstUnreadId.value = undefined;
-    this.messagePagination.reset(fromUnread ? { from_unread: true } : null);
+    this.messagePagination.reset(cursor ?? (fromUnread ? { from_unread: true } : null));
     if (this.messages.value.length) this.messages.value = [];
   }
   async loadLatestMessages(): Promise<boolean> {
