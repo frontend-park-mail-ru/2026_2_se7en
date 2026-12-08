@@ -32,6 +32,7 @@ import type {
   ContactPreview,
   GroupFormView,
   GroupMemberView,
+  MessageReplyView,
 } from '@/components/chat/chat.types.ts';
 import { type ChatFilter, ChatList } from '@/components/chat/ChatList.ts';
 import type { ChatMember, ChatMessage, Message } from '@/api/chats/chats.types.ts';
@@ -193,6 +194,8 @@ export class ChatsPage extends Page {
   private channelCommentDraft = '';
   private channelCommentSending = false;
   private channelCommentsRequestVersion = 0;
+  private channelCommentReply: MessageReplyView | null = null;
+  private channelCommentsExtra: ChatMessage[] = [];
   private previousBodyOverflow = '';
 
   constructor() {
@@ -236,7 +239,19 @@ export class ChatsPage extends Page {
 
   private readonly handleChannelCommentMutation = (): void => {
     const comment = this.model.channelCommentMutation.value;
-    if (!comment || comment.reply_to?.id !== this.channelCommentsPostId) return;
+    if (!comment || !this.channelCommentsPostId) return;
+    const replyToId = comment.reply_to?.id;
+    const isDirectComment = replyToId === this.channelCommentsPostId;
+    const isReplyToComment = this.channelComments.some((item) => item.id === replyToId);
+    if (!isDirectComment && !isReplyToComment) return;
+    // Ответ на комментарий может не вернуться из списка сервера — держим его локально.
+    if (
+      isReplyToComment &&
+      !this.channelComments.some((item) => item.id === comment.id) &&
+      !this.channelCommentsExtra.some((item) => item.id === comment.id)
+    ) {
+      this.channelCommentsExtra.push(comment);
+    }
     void this.loadChannelPostComments();
   };
 
@@ -520,27 +535,13 @@ export class ChatsPage extends Page {
     if (!postId || chat?.type !== 'channel') return '';
     const post = this.model.messages.value.find((message) => message.id === postId);
     if (!post) return '';
-    const currentUserId = user.getId();
-    const comments: ChannelCommentView[] = this.channelComments.map((comment) => {
-      const author = comment.author;
-      const fullName = [author?.first_name, author?.last_name].filter(Boolean).join(' ').trim();
-      const authorName =
-        fullName ||
-        author?.nickname ||
-        (comment.user_id === currentUserId ? user.getName() : 'Участник канала');
-      return {
-        id: comment.id,
-        authorId: comment.user_id,
-        authorName,
-        initials: getChatInitials(authorName),
-        avatarUrl: author?.icon_url ?? undefined,
-        text: comment.content ?? '',
-        time: formatMessageTime(new Date(comment.created_at)),
-        isOwn: comment.user_id === currentUserId,
-        isEdited: comment.is_edited,
-        isDeleted: comment.is_deleted,
-      };
-    });
+    const knownComments = [...this.channelComments, ...this.channelCommentsExtra];
+    const comments = knownComments
+      .filter(
+        (comment, index) =>
+          knownComments.findIndex((candidate) => candidate.id === comment.id) === index,
+      )
+      .map((comment) => this.toChannelCommentView(comment, postId));
     return ChannelCommentsModal({
       channelName: chat.name ?? 'Канал',
       postText: post.content ?? '',
@@ -554,8 +555,68 @@ export class ChatsPage extends Page {
       error: this.channelCommentsError,
       draft: this.channelCommentDraft,
       sending: this.channelCommentSending,
-      ...this.messageActions.getOptions(currentUserId),
+      replyingTo: this.channelCommentReply ?? undefined,
+      ...this.messageActions.getOptions(user.getId()),
     });
+  }
+
+  /** Собирает вид одного комментария с цитатой ответа. */
+  private toChannelCommentView(comment: ChatMessage, postId: string | null): ChannelCommentView {
+    const currentUserId = user.getId();
+    const authorName = this.channelCommentAuthorName(comment);
+    const replyTarget = comment.reply_to;
+    let replyTo: MessageReplyView | undefined;
+    if (replyTarget && replyTarget.id !== postId) {
+      const source = [...this.channelComments, ...this.channelCommentsExtra].find(
+        (candidate) => candidate.id === replyTarget.id,
+      );
+      replyTo = {
+        id: replyTarget.id,
+        authorName: source
+          ? this.channelCommentAuthorName(source)
+          : (replyTarget.nickname ?? 'Участник канала'),
+        text: replyTarget.is_deleted
+          ? 'Комментарий удалён'
+          : (replyTarget.content ?? source?.content ?? ''),
+      };
+    }
+    return {
+      id: comment.id,
+      authorId: comment.user_id,
+      authorName,
+      initials: getChatInitials(authorName),
+      avatarUrl: comment.author?.icon_url ?? undefined,
+      text: comment.content ?? '',
+      time: formatMessageTime(new Date(comment.created_at)),
+      isOwn: comment.user_id === currentUserId,
+      isEdited: comment.is_edited,
+      isDeleted: comment.is_deleted,
+      replyTo,
+    };
+  }
+
+  private channelCommentAuthorName(comment: ChatMessage): string {
+    const author = comment.author;
+    const fullName = [author?.first_name, author?.last_name].filter(Boolean).join(' ').trim();
+    return (
+      fullName ||
+      author?.nickname ||
+      (comment.user_id === user.getId() ? user.getName() : 'Участник канала')
+    );
+  }
+
+  private setChannelCommentReply(commentId: string): void {
+    const comment = [...this.channelComments, ...this.channelCommentsExtra].find(
+      (candidate) => candidate.id === commentId,
+    );
+    if (!comment || comment.is_deleted) return;
+    this.channelCommentReply = {
+      id: comment.id,
+      authorName: this.channelCommentAuthorName(comment),
+      text: comment.content ?? '',
+    };
+    this.update();
+    this.container?.querySelector<HTMLTextAreaElement>('[data-channel-comment-input]')?.focus();
   }
 
   private openChannelComments(postId: string): void {
@@ -566,10 +627,12 @@ export class ChatsPage extends Page {
     this.messageActions.reset();
     this.channelCommentsPostId = postId;
     this.channelComments = [];
+    this.channelCommentsExtra = [];
     this.channelCommentsLoading = true;
     this.channelCommentsHasMore = false;
     this.channelCommentsError = '';
     this.channelCommentDraft = '';
+    this.channelCommentReply = null;
     this.previousBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     this.update();
@@ -583,11 +646,13 @@ export class ChatsPage extends Page {
     this.messageActions.reset();
     this.channelCommentsPostId = null;
     this.channelComments = [];
+    this.channelCommentsExtra = [];
     this.channelCommentsLoading = false;
     this.channelCommentsHasMore = false;
     this.channelCommentsError = '';
     this.channelCommentDraft = '';
     this.channelCommentSending = false;
+    this.channelCommentReply = null;
     document.body.style.overflow = this.previousBodyOverflow;
     this.update();
   }
@@ -637,10 +702,11 @@ export class ChatsPage extends Page {
     if (chat?.type !== 'channel' || !chat.id || !postId || !text || this.channelCommentSending)
       return;
     if (!chat.commentsEnabled) return;
+    const replyToCommentId = this.channelCommentReply?.id;
     this.channelCommentSending = true;
     this.channelCommentsError = '';
     this.update();
-    void ChannelsApi.commentOnPost(chat.id, postId, text).then((result) => {
+    void ChannelsApi.commentOnPost(chat.id, postId, text, replyToCommentId).then((result) => {
       this.channelCommentSending = false;
       if (result instanceof ApiError) {
         this.channelCommentsError = result.message;
@@ -648,6 +714,7 @@ export class ChatsPage extends Page {
         return;
       }
       this.channelCommentDraft = '';
+      this.channelCommentReply = null;
       this.model.recordChannelComment(result.data);
       this.update();
       this.container?.querySelector<HTMLTextAreaElement>('[data-channel-comment-input]')?.focus();
@@ -1211,6 +1278,29 @@ export class ChatsPage extends Page {
     if (target.closest('[data-channel-comments-older]')) {
       const before = this.channelComments[0]?.id;
       if (before && !this.channelCommentsLoading) void this.loadChannelPostComments(before);
+      return;
+    }
+    const commentReplyId =
+      target.closest<HTMLElement>('[data-comment-reply]')?.dataset.commentReply;
+    if (commentReplyId) {
+      this.messageActions.closeMenu();
+      this.setChannelCommentReply(commentReplyId);
+      return;
+    }
+    if (target.closest('[data-cancel-comment-reply]')) {
+      this.channelCommentReply = null;
+      this.update();
+      this.container?.querySelector<HTMLTextAreaElement>('[data-channel-comment-input]')?.focus();
+      return;
+    }
+    const commentJumpId = target.closest<HTMLElement>('[data-channel-comment-jump]')?.dataset
+      .channelCommentJump;
+    if (commentJumpId && this.channelCommentsPostId) {
+      const row = this.container?.querySelector<HTMLElement>(
+        `[data-channel-comment-id="${CSS.escape(commentJumpId)}"]`,
+      );
+      row?.scrollIntoView({ block: 'nearest' });
+      row?.focus({ preventScroll: true });
       return;
     }
     if (target.closest('[data-public-profile-close]')) {

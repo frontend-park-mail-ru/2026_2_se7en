@@ -219,6 +219,19 @@
       grid-row: 1;
       align-self: end;
     }
+
+    .chat-area__replying-to {
+      grid-column: 1 / -1;
+      grid-row: 1;
+      min-width: 0;
+    }
+
+    &:has(.chat-area__replying-to) {
+      textarea,
+      .chat-area__send {
+        grid-row: 2;
+      }
+    }
   }
 
   .chat-area__modal-backdrop {
