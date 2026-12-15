@@ -45,6 +45,13 @@ html[data-theme='dark'] {
     background: #24282e;
   }
 
+  .chat-notifications {
+    --notification-bg: #24282e;
+    --notification-color: #edf1f5;
+    --notification-border: #3a424c;
+    --notification-mute-color: #a9c5ff;
+  }
+
   .panel-search {
     background: #24282e;
     border: 1px solid #3a424c;

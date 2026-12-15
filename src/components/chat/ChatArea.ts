@@ -417,7 +417,7 @@ export class ChatArea {
                     text: '<span class="chat-area__menu-icon" aria-hidden="true"></span>',
                     mode: 'unstyled',
                     className: `chat-area__icon-button${options.menuOpen ? ' chat-area__icon-button_active' : ''}`,
-                    ariaLabel: isChannel ? 'Меню канала' : 'Меню диалога',
+                    ariaLabel: isChannel ? 'Меню канала' : isGroup ? 'Меню группы' : 'Меню диалога',
                     attrs: {
                       'aria-haspopup': 'menu',
                       'aria-expanded': String(Boolean(options.menuOpen)),
@@ -441,6 +441,15 @@ export class ChatArea {
                 disabled: infoUnavailable,
                 attrs: { role: 'menuitem', ...infoAction },
               })}
+              ${
+                chat.id && chat.isMuted !== undefined
+                  ? Button({
+                      text: chat.isMuted ? 'Включить уведомления' : 'Выключить уведомления',
+                      mode: 'unstyled',
+                      attrs: { role: 'menuitem', 'data-chat-mute-toggle': '' },
+                    })
+                  : ''
+              }
               ${
                 !isChannel && isGroup && options.canEditGroup
                   ? `
