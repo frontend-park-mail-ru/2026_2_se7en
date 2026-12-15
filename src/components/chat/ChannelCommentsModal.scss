@@ -71,8 +71,11 @@
   }
 
   &__post {
+    max-height: min(40dvh, 320px);
     padding: 18px 22px 20px;
+    overflow-y: auto;
     border-bottom: 1px solid #e8eff6;
+    overscroll-behavior: contain;
 
     > p {
       margin: 13px 0 0 44px;
@@ -215,6 +218,19 @@
       grid-column: 2;
       grid-row: 1;
       align-self: end;
+    }
+
+    .chat-area__replying-to {
+      grid-column: 1 / -1;
+      grid-row: 1;
+      min-width: 0;
+    }
+
+    &:has(.chat-area__replying-to) {
+      textarea,
+      .chat-area__send {
+        grid-row: 2;
+      }
     }
   }
 
