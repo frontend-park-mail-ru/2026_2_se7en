@@ -1,7 +1,14 @@
-import { Button } from '@/components/core/Button.ts';
 import type { RegistrationChallenge } from '@/api/auth/auth.types.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
+import { Button, type ButtonParams } from '@/components/core/Button.ts';
 
+const VERIFICATION_BUTTONS: ButtonParams[] = [
+  { id: 'registration-verify', text: 'Подтвердить', type: 'submit', mode: 'primary' },
+  { id: 'registration-resend', text: 'Отправить код повторно', mode: 'secondary' },
+  { id: 'registration-edit', text: 'Изменить почту или данные', mode: 'ghost' },
+];
+
+/** Генерирует форму подтверждения почты для незавершённой регистрации. */
 export function renderRegisterVerification(challenge: RegistrationChallenge): string {
   return `
     <div class="register-form__card">
@@ -16,9 +23,7 @@ export function renderRegisterVerification(challenge: RegistrationChallenge): st
             minlength="6" maxlength="6" required aria-describedby="registration-code-expiry" />
         </div>
         <p id="registration-code-expiry" class="register-form__subtitle" data-code-expiry></p>
-        ${Button({ id: 'registration-verify', text: 'Подтвердить', type: 'submit', mode: 'primary', className: 'button_block' })}
-        ${Button({ id: 'registration-resend', text: 'Отправить код повторно', mode: 'secondary', className: 'button_block' })}
-        ${Button({ id: 'registration-edit', text: 'Изменить почту или данные', mode: 'ghost', className: 'button_block' })}
+        ${VERIFICATION_BUTTONS.map((button) => Button({ ...button, className: 'button_block' })).join('')}
       </form>
     </div>`;
 }

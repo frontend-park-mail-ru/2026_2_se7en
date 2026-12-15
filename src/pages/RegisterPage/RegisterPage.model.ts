@@ -1,8 +1,10 @@
+import { ApiSuccess } from '@/api/ApiResponse.ts';
 import { AuthApi } from '@/api/auth/AuthApi.ts';
 import { STATUSES } from '@/constants/Statuses.ts';
 import { Signal } from '@/reactive/Signal.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
 import { user } from '@/store/User.ts';
+import { validateRegistrationCode } from '@/helpers/Validation.ts';
 import type {
   RegisterField,
   RegisterFieldErrors,
@@ -15,7 +17,7 @@ import {
   validateSingleField,
 } from './register.helpers.ts';
 
-import { readRegistration, saveRegistration } from './registration.storage.ts';
+import { readRegistration, saveRegistration } from '@/store/Registration.ts';
 
 /**
  * Модель страницы регистрации.
@@ -113,15 +115,16 @@ export class RegisterPageModel {
     const challenge = this.challenge.value;
     if (!challenge || this.isSubmitting.value || this.destroyed) return;
     this.generalError.value = null;
-    if (!/^\d{6}$/.test(code)) {
-      this.generalError.value = 'Введите 6 цифр из письма';
+    const codeError = validateRegistrationCode(code);
+    if (codeError) {
+      this.generalError.value = codeError;
       return;
     }
     this.isSubmitting.value = true;
     const result = await AuthApi.verifyRegistration(challenge.registration_id, code);
     if (this.destroyed) return;
     this.isSubmitting.value = false;
-    if (result.success === true) {
+    if (result instanceof ApiSuccess) {
       saveRegistration(null);
       user.setAuthenticatedUser(result.data);
       eventBus.emit('register:success');
@@ -140,7 +143,7 @@ export class RegisterPageModel {
     const result = await AuthApi.resendRegistration(challenge.registration_id);
     if (this.destroyed) return;
     this.isSubmitting.value = false;
-    if (result.success === true) this.setChallenge(result.data);
+    if (result instanceof ApiSuccess) this.setChallenge(result.data);
     else this.generalError.value = result.message;
   }
 
@@ -176,7 +179,7 @@ export class RegisterPageModel {
     if (this.destroyed) return;
     this.isSubmitting.value = false;
 
-    if (result.success === true) {
+    if (result instanceof ApiSuccess) {
       this.formData.password = '';
       this.setChallenge(result.data);
       return;

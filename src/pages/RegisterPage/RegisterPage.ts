@@ -13,6 +13,7 @@ import { renderRegisterHeader } from '@/components/register/registerHeader.js';
 import { renderRegisterVerification } from '@/components/register/registerVerification.ts';
 import { showPage } from '@/helpers/ShowPage.js';
 import { ELEMENT_IDS, ERROR_MESSAGES } from '@/pages/RegisterPage/register.constants.js';
+import { formatDuration, secondsUntil } from '@/helpers/Time.ts';
 
 /**
  * View страницы регистрации.
@@ -125,17 +126,13 @@ export class RegisterPage extends Page {
   private updateVerificationState(): void {
     const challenge = this.model.challenge.value;
     if (!this.container || !challenge) return;
-    const secondsUntil = (date: string): number =>
-      Math.max(0, Math.ceil((Date.parse(date) - Date.now()) / 1000));
-    const format = (seconds: number): string =>
-      `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     const expiresIn = secondsUntil(challenge.expires_at);
     const resendIn = secondsUntil(challenge.resend_at);
     const busy = this.model.isSubmitting.value;
     const expiry = this.container.querySelector('[data-code-expiry]');
     if (expiry)
       expiry.textContent = expiresIn
-        ? `Код действует ещё ${format(expiresIn)}`
+        ? `Код действует ещё ${formatDuration(expiresIn)}`
         : 'Срок действия кода истёк. Запросите новый код.';
     const verify = this.container.querySelector<HTMLButtonElement>('#registration-verify');
     if (verify) {
@@ -146,7 +143,7 @@ export class RegisterPage extends Page {
     if (resend) {
       resend.disabled = busy || resendIn > 0;
       resend.textContent = resendIn
-        ? `Отправить повторно через ${format(resendIn)}`
+        ? `Отправить повторно через ${formatDuration(resendIn)}`
         : 'Отправить код повторно';
     }
     const edit = this.container.querySelector<HTMLButtonElement>('#registration-edit');

@@ -1,15 +1,10 @@
 import { BASE_URL } from '@/api/api.constants.ts';
+import { PUBLIC_AUTH_URLS } from '@/api/auth/auth.constants.ts';
 import { STATUSES } from '@/constants/Statuses';
 import { eventBus } from '@/helpers/EventBus';
 import { ApiError, type ApiResult, ApiSuccess, type ErrorData } from '@/api/ApiResponse.ts';
 import { CSRF_HEADER, CSRF_URL, SAFE_METHODS } from '@/api/csrf.constants.ts';
 import { ERROR_CODES, ERROR_MESSAGES } from '@/api/error.constants.ts';
-import {
-  LOGIN_URL,
-  REGISTER_RESEND_URL,
-  REGISTER_URL,
-  REGISTER_VERIFY_URL,
-} from '@/api/auth/auth.constants.ts';
 
 interface ApiRequestOptions extends Omit<RequestInit, 'body' | 'headers' | 'credentials'> {
   body?: unknown;
@@ -106,9 +101,7 @@ export class ServerApi {
 
     try {
       const method = (options.method ?? 'GET').toUpperCase();
-      const isPublicAuthRequest =
-        method === 'POST' &&
-        [LOGIN_URL, REGISTER_URL, REGISTER_VERIFY_URL, REGISTER_RESEND_URL].includes(endpoint);
+      const isPublicAuthRequest = method === 'POST' && PUBLIC_AUTH_URLS.includes(endpoint);
       const requiresCsrf = !SAFE_METHODS.includes(method) && !isPublicAuthRequest;
       const sessionGeneration = ServerApi.csrfGeneration;
       if (requiresCsrf) {
