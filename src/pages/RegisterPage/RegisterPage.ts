@@ -10,6 +10,7 @@ import { renderFieldError } from '@/helpers/FieldError.js';
 import { renderRegisterError } from '@/components/register/registerError.js';
 import { renderRegisterForm } from '@/components/register/registerForm.js';
 import { renderRegisterHeader } from '@/components/register/registerHeader.js';
+import { renderRegisterVerification } from '@/components/register/registerVerification.ts';
 import { showPage } from '@/helpers/ShowPage.js';
 import { ELEMENT_IDS, ERROR_MESSAGES } from '@/pages/RegisterPage/register.constants.js';
 
@@ -21,6 +22,8 @@ export class RegisterPage extends Page {
 
   private readonly model = new RegisterPageModel();
 
+  private timer?: ReturnType<typeof setInterval>;
+
   private offSuccess?: () => void;
 
   constructor() {
@@ -28,10 +31,29 @@ export class RegisterPage extends Page {
 
     this.setSubscribers([this.model.fieldErrors], () => this.updateFieldErrors());
     this.setSubscribers([this.model.generalError], () => this.updateGeneralError());
-    this.setSubscribers([this.model.isSubmitting], () => this.updateSubmittingState());
+    this.setSubscribers([this.model.isSubmitting, this.model.attemptsExhausted], () => {
+      this.updateSubmittingState();
+      this.updateVerificationState();
+    });
+    this.setSubscribers([this.model.challenge], () => {
+      if (!this.container) return;
+      this.replaceContent(this.render());
+      this.bindEvents();
+      this.updateVerificationState();
+      this.container.querySelector<HTMLInputElement>('#registration-code')?.focus();
+    });
   }
 
   render(): string {
+    const challenge = this.model.challenge.value;
+    const form = challenge
+      ? renderRegisterVerification(challenge)
+      : renderRegisterForm({
+          formData: this.model.formData,
+          fieldErrors: this.model.fieldErrors.value,
+          isSubmitting: this.model.isSubmitting.value,
+        });
+
     return `
       <div class="register-page">
         ${renderRegisterHeader()}
@@ -41,11 +63,7 @@ export class RegisterPage extends Page {
               <div data-general-error-slot>
                 ${renderRegisterError(this.model.generalError.value)}
               </div>
-              ${renderRegisterForm({
-                formData: this.model.formData,
-                fieldErrors: this.model.fieldErrors.value,
-                isSubmitting: this.model.isSubmitting.value,
-              })}
+              ${form}
             </div>
           </div>
         </div>
@@ -104,7 +122,54 @@ export class RegisterPage extends Page {
     }
   }
 
+  private updateVerificationState(): void {
+    const challenge = this.model.challenge.value;
+    if (!this.container || !challenge) return;
+    const secondsUntil = (date: string): number =>
+      Math.max(0, Math.ceil((Date.parse(date) - Date.now()) / 1000));
+    const format = (seconds: number): string =>
+      `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    const expiresIn = secondsUntil(challenge.expires_at);
+    const resendIn = secondsUntil(challenge.resend_at);
+    const busy = this.model.isSubmitting.value;
+    const expiry = this.container.querySelector('[data-code-expiry]');
+    if (expiry)
+      expiry.textContent = expiresIn
+        ? `Код действует ещё ${format(expiresIn)}`
+        : 'Срок действия кода истёк. Запросите новый код.';
+    const verify = this.container.querySelector<HTMLButtonElement>('#registration-verify');
+    if (verify) {
+      verify.disabled = busy || !expiresIn || this.model.attemptsExhausted.value;
+      verify.textContent = busy ? 'Подождите…' : 'Подтвердить';
+    }
+    const resend = this.container.querySelector<HTMLButtonElement>('#registration-resend');
+    if (resend) {
+      resend.disabled = busy || resendIn > 0;
+      resend.textContent = resendIn
+        ? `Отправить повторно через ${format(resendIn)}`
+        : 'Отправить код повторно';
+    }
+    const edit = this.container.querySelector<HTMLButtonElement>('#registration-edit');
+    if (edit) edit.disabled = busy;
+    const code = this.container.querySelector<HTMLInputElement>('#registration-code');
+    if (code) code.disabled = busy;
+  }
+
   bindEvents(): void {
+    this.container
+      ?.querySelector('#register-verification-form')
+      ?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const code =
+          this.container?.querySelector<HTMLInputElement>('#registration-code')?.value ?? '';
+        void this.model.verify(code);
+      });
+    this.container?.querySelector('#registration-resend')?.addEventListener('click', () => {
+      void this.model.resend();
+    });
+    this.container
+      ?.querySelector('#registration-edit')
+      ?.addEventListener('click', () => this.model.editRegistration());
     document.getElementById(ELEMENT_IDS.FORM)?.addEventListener('submit', (event: SubmitEvent) => {
       event.preventDefault();
       eventBus.emit('register:submit');
@@ -129,12 +194,15 @@ export class RegisterPage extends Page {
   }
 
   async afterMount(): Promise<void> {
+    this.updateVerificationState();
+    this.timer = setInterval(() => this.updateVerificationState(), 1000);
     this.offSuccess = eventBus.on('register:success', () => {
       void showPage(ChatsPage, { replace: true });
     });
   }
 
   unmount(): void {
+    if (this.timer) clearInterval(this.timer);
     this.offSuccess?.();
     this.model.destroy();
     super.unmount();

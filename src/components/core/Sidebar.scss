@@ -84,9 +84,10 @@
   }
 
   &__bottom {
-    @include flex-column;
+    display: grid;
     flex: 0 0 auto;
-    align-items: center;
+    justify-items: center;
+    width: 50px;
     gap: 8px;
   }
 
@@ -95,6 +96,7 @@
     place-items: center;
     width: 44px;
     height: 44px;
+    padding: 0;
     color: #6c7b91;
     border-radius: 50%;
 
@@ -127,10 +129,13 @@
   }
 
   #logout-button {
+    display: grid;
+    place-items: center;
     position: static;
     flex: 0 0 44px;
     width: 44px;
     height: 44px;
+    padding: 0;
     opacity: 1;
     pointer-events: auto;
     color: #6c7b91;
@@ -138,6 +143,11 @@
     border: 0;
     border-radius: 50%;
     box-shadow: none;
+
+    .button__icon {
+      display: grid;
+      place-items: center;
+    }
 
     &:hover {
       color: #142033;
