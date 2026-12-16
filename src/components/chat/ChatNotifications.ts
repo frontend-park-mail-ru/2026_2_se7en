@@ -34,6 +34,7 @@ interface NotificationPayload {
   };
 }
 
+/** Подключает уведомления о новых сообщениях и приглашениях в группы и каналы. */
 export function initChatNotifications(): void {
   const stack = document.createElement('div');
   stack.className = 'chat-notifications';
@@ -144,7 +145,7 @@ export function initChatNotifications(): void {
 
     if (
       (type === 'chat.created' || type === 'member.added') &&
-      (invitedTo === 'group' || invitedTo === 'channel')
+      ['group', 'channel'].includes(invitedTo)
     ) {
       show(chatId, invitedTo);
       return;
