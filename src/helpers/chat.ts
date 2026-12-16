@@ -133,6 +133,7 @@ export function toDisplayChat(chat: Chat): DisplayChat {
     ...chat,
     initials,
     isOnline: chat.is_online ?? false,
+    isMuted: chat.is_muted,
     time: formatMessageTime(messageDate),
     lastMessage: chat.last_message?.content ?? '',
     unreadCount: chat.unread_count ?? 0,

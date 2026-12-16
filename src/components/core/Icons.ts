@@ -109,6 +109,13 @@ export const ChatChannelIcon = `
   </svg>
 `;
 
+export const ChatMutedIcon = `
+  <svg class="icon icon_sm chat-item__mute-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" role="img" aria-label="Уведомления выключены">
+    <title>Уведомления выключены</title>
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6" />
+  </svg>
+`;
+
 export const ChatDialogIcon = `
   <svg class="icon icon_sm chat-item__type-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />

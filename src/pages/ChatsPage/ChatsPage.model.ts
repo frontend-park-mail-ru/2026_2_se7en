@@ -6,8 +6,8 @@ import type { PageDirection } from '@/helpers/PagedWindow.ts';
 import { PagedWindow } from '@/helpers/PagedWindow.ts';
 import { STATUSES } from '@/constants/Statuses.ts';
 import { Signal } from '@/reactive/Signal.ts';
-import { WebSocketApi } from '@/api/ws/WebSocketApi.ts';
 import type { WsServerEvent } from '@/api/ws/ws.types.ts';
+import { chatSocket } from '@/api/ws/WebSocketApi.ts';
 import { debugError } from '@/helpers/DebugError.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
 import { user } from '@/store/User.ts';
@@ -84,17 +84,9 @@ export class ChatsPageModel {
   private localTypingChatId: string | null = null;
   private localTypingTimer: number | null = null;
   private readonly remoteTypingTimers = new Map<string, number>();
-  private readonly socket = new WebSocketApi(
-    (event) => this.handleSocketEvent(event),
-    (error) => debugError(`WebSocket: ${String(error)}`),
-    (reconnected) => {
-      if (reconnected) {
-        void this.reconcileAfterReconnect();
-      }
-    },
-  );
   private readonly offLoad: () => void;
-  private readonly offSelect: () => void;
+  private readonly offSocketEvent: () => void;
+  private readonly offSocketReconnect: () => void;
   constructor() {
     this.messagePagination.items.subscribe(() => {
       if (this.activeChat.value?.type === 'channel') return;
@@ -106,20 +98,20 @@ export class ChatsPageModel {
       if (selected) {
         const active = this.activeChat.value;
         this.activeChat.value =
-          active?.id === selected.id && selected.type === 'channel'
-            ? { ...active, ...selected }
+          active?.id === selected.id
+            ? { ...active, ...selected, isMuted: selected.isMuted ?? active.isMuted }
             : selected;
       }
     });
     this.offLoad = eventBus.on('chats:load', () => {
       void this.loadChats(true);
     });
-    this.offSelect = eventBus.on('chats:select', ({ id }) => {
-      void this.selectChat(id);
+    this.offSocketEvent = eventBus.on('ws:event', (event) => this.handleSocketEvent(event));
+    this.offSocketReconnect = eventBus.on('ws:reconnected', () => {
+      void this.reconcileAfterReconnect();
     });
   }
   start(loadInitially = true): void {
-    this.socket.connect();
     if (loadInitially) void this.loadChats(true);
     this.presenceTimer = window.setInterval(() => {
       if (!document.hidden) {
@@ -140,8 +132,9 @@ export class ChatsPageModel {
     this.stopTyping();
     this.clearRemoteTyping();
     this.offLoad();
-    this.offSelect();
-    this.socket.disconnect();
+    this.offSocketEvent();
+    this.offSocketReconnect();
+    chatSocket.unsubscribeAll();
   }
   searchMessages(chatId: string, query: string, before?: string) {
     return ChatsApi.getMessages(chatId, before, query);
@@ -322,7 +315,10 @@ export class ChatsPageModel {
       if (version !== this.selectionVersion) return false;
       if (!(detail instanceof ApiError)) {
         const existing = this.chats.value.find((chat) => chat.id === id);
-        this.activeChat.value = toDisplayChat({ ...existing, ...detail.data.chat });
+        this.activeChat.value = {
+          ...toDisplayChat({ ...existing, ...detail.data.chat }),
+          isMuted: detail.data.is_muted ?? false,
+        };
         this.role.value = detail.data.role;
       }
     }
@@ -377,13 +373,13 @@ export class ChatsPageModel {
     }
     if (detail.data?.chat) {
       const existing = this.chats.value.find((chat) => chat.id === id);
-      this.activeChat.value = toDisplayChat({
-        ...existing,
-        ...detail.data.chat,
-      });
+      this.activeChat.value = {
+        ...toDisplayChat({ ...existing, ...detail.data.chat }),
+        isMuted: detail.data.is_muted ?? false,
+      };
       this.role.value = detail.data.role;
     }
-    this.socket.subscribe(id);
+    chatSocket.subscribe(id);
     await Promise.all([this.loadMessages(id, version), this.loadMembers(id, version)]);
     if (messageId && version === this.selectionVersion) {
       while (
@@ -463,7 +459,7 @@ export class ChatsPageModel {
   async loadMessages(id = this.selectedChatId, version = this.selectionVersion): Promise<void> {
     if (this.activeChat.value?.id === id && this.activeChat.value?.type === 'channel') {
       if (!this.activeChat.value.isSubscribed) return;
-      this.socket.subscribe(id);
+      chatSocket.subscribe(id);
       this.messagesError.value = '';
       await this.loadChannelPosts(id, version);
       return;
@@ -621,6 +617,10 @@ export class ChatsPageModel {
   private async reconcileAfterReconnect(): Promise<void> {
     await this.loadChats(false);
     void this.loadChatReceipts(true);
+    const active = this.activeChat.value;
+    if (active?.id && active.isSubscribed !== false) {
+      void this.refreshChatFromEvent(active.id);
+    }
     if (this.activeChat.value?.type === 'channel') {
       await this.loadMessages();
     } else {
@@ -697,7 +697,7 @@ export class ChatsPageModel {
     }
     if (this.localTypingChatId !== chatId) {
       this.stopTyping();
-      if (this.socket.send({ type: 'typing.start', chat_id: chatId })) {
+      if (chatSocket.send({ type: 'typing.start', chat_id: chatId })) {
         this.localTypingChatId = chatId;
       }
     }
@@ -710,7 +710,7 @@ export class ChatsPageModel {
     const chatId = this.localTypingChatId;
     this.localTypingChatId = null;
     if (chatId) {
-      this.socket.send({ type: 'typing.stop', chat_id: chatId });
+      chatSocket.send({ type: 'typing.stop', chat_id: chatId });
     }
   }
   private removeRemoteTypingUser(userId: string): void {
@@ -856,7 +856,7 @@ export class ChatsPageModel {
 
     this.stopTyping();
     this.clearRemoteTyping();
-    this.socket.unsubscribe(id);
+    chatSocket.unsubscribe(id);
     this.selectedChatId = null;
     this.selectionVersion += 1;
     this.activeChat.value = null;
@@ -877,7 +877,7 @@ export class ChatsPageModel {
     const userId = user.getId();
     const boundary = this.messages.value.find((message) => message.id === messageId);
     if (!chatId || !userId || !boundary || boundary.is_read || boundary.user_id === userId) return;
-    if (this.socket.send({ type: 'message.mark_read', chat_id: chatId, message_id: messageId })) {
+    if (chatSocket.send({ type: 'message.mark_read', chat_id: chatId, message_id: messageId })) {
       this.applyReadBoundary(messageId, false);
     }
   }
@@ -917,6 +917,16 @@ export class ChatsPageModel {
       void this.loadChats(false);
     }, 150);
   }
+  applyChatMute(chatId: string, muted: boolean): void {
+    this.chatEventVersions.set(chatId, (this.chatEventVersions.get(chatId) ?? 0) + 1);
+    const active = this.activeChat.value;
+    if (active?.id === chatId && active.isMuted !== muted) {
+      this.activeChat.value = { ...active, is_muted: muted, isMuted: muted };
+    }
+    this.chatPagination.updateItems((chat) =>
+      chat.id === chatId ? { ...chat, is_muted: muted, isMuted: muted } : chat,
+    );
+  }
   private async refreshChatFromEvent(chatId: string): Promise<void> {
     const version = (this.chatEventVersions.get(chatId) ?? 0) + 1;
     this.chatEventVersions.set(chatId, version);
@@ -935,6 +945,7 @@ export class ChatsPageModel {
       ...current,
       ...(active?.id === chatId && active.type === 'channel' ? active : undefined),
       ...result.data.chat,
+      is_muted: result.data.is_muted ?? false,
     });
     if (current && updated.id) {
       const item = { ...updated, id: updated.id };
@@ -1231,10 +1242,14 @@ export class ChatsPageModel {
       return;
     }
     if (event.type === 'chat.created' || event.type === 'chat.updated') {
-      const payload = event.payload as { chat_id?: string } | undefined;
+      const payload = event.payload as { chat_id?: string; is_muted?: boolean } | undefined;
       const chatId = payload?.chat_id;
       if (!chatId) return;
-      void this.refreshChatFromEvent(chatId);
+      if (event.type === 'chat.updated' && typeof payload.is_muted === 'boolean') {
+        this.applyChatMute(chatId, payload.is_muted);
+      } else {
+        void this.refreshChatFromEvent(chatId);
+      }
       return;
     }
     if (event.type === 'chat.activity') {
