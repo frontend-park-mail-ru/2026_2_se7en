@@ -1,6 +1,7 @@
 import './DefaultLayout.scss';
 import { BottomTabBar } from '@/components/core/BottomTabBar.ts';
 import { Sidebar } from '@/components/core/Sidebar.js';
+import { pageEnter } from '@/helpers/EnterAnimation.ts';
 
 /**
  * Базовый лейаут приложения с боковой панелью Sidebar
@@ -32,10 +33,11 @@ export class DefaultLayout {
   }
 
   static update(container: HTMLElement, html: string): void {
-    const current = container.querySelector(':scope > .layout');
+    const current = container.querySelector<HTMLElement>(':scope > .layout');
     const sidebar = current?.querySelector(':scope > .sidebar');
     if (!current || !sidebar) {
       container.innerHTML = html;
+      DefaultLayout.enterContent(container.querySelector(':scope > .layout'));
       return;
     }
 
@@ -83,6 +85,14 @@ export class DefaultLayout {
     }
     nextSidebar.remove();
     current.append(...next.childNodes);
+    DefaultLayout.enterContent(current);
+  }
+
+  /** Появление содержимого после перехода между экранами. */
+  private static enterContent(layout: HTMLElement | null): void {
+    layout
+      ?.querySelectorAll<HTMLElement>(':scope > :not(.sidebar):not(.bottom-bar)')
+      .forEach((node) => pageEnter.apply(node));
   }
 
   bindEvents(): void {

@@ -12,6 +12,7 @@ import { Contact } from '@/api/contacts/contacts.types.ts';
 import { ContactsApi } from '@/api/contacts/ContactsApi.ts';
 import type { CropState } from '@/helpers/ImageCrop.ts';
 import { DefaultLayout } from '@/layouts/DefaultLayout.ts';
+import { EnterAnimation } from '@/helpers/EnterAnimation.ts';
 import { Page } from '@/pages/Page.ts';
 import { PagedScroll } from '@/helpers/PagedScroll.ts';
 import { PublicProfileModal } from '@/components/profile/PublicProfileModal.ts';
@@ -89,6 +90,7 @@ export class ChatsPage extends Page {
     void this.model.loadMoreChats(direction);
   });
   private readonly chatArea = new ChatArea();
+  private readonly chatListEnter = new EnterAnimation();
   private readonly messageActions = new ChatMessageActions(
     this.model,
     () => [
@@ -868,6 +870,7 @@ export class ChatsPage extends Page {
     this.messageScroll.capture(this.container);
     this.replaceContent(this.render());
     this.bindEvents();
+    this.chatListEnter.apply(this.container.querySelector('.chat-panel__list'));
 
     const nextForm = this.container.querySelector('.channel-view__form, .group-view__content');
     if (
@@ -1419,6 +1422,7 @@ export class ChatsPage extends Page {
       (['all', 'unread', 'dialog', 'group', 'channel'] as string[]).includes(selectedFilter)
     ) {
       this.chatFilter = selectedFilter as ChatFilter;
+      this.chatListEnter.play();
       this.model.setChatFilter(this.chatFilter);
       return;
     }
