@@ -95,6 +95,12 @@ export interface GroupFormView {
   submitting?: boolean;
 }
 
+export interface GroupAction {
+  leave: boolean;
+  transfer: boolean;
+  userId: string;
+}
+
 export interface GroupMembersView {
   inert?: boolean;
   loading?: boolean;
@@ -104,7 +110,8 @@ export interface GroupMembersView {
   canManage?: boolean;
   canManageRoles?: boolean;
   canDeleteGroup?: boolean;
-  leaveConfirmOpen?: boolean;
+  action?: GroupAction | null;
+  pending?: boolean;
 }
 
 /** Состояние формы создания/редактирования канала. */

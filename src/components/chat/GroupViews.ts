@@ -127,6 +127,7 @@ function memberRow(
             options.menuOpen
               ? `<span class="group-view__member-popover" role="menu">
             ${options.canManageRoles ? Button({ text: member.role === 'admin' ? 'Снять права администратора' : 'Назначить администратором', mode: 'unstyled', className: 'group-view__member-role-action', attrs: { role: 'menuitem', 'data-member-set-role': member.id, 'data-member-role': member.role === 'admin' ? 'member' : 'admin' } }) : ''}
+            ${options.canManageRoles && member.id !== user.getId() ? Button({ text: 'Передать роль создателя', mode: 'unstyled', className: 'group-view__member-role-action', attrs: { role: 'menuitem', 'data-member-set-role': member.id, 'data-member-role': 'creator' } }) : ''}
             ${Button({ text: 'Удалить из группы', mode: 'unstyled', className: 'group-view__member-remove-action', attrs: { role: 'menuitem', 'data-member-remove': member.id } })}
           </span>`
               : ''
@@ -270,6 +271,63 @@ export function renderMemberRemoveConfirm(
   `;
 }
 
+function renderGroupAction(members: GroupMemberView[], options: GroupMembersView): string {
+  if (!options.action) return '';
+  const { transfer, leave, userId } = options.action;
+  let message = 'Вы больше не сможете читать её сообщения, пока вас не добавят снова.';
+  let confirm = 'Выйти';
+  let picker = '';
+  let disabled = options.pending;
+
+  if (transfer && !leave) {
+    const member = members.find((member) => member.id === userId && member.role !== 'creator');
+    message = member
+      ? `Новый создатель: ${member.name}. Вы останетесь в группе как обычный участник.`
+      : 'Этому участнику больше нельзя передать роль.';
+    confirm = member ? 'Передать роль' : '';
+  } else if (transfer) {
+    const candidates = members.filter(
+      (member) => member.id !== user.getId() && member.role !== 'creator',
+    );
+    if (options.loading || options.error || !candidates.length) {
+      message = options.loading
+        ? 'Загрузка участников…'
+        : options.error ||
+          'Вы единственный участник. Добавьте кого-нибудь в группу или выберите «Удалить группу» в меню.';
+      confirm = '';
+    } else {
+      message = 'Выберите нового создателя. Вы покинете группу, а остальные участники останутся.';
+      confirm = 'Передать роль и выйти';
+      disabled = options.pending || !candidates.some((member) => member.id === userId);
+      picker = `
+        <select data-group-creator aria-label="Новый создатель" ${options.pending ? 'disabled' : ''}>
+          <option value="">Выберите участника</option>
+          ${candidates
+            .map((member) => {
+              const name = member.nickname ? `${member.name} (@${member.nickname})` : member.name;
+              return `<option value="${escapeHtml(member.id)}" ${member.id === userId ? 'selected' : ''}>${escapeHtml(name)}</option>`;
+            })
+            .join('')}
+        </select>
+      `;
+    }
+  }
+
+  return `
+    <div class="group-view__modal-backdrop">
+      <div class="group-view__modal" role="dialog" aria-modal="true" aria-labelledby="group-action-title">
+        <h3 id="group-action-title">${leave ? 'Выйти из группы?' : 'Передать роль создателя?'}</h3>
+        <p>${escapeHtml(message)}</p>
+        ${picker}
+        <div class="group-view__modal-actions">
+          ${Button({ text: 'Отмена', mode: 'unstyled', disabled: options.pending, attrs: { 'data-group-action-cancel': '' } })}
+          ${confirm ? Button({ text: confirm, mode: 'unstyled', disabled, className: 'group-view__modal-danger', attrs: { 'data-group-action-confirm': '' } }) : ''}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 /** Отображает информацию о группе и её участниках. */
 export function renderGroupInfo(
   chat: DisplayChat,
@@ -330,22 +388,7 @@ export function renderGroupInfo(
         ${Button({ text: `<img src="${asset('1df05.svg')}" alt="" width="19" height="19"> Выйти из группы`, mode: 'unstyled', attrs: { 'data-group-leave': '' } })}
       </footer>
       ${renderMemberRemoveConfirm(members.find((member) => member.id === options.removeMemberId))}
-      ${
-        options.leaveConfirmOpen
-          ? `
-        <div class="group-view__modal-backdrop">
-          <div class="group-view__modal" role="dialog" aria-modal="true" aria-labelledby="leave-group-title">
-            <h3 id="leave-group-title">Выйти из группы?</h3>
-            <p>Вы больше не сможете читать её сообщения, пока вас не добавят снова.</p>
-            <div class="group-view__modal-actions">
-              ${Button({ text: 'Отмена', mode: 'unstyled', attrs: { 'data-group-leave-cancel': '' } })}
-              ${Button({ text: 'Выйти', mode: 'unstyled', className: 'group-view__modal-danger', attrs: { 'data-group-leave-confirm': '' } })}
-            </div>
-          </div>
-        </div>
-      `
-          : ''
-      }
+      ${renderGroupAction(members, options)}
     </section>
   `;
 }
@@ -400,6 +443,7 @@ export function renderGroupEdit(
       </footer>
       </form>
       ${renderMemberRemoveConfirm(memberToRemove)}
+      ${renderGroupAction(members, options)}
     </section>
   `;
 }
