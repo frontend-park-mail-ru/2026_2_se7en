@@ -108,7 +108,7 @@ export class UsersPage extends Page {
       : null;
     const selectionStart = focused?.selectionStart;
     const selectionEnd = focused?.selectionEnd;
-    this.container.innerHTML = this.render();
+    this.replaceContent(this.render());
     if (focused) {
       const input = this.container.querySelector<HTMLInputElement>('input[name="user-search"]');
       input?.focus();

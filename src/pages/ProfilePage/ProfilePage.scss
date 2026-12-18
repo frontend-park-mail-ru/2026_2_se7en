@@ -27,6 +27,15 @@
     overflow-y: auto;
   }
 
+  // При переходе между вкладками меню остаётся на месте — появляется только содержимое.
+  &[data-enter] {
+    animation: none;
+
+    .profile-page__main {
+      @include content-enter;
+    }
+  }
+
   &__header {
     width: min(100%, 36rem);
     margin-top: auto;
