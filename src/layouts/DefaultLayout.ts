@@ -1,7 +1,7 @@
 import './DefaultLayout.scss';
 import { BottomTabBar } from '@/components/core/BottomTabBar.ts';
 import { Sidebar } from '@/components/core/Sidebar.js';
-import { pageEnter } from '@/helpers/EnterAnimation.ts';
+import { PageEnter } from '@/helpers/EnterAnimation.ts';
 
 /**
  * Базовый лейаут приложения с боковой панелью Sidebar
@@ -92,7 +92,7 @@ export class DefaultLayout {
   private static enterContent(layout: HTMLElement | null): void {
     layout
       ?.querySelectorAll<HTMLElement>(':scope > :not(.sidebar):not(.bottom-bar)')
-      .forEach((node) => pageEnter.apply(node));
+      .forEach((node) => PageEnter.apply(node));
   }
 
   bindEvents(): void {

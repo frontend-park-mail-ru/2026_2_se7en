@@ -1,6 +1,6 @@
 import { Page } from '@/pages/Page.ts';
 import { ROUTES } from '@/constants/Routes.ts';
-import { pageEnter } from '@/helpers/EnterAnimation.ts';
+import { PageEnter } from '@/helpers/EnterAnimation.ts';
 
 export type PageConstructor = typeof Page;
 
@@ -125,7 +125,7 @@ export class Router {
       window.history.pushState({}, '', targetPath);
     }
 
-    pageEnter.play();
+    PageEnter.play();
 
     if (this.isCurrentPageOfType(route.page)) {
       window.dispatchEvent(new PopStateEvent('popstate'));

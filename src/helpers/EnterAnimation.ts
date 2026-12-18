@@ -1,4 +1,4 @@
-const enterDuration = 220;
+const ENTER_DURATION = 220;
 const enterAttribute = 'data-enter';
 
 /**
@@ -19,10 +19,10 @@ export class EnterAnimation {
   apply(element: HTMLElement | null): void {
     if (!element || element.hasAttribute(enterAttribute)) return;
     const elapsed = Date.now() - this.startedAt;
-    if (elapsed >= enterDuration) return;
+    if (elapsed >= ENTER_DURATION) return;
     element.style.setProperty('--enter-delay', `${-elapsed}ms`);
     element.setAttribute(enterAttribute, '');
   }
 }
 
-export const pageEnter = new EnterAnimation();
+export const PageEnter = new EnterAnimation();
