@@ -2,7 +2,7 @@ import { babel } from '@rollup/plugin-babel';
 import { compression } from 'vite-plugin-compression2';
 import { fileURLToPath } from 'node:url';
 import { imagetools } from 'vite-imagetools';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { defineConfig, loadEnv } from 'vite';
 import { dirname, resolve } from 'node:path';
 
@@ -16,6 +16,23 @@ export default defineConfig(({ isPreview, mode }) => {
 
   return {
     plugins: [
+      {
+        name: 'cache-versioned-assets',
+        configurePreviewServer(server) {
+          const dist = resolve(server.config.root, server.config.build.outDir);
+          server.middlewares.use((req, res, next) => {
+            const path = req.url?.split('?')[0] ?? '';
+            if (
+              (req.method === 'GET' || req.method === 'HEAD') &&
+              /^\/assets\/(js|css)\/[\w.-]+-[\w-]{8}\.(js|css)$/.test(path) &&
+              statSync(resolve(dist, path.slice(1)), { throwIfNoEntry: false })?.isFile()
+            ) {
+              res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+            }
+            next();
+          });
+        },
+      },
       {
         ...babel({
           babelHelpers: 'bundled',
