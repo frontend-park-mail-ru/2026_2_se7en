@@ -1764,12 +1764,14 @@ export class ChatsPage extends Page {
 
     if (target.closest('[data-group-action-confirm]')) {
       const action = this.groupAction;
-      if (!action || this.actionPending || (action.transfer && !action.userId)) return;
+      if (!action || this.actionPending) return;
+      const successorMissing = action.transfer && !action.userId;
+      if (successorMissing) return;
       this.actionPending = true;
       this.update();
 
       const request = action.transfer
-        ? this.model.transferCreator(action.userId, action.leave)
+        ? this.model.changeGroupCreator(action.userId, action.leave)
         : this.model.leaveGroup();
       void request.then((result) => {
         this.actionPending = false;

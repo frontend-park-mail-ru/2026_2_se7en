@@ -271,10 +271,11 @@ export function renderMemberRemoveConfirm(
   `;
 }
 
+/** Показывает окно подтверждения выхода из группы или передачи роли создателя. */
 function renderGroupAction(members: GroupMemberView[], options: GroupMembersView): string {
   if (!options.action) return '';
   const { transfer, leave, userId } = options.action;
-  let message = 'Вы больше не сможете читать её сообщения, пока вас не добавят снова.';
+  let message = 'Вы больше не сможете читать сообщения группы, пока вас не добавят снова.';
   let confirm = 'Выйти';
   let picker = '';
   let disabled = options.pending;

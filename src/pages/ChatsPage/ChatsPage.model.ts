@@ -24,6 +24,7 @@ import { REMOTE_TYPING_TIMEOUT_MS, TYPING_IDLE_MS } from './chats.constants.ts';
 import { sortChatsByLastMessage, toDisplayChat } from '@/helpers/chat.ts';
 const CHATS_PAGE_SIZE = 20;
 const MESSAGES_PAGE_SIZE = 50;
+const GROUP_MEMBER_ROLES: readonly string[] = ['creator', 'admin', 'member'];
 type ChatCursor = { after_time: string; after_id: string };
 interface ChannelPostsRequest {
   chatId: string;
@@ -36,6 +37,10 @@ interface MemberChangePayload {
   user_id?: string;
   member?: ChatMember;
   role?: string;
+}
+
+function isGroupMemberRole(role: string | undefined): role is ChatMember['role'] {
+  return typeof role === 'string' && GROUP_MEMBER_ROLES.includes(role);
 }
 
 export class ChatsPageModel {
@@ -831,11 +836,11 @@ export class ChatsPageModel {
     );
     if (userId === user.getId()) this.role.value = role;
   }
-  async transferCreator(userId: string, leave: boolean): Promise<ApiResult<void> | null> {
+  async changeGroupCreator(userId: string, leave: boolean): Promise<ApiResult<void> | null> {
     const id = this.selectedChatId;
     if (!id || this.activeChat.value?.type !== 'group' || this.role.value !== 'creator')
       return null;
-    const result = await ChatsApi.transferCreator(id, userId, leave);
+    const result = await ChatsApi.changeGroupCreator(id, userId, leave);
     if (result.success && this.selectedChatId === id) {
       if (leave) {
         this.removeCurrentChat();
@@ -1283,7 +1288,7 @@ export class ChatsPageModel {
       if (
         payload?.chat_id === this.selectedChatId &&
         payload.user_id &&
-        (payload.role === 'creator' || payload.role === 'admin' || payload.role === 'member')
+        isGroupMemberRole(payload.role)
       ) {
         this.applyMemberRole(payload.user_id, payload.role);
       }
