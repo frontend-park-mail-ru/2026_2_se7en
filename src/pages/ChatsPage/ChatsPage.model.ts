@@ -24,6 +24,7 @@ import { REMOTE_TYPING_TIMEOUT_MS, TYPING_IDLE_MS } from './chats.constants.ts';
 import { sortChatsByLastMessage, toDisplayChat } from '@/helpers/chat.ts';
 const CHATS_PAGE_SIZE = 20;
 const MESSAGES_PAGE_SIZE = 50;
+const GROUP_MEMBER_ROLES: readonly string[] = ['creator', 'admin', 'member'];
 type ChatCursor = { after_time: string; after_id: string };
 interface ChannelPostsRequest {
   chatId: string;
@@ -36,6 +37,10 @@ interface MemberChangePayload {
   user_id?: string;
   member?: ChatMember;
   role?: string;
+}
+
+function isGroupMemberRole(role: string | undefined): role is ChatMember['role'] {
+  return typeof role === 'string' && GROUP_MEMBER_ROLES.includes(role);
 }
 
 export class ChatsPageModel {
@@ -825,6 +830,27 @@ export class ChatsPageModel {
     }
     return result;
   }
+  private applyMemberRole(userId: string, role: ChatMember['role']): void {
+    this.members.value = this.members.value.map((member) =>
+      member.user_id === userId ? { ...member, role } : member,
+    );
+    if (userId === user.getId()) this.role.value = role;
+  }
+  async changeGroupCreator(userId: string, leave: boolean): Promise<ApiResult<void> | null> {
+    const id = this.selectedChatId;
+    if (!id || this.activeChat.value?.type !== 'group' || this.role.value !== 'creator')
+      return null;
+    const result = await ChatsApi.changeGroupCreator(id, userId, leave);
+    if (result.success && this.selectedChatId === id) {
+      if (leave) {
+        this.removeCurrentChat();
+      } else {
+        this.applyMemberRole(user.getId(), 'member');
+        this.applyMemberRole(userId, 'creator');
+      }
+    }
+    return result;
+  }
   async leaveGroup(): Promise<ApiResult<void | { success: true }> | null> {
     const id = this.selectedChatId;
     if (!id) {
@@ -1262,14 +1288,9 @@ export class ChatsPageModel {
       if (
         payload?.chat_id === this.selectedChatId &&
         payload.user_id &&
-        (payload.role === 'admin' || payload.role === 'member')
+        isGroupMemberRole(payload.role)
       ) {
-        this.members.value = this.members.value.map((member) =>
-          member.user_id === payload.user_id
-            ? { ...member, role: payload.role as 'admin' | 'member' }
-            : member,
-        );
-        if (payload.user_id === user.getId()) this.role.value = payload.role;
+        this.applyMemberRole(payload.user_id, payload.role);
       }
       return;
     }

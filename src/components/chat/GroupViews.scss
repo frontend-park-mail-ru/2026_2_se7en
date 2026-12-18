@@ -508,6 +508,14 @@
       line-height: 26px;
     }
 
+    select {
+      width: 100%;
+      margin-top: 12px;
+      padding: 8px;
+      border: 1px solid #718cac;
+      border-radius: 8px;
+    }
+
     p {
       margin-top: 12px;
       @include wrap-long-words;
@@ -529,6 +537,11 @@
       background: #f5faff;
       border-radius: 10px;
       font-size: 12px;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
     }
 
     .group-view__modal-danger {

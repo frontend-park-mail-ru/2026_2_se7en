@@ -487,7 +487,7 @@ export class ChatArea {
                     })
                   : ''
               }
-              ${isGroup && !options.canDeleteGroup ? Button({ text: 'Выйти из группы', mode: 'unstyled', className: 'chat-area__menu-danger', attrs: { role: 'menuitem', 'data-group-leave': '' } }) : ''}
+              ${isGroup ? Button({ text: 'Выйти из группы', mode: 'unstyled', className: 'chat-area__menu-danger', attrs: { role: 'menuitem', 'data-group-leave': '' } }) : ''}
             </div>
           `
               : ''

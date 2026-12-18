@@ -31,6 +31,7 @@ import type { ChannelDetailResponse, ChannelSubscriber } from '@/api/channels/ch
 import type {
   ChannelFormView,
   ContactPreview,
+  GroupAction,
   GroupFormView,
   GroupMemberView,
   MessageReplyView,
@@ -112,7 +113,7 @@ export class ChatsPage extends Page {
   private dialogMenuOpen = false;
   private deleteConfirmOpen = false;
   private deleteError = '';
-  private leaveConfirmOpen = false;
+  private groupAction: GroupAction | null = null;
   private openMemberMenuId: string | null = null;
   private removeMemberId: string | null = null;
   private chatFilter: ChatFilter = 'all';
@@ -467,7 +468,8 @@ export class ChatsPage extends Page {
               canManageRoles: role === 'creator',
               openMemberMenuId: this.openMemberMenuId,
               removeMemberId: this.removeMemberId,
-              leaveConfirmOpen: this.leaveConfirmOpen,
+              action: this.groupAction,
+              pending: this.actionPending,
               loading: membersLoading,
               error: membersError,
             })
@@ -478,6 +480,8 @@ export class ChatsPage extends Page {
               removeMemberId: this.removeMemberId,
               canManageRoles: role === 'creator',
               canDeleteGroup: role === 'creator',
+              action: this.groupAction,
+              pending: this.actionPending,
               loading: membersLoading,
               error: membersError,
             });
@@ -1102,7 +1106,7 @@ export class ChatsPage extends Page {
     this.messageSearch = null;
     this.view = 'chat';
     this.deleteConfirmOpen = false;
-    this.leaveConfirmOpen = false;
+    this.groupAction = null;
     this.openMemberMenuId = null;
     this.removeMemberId = null;
     this.createMenuOpen = false;
@@ -1662,6 +1666,20 @@ export class ChatsPage extends Page {
     const roleTarget = target.closest<HTMLElement>('[data-member-set-role]');
     const roleTargetId = roleTarget?.dataset.memberSetRole;
     const nextRole = roleTarget?.dataset.memberRole;
+    if (roleTargetId && nextRole === 'creator') {
+      if (
+        this.actionPending ||
+        this.model.activeChat.value?.type !== 'group' ||
+        this.model.role.value !== 'creator' ||
+        roleTargetId === user.getId()
+      ) {
+        return;
+      }
+      this.openMemberMenuId = null;
+      this.groupAction = { leave: false, transfer: true, userId: roleTargetId };
+      this.update();
+      return;
+    }
     if (roleTargetId && (nextRole === 'admin' || nextRole === 'member')) {
       if (this.actionPending) return;
       this.actionPending = true;
@@ -1720,31 +1738,49 @@ export class ChatsPage extends Page {
     }
 
     if (target.closest('[data-group-leave]')) {
-      this.view = 'group-info';
-      this.leaveConfirmOpen = true;
-      this.update();
-      return;
-    }
-
-    if (target.closest('[data-group-leave-cancel]')) {
-      this.leaveConfirmOpen = false;
-      this.update();
-      return;
-    }
-
-    if (target.closest('[data-group-leave-confirm]')) {
-      if (this.actionPending) {
-        return;
+      const role = this.model.role.value;
+      if (!role || this.actionPending || this.model.activeChat.value?.type !== 'group') return;
+      if (
+        role === 'creator' &&
+        !this.model.members.value.length &&
+        !this.model.membersLoading.value
+      ) {
+        void this.model.loadMembers();
       }
-      this.actionPending = true;
+      this.view = 'group-info';
+      this.dialogMenuOpen = false;
+      this.openMemberMenuId = null;
+      this.groupAction = { leave: true, transfer: role === 'creator', userId: '' };
+      this.update();
+      return;
+    }
 
-      void this.model.leaveGroup().then((result) => {
+    if (target.closest('[data-group-action-cancel]')) {
+      if (this.actionPending) return;
+      this.groupAction = null;
+      this.update();
+      return;
+    }
+
+    if (target.closest('[data-group-action-confirm]')) {
+      const action = this.groupAction;
+      if (!action || this.actionPending) return;
+      const successorMissing = action.transfer && !action.userId;
+      if (successorMissing) return;
+      this.actionPending = true;
+      this.update();
+
+      const request = action.transfer
+        ? this.model.changeGroupCreator(action.userId, action.leave)
+        : this.model.leaveGroup();
+      void request.then((result) => {
         this.actionPending = false;
+        if (this.groupAction !== action) return;
         if (result instanceof ApiError) {
           eventBus.emit('snackbar:show', { text: result.message, type: 'error' });
-        } else {
-          this.leaveConfirmOpen = false;
-          this.view = 'chat';
+        } else if (result?.success) {
+          this.groupAction = null;
+          this.view = action.leave ? 'chat' : 'group-info';
         }
         this.update();
       });
@@ -2011,9 +2047,11 @@ export class ChatsPage extends Page {
       this.closeChannelComments();
     } else if (this.deleteConfirmOpen) {
       this.closeDeleteConfirm();
-    } else if (this.leaveConfirmOpen || this.removeMemberId) {
+    } else if (this.groupAction || this.removeMemberId) {
       this.container
-        ?.querySelector<HTMLButtonElement>('[data-group-leave-cancel], [data-member-remove-cancel]')
+        ?.querySelector<HTMLButtonElement>(
+          '[data-group-action-cancel], [data-member-remove-cancel]',
+        )
         ?.click();
     } else if (this.messageSearch) {
       this.closeMessageSearch();
@@ -2157,6 +2195,16 @@ export class ChatsPage extends Page {
 
   private readonly handleContainerChange = (event: Event): void => {
     if (this.messageActions.handleChange(event)) return;
+    const select = event.target;
+    if (
+      select instanceof HTMLSelectElement &&
+      select.matches('[data-group-creator]') &&
+      this.groupAction
+    ) {
+      this.groupAction.userId = select.value;
+      this.update();
+      return;
+    }
     const input = event.target as HTMLInputElement | null;
 
     if (input?.matches('[data-channel-avatar]')) {
