@@ -2,6 +2,7 @@ import './UsersPage.scss';
 import '@/components/contacts/ContactDialog.scss';
 import '@/components/contacts/ContactsList.scss';
 import { ApiError } from '@/api/ApiResponse.ts';
+import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
 import { ContactsApi } from '@/api/contacts/ContactsApi.ts';
 import { DefaultLayout } from '@/layouts/DefaultLayout.ts';
@@ -95,7 +96,7 @@ export class UsersPage extends Page {
     const displayName = fullName || item.nickname;
     const initials = getChatInitials(displayName);
     return `<div class="contact-item-row"><button type="button" class="button button_ghost contact-item users-list__user" data-open-user="${escapeHtml(item.user_id)}" aria-label="Открыть профиль ${escapeHtml(displayName)}">
-      <span class="contact-item__avatar-box"><span class="contact-item__avatar">${item.icon_url ? `<img src="${escapeHtml(item.icon_url)}" alt="">` : escapeHtml(initials)}</span>${item.is_online ? '<span class="contact-item__online"></span>' : ''}</span>
+      <span class="contact-item__avatar-box"><span class="contact-item__avatar">${AvatarImage(item.icon_url, initials)}</span>${item.is_online ? '<span class="contact-item__online"></span>' : ''}</span>
       <span class="contact-item__details"><span class="contact-item__name">${escapeHtml(displayName)}</span><span class="contact-item__status">@${escapeHtml(item.nickname)}${item.is_contact ? ' · уже в контактах' : ''}</span></span>
     </button></div>`;
   }

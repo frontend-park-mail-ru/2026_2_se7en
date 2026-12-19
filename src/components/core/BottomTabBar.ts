@@ -2,8 +2,15 @@ import './BottomTabBar.scss';
 import { Button } from '@/components/core/Button.ts';
 import { ROUTES } from '@/constants/Routes.ts';
 import { router } from '@/helpers/Router.ts';
+import { toggleTheme } from '@/helpers/Theme.ts';
 import { user } from '@/store/User';
-import { ChatsIcon, ContactsIcon, LogoutIcon, UserIcon } from '@/components/core/Icons.ts';
+import {
+  ChatsIcon,
+  ContactsIcon,
+  LogoutIcon,
+  ThemeIcon,
+  UserIcon,
+} from '@/components/core/Icons.ts';
 
 const BAR_ID = 'bottom-bar';
 const TOGGLE_ID = 'bottom-bar-profile-toggle';
@@ -42,6 +49,12 @@ export class BottomTabBar {
           <a href="${ROUTES.PROFILE_MENU}" class="bottom-bar__menu-item" role="menuitem" data-menu-close>
             Профиль
           </a>
+          ${Button({
+            text: `${ThemeIcon}<span class="bottom-bar__theme-label_light">Тёмная тема</span><span class="bottom-bar__theme-label_dark">Светлая тема</span>`,
+            mode: 'unstyled',
+            className: 'bottom-bar__menu-item bottom-bar__theme-button',
+            attrs: { role: 'menuitem', 'data-theme-toggle': '' },
+          })}
           ${Button({
             text: 'Выход',
             mode: 'unstyled',
@@ -113,6 +126,12 @@ export class BottomTabBar {
     if (target.closest('[data-logout-open]')) {
       bar.classList.remove(MENU_OPEN_CLASS);
       bar.classList.add(CONFIRM_OPEN_CLASS);
+      return;
+    }
+
+    if (target.closest('[data-theme-toggle]')) {
+      toggleTheme();
+      this.closeMenu(bar);
       return;
     }
 

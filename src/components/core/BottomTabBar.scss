@@ -5,7 +5,7 @@
   display: none;
 }
 
-@media (max-width: 700px) {
+@include mobile {
   .layout_chat-list .bottom-bar,
   .layout_contacts .bottom-bar,
   .layout_users .bottom-bar {
@@ -90,6 +90,23 @@
     &:hover {
       background: #f1f8fe;
     }
+  }
+
+  .bottom-bar__theme-button .sidebar__theme-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .bottom-bar__theme-label_dark {
+    display: none;
+  }
+
+  :root[data-theme='dark'] .bottom-bar__theme-label_light {
+    display: none;
+  }
+
+  :root[data-theme='dark'] .bottom-bar__theme-label_dark {
+    display: inline;
   }
 
   // Подтверждение выхода.

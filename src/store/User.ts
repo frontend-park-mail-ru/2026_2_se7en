@@ -31,10 +31,12 @@ class User {
   }
 
   private clearSession(): void {
+    const wasAuthenticated = this._isAuth;
     this.sessionVersion += 1;
     this._isAuth = false;
     this._data = { id: '', name: '' };
     this.setAvatarUrl(null);
+    if (wasAuthenticated) eventBus.emit('user:logout');
   }
 
   getIsAuth(): boolean {
@@ -70,9 +72,11 @@ class User {
 
   setAuthenticatedUser(account: AuthUser): void {
     if (this._data.id !== account.id) this.clearSession();
+    const wasAuthenticated = this._isAuth;
     this._isAuth = true;
     this._data.id = account.id;
     this._data.name = account.profile?.nickname || '';
+    if (!wasAuthenticated) eventBus.emit('user:login', { ...this._data });
   }
 
   /**

@@ -73,6 +73,7 @@ export default defineConfig(({ isPreview, mode }) => {
       proxy: backendUrl
         ? {
             '/api/v1': { ...gatewayProxy, ws: true },
+            '/uploads/': gatewayProxy,
           }
         : {
             '^/api/v1/ws': {
@@ -95,6 +96,10 @@ export default defineConfig(({ isPreview, mode }) => {
               target: 'http://127.0.0.1:8020',
               changeOrigin: true,
               rewrite: (path) => path.replace(/^\/api\/v1/, ''),
+            },
+            '/uploads/': {
+              target: 'http://127.0.0.1:8030',
+              changeOrigin: true,
             },
           },
     },

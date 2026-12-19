@@ -22,6 +22,11 @@ export function validateEmail(email: string): string | null {
   return null;
 }
 
+/** Проверяет, что код подтверждения состоит из шести цифр. */
+export function validateRegistrationCode(code: string): string | null {
+  return /^\d{6}$/.test(code) ? null : 'Введите 6 цифр из письма';
+}
+
 /**
  * Проверяет пароль на непустоту и допустимую длину.
  */

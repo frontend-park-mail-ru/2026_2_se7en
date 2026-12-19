@@ -1,4 +1,5 @@
 import type { ApiResult } from '@/api/ApiResponse.ts';
+import { ChatsApi } from '@/api/chats/ChatsApi.ts';
 import { ERROR_CODES } from '@/api/error.constants.ts';
 import { ROUTES } from '@/constants/Routes.ts';
 import { STATUSES } from '@/constants/Statuses.ts';
@@ -28,6 +29,7 @@ import type {
 import type {
   ChatDetailResponse,
   ChatMessage,
+  ChatMuteResponse,
   ChatsResponse,
   ListMembersResponse,
   ListMessagesResponse,
@@ -47,13 +49,6 @@ const MOCK_DELAY_MS = 250;
 
 const delay = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS));
 
-const notImplemented = (): ApiError =>
-  new ApiError(
-    ERROR_CODES.UNKNOWN_ERROR,
-    'API каналов ещё не подключено',
-    STATUSES.INTERNAL_SERVER_ERROR,
-  );
-
 const channelNotFound = (): ApiError =>
   new ApiError(ERROR_CODES.UNKNOWN_ERROR, 'Канал не найден', STATUSES.INTERNAL_SERVER_ERROR);
 
@@ -69,7 +64,7 @@ export const toChannelDetail = (detail: BackendChannelDetail): ChannelDetailResp
   chat: detail.chat,
   role: detail.role === 'creator' || detail.role === 'guest' ? detail.role : 'subscriber',
   is_subscribed: detail.is_subscribed ?? detail.role !== 'guest',
-  is_muted: false,
+  is_muted: detail.is_muted ?? false,
   is_public: detail.is_public ?? false,
   publish_policy: 'creator',
   comments_enabled: detail.comments_enabled ?? true,
@@ -182,11 +177,12 @@ export class ChannelsApi extends ServerApi {
     channelId: string,
     postId: string,
     content: string,
+    replyToMessageId?: string,
   ): Promise<ApiResult<ChatMessage>> {
     if (!USING_MOCK.CHANNELS) {
       return this._request<ChatMessage>(channelMessagesUrl(channelId), {
         method: 'POST',
-        body: { content, type: 'text', reply_to_message_id: postId },
+        body: { content, type: 'text', reply_to_message_id: replyToMessageId ?? postId },
       });
     }
 
@@ -199,7 +195,7 @@ export class ChannelsApi extends ServerApi {
       id: `${postId}-comment-${(post.comments?.length ?? 0) + 1}`,
       user_id: user.getId(),
       chat_id: channel.id,
-      reply_to: { id: postId },
+      reply_to: { id: replyToMessageId ?? postId },
       content,
       type: 'text',
       is_edited: false,
@@ -354,16 +350,15 @@ export class ChannelsApi extends ServerApi {
     return new ApiSuccess({ success: true }, 200);
   }
 
-  /** Выключение/включение звука канала. Ручки mute в бэкенде dev нет. */
-  static async setMuted(id: string, muted: boolean): Promise<ApiResult<ChannelDetailResponse>> {
-    if (!USING_MOCK.CHANNELS) return notImplemented();
+  static async setMuted(id: string, muted: boolean): Promise<ApiResult<ChatMuteResponse>> {
+    if (!USING_MOCK.CHANNELS) return ChatsApi.setMuted(id, muted);
 
     await delay();
     const channel = findMockChannel(id);
     if (!channel) return channelNotFound();
 
     channel.isMuted = muted;
-    return new ApiSuccess(toMockChannelDetail(channel), 200);
+    return new ApiSuccess({ chat_id: id, is_muted: muted }, 200);
   }
 
   /** Создание канала. */
@@ -464,7 +459,8 @@ export class ChannelsApi extends ServerApi {
           [member.profile.first_name, member.profile.last_name].filter(Boolean).join(' ').trim() ||
           member.profile.nickname,
         initials: member.profile.nickname.slice(0, 2).toUpperCase(),
-        status: member.is_online ? 'online' : 'offline',
+        status: member.is_online ? 'в сети' : 'не в сети',
+        avatarUrl: member.profile.icon_url ?? null,
       }));
       return new ApiSuccess({ items }, result.status);
     }

@@ -1,17 +1,17 @@
+import { BASE_URL } from '@/api/api.constants.ts';
+import { PUBLIC_AUTH_URLS } from '@/api/auth/auth.constants.ts';
 import { STATUSES } from '@/constants/Statuses';
 import { eventBus } from '@/helpers/EventBus';
 import { ApiError, type ApiResult, ApiSuccess, type ErrorData } from '@/api/ApiResponse.ts';
 import { BASE_URL, REQUEST_TIMEOUT_MS } from '@/api/api.constants.ts';
 import { CSRF_HEADER, CSRF_TOKEN_REFRESH_MS, CSRF_URL, SAFE_METHODS } from '@/api/csrf.constants.ts';
 import { ERROR_CODES, ERROR_MESSAGES } from '@/api/error.constants.ts';
-import { LOGIN_URL, REGISTER_URL } from '@/api/auth/auth.constants.ts';
 
 interface ApiRequestOptions extends Omit<RequestInit, 'body' | 'headers' | 'credentials'> {
   body?: unknown;
   headers?: HeadersInit;
   contentType?: string;
   skipAuthRedirect?: boolean;
-  skipCsrf?: boolean;
 }
 
 /** Формат ответа GET /csrf. */
@@ -112,7 +112,7 @@ export class ServerApi {
       headers.set('Content-Type', options.contentType ?? 'application/json');
     }
 
-    const { body, skipAuthRedirect, skipCsrf, ...restOptions } = options;
+    const { body, skipAuthRedirect, ...restOptions } = options;
 
     const config: RequestInit = {
       ...restOptions,
@@ -127,8 +127,7 @@ export class ServerApi {
 
     try {
       const method = (options.method ?? 'GET').toUpperCase();
-      const isPublicAuthRequest =
-        method === 'POST' && (endpoint === LOGIN_URL || endpoint === REGISTER_URL);
+      const isPublicAuthRequest = method === 'POST' && PUBLIC_AUTH_URLS.includes(endpoint);
       const requiresCsrf = !SAFE_METHODS.includes(method) && !isPublicAuthRequest;
       const sessionGeneration = ServerApi.csrfGeneration;
       if (requiresCsrf) {

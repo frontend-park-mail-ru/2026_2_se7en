@@ -1,4 +1,5 @@
 import './ChatList.scss';
+import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
 import type { ChatFilter } from './chat.types.ts';
 import type { DisplayChat } from '@/api/chats/chats.types.ts';
@@ -7,7 +8,15 @@ import { PanelSearch } from '@/components/core/PanelSearch.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { renderPageControl } from '@/helpers/PagedScroll.ts';
 import { user } from '@/store/User.ts';
-import { ChatsIcon, MessageReadIcon, MessageSentIcon } from '@/components/core/Icons.ts';
+import {
+  ChatChannelIcon,
+  ChatDialogIcon,
+  ChatGroupIcon,
+  ChatMutedIcon,
+  ChatsIcon,
+  MessageReadIcon,
+  MessageSentIcon,
+} from '@/components/core/Icons.ts';
 import { type SidebarSearchResults, renderSidebarSearch } from './SidebarSearch.ts';
 export type { ChatFilter } from './chat.types.ts';
 
@@ -32,16 +41,32 @@ export class ChatList {
             : ''
         : '';
 
+    let typeIcon: string;
+    switch (chat.type) {
+      case 'group':
+        typeIcon = ChatGroupIcon;
+        break;
+      case 'channel':
+        typeIcon = ChatChannelIcon;
+        break;
+      case 'dialog':
+      default:
+        typeIcon = ChatDialogIcon;
+    }
+
     return `
       ${Button({
         text: `
         <span class="chat-item__avatar-box">
-          <span class="chat-item__avatar">${chat.icon_url ? `<img class="chat-item__avatar-image" src="${escapeHtml(chat.icon_url)}" alt="">` : escapeHtml(chat.initials)}</span>
+          <span class="chat-item__avatar">${AvatarImage(chat.icon_url, chat.initials, 'chat-item__avatar-image')}</span>
           ${chat.isOnline ? '<span class="chat-item__online"></span>' : ''}
         </span>
         <span class="chat-item__body">
-          <span class="chat-item__name" data-tooltip="${escapeHtml(chat.name)}">${escapeHtml(chat.name)}</span>
-          <span class="chat-item__message" data-tooltip="${escapeHtml(chat.lastMessage)}">${escapeHtml(chat.lastMessage)}</span>
+          <span class="chat-item__title">
+            <span class="chat-item__name" data-tooltip="${escapeHtml(chat.name)}">${typeIcon} ${escapeHtml(chat.name)}</span>
+            ${chat.isMuted ? ChatMutedIcon : ''}
+          </span>
+          <span class="chat-item__message">${escapeHtml(chat.lastMessage)}</span>
         </span>
         <span class="chat-item__meta">
           <span class="chat-item__time">${receipt}${escapeHtml(chat.time)}</span>
@@ -62,7 +87,8 @@ export class ChatList {
           <h2 class="chat-panel__title">Чаты</h2>
           <p class="chat-panel__status${networkError ? ' chat-panel__status_error' : ''}">${networkError ? 'Нет подключения' : 'В сети'}</p>
         </div>
-        ${Button({ text: `<img src="${asset('f1f87.svg')}" alt="" width="19" height="19">`, id: 'new-chat-button', mode: 'unstyled', className: 'chat-panel__new', ariaLabel: 'Создать чат', attrs: { 'aria-haspopup': 'menu', 'aria-expanded': String(isCreateMenuOpen) } })}
+        ${Button({ text: `<img src="${asset('f1f87.svg')}" alt="" width="19" height="19">`, id: 'new-chat-button', mode: 'unstyled', className: 'chat-panel__new', ariaLabel: 'Создать чат', attrs: { 'aria-haspopup': 'menu', 'aria-expanded': String(isCreateMenuOpen), ...(isCreateMenuOpen ? { 'aria-controls': 'chat-create-menu' } : {}) } })}
+        ${this.renderCreateMenu(isCreateMenuOpen)}
       </div>
     `;
   }
@@ -83,7 +109,7 @@ export class ChatList {
     if (!isOpen) return '';
 
     return `
-      <div class="chat-panel__create-menu" role="menu" aria-label="Создать чат">
+      <div id="chat-create-menu" class="chat-panel__create-menu" role="menu" aria-label="Создать чат">
         ${Button({ text: 'Новый диалог', mode: 'unstyled', attrs: { role: 'menuitem', 'data-create-dialog': '' } })}
         ${Button({ text: 'Новая группа', mode: 'unstyled', attrs: { role: 'menuitem', 'data-create-group': '' } })}
         ${Button({ text: 'Новый канал', mode: 'unstyled', attrs: { role: 'menuitem', 'data-create-channel': '' } })}
@@ -188,7 +214,6 @@ export class ChatList {
           ${listContent}
           ${pagination ? renderPageControl('next', pagination, 'Следующие чаты') : ''}
         </div>
-        ${this.renderCreateMenu(isCreateMenuOpen)}
       </section>
     `;
   }

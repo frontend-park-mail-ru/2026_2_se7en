@@ -1,3 +1,5 @@
+import { debugError } from '@/helpers/DebugError.ts';
+import { eventBus } from '@/helpers/EventBus.ts';
 import {
   WS_RECONNECT_BASE_DELAY_MS,
   WS_RECONNECT_MAX_DELAY_MS,
@@ -123,6 +125,10 @@ export class WebSocketApi {
     this.send({ type: 'unsubscribe', chat_id: chatId });
   }
 
+  unsubscribeAll(): void {
+    for (const chatId of this.subscriptions) this.unsubscribe(chatId);
+  }
+
   /** Отправляет действие серверу, если соединение открыто. */
   send(action: WsClientAction): boolean {
     if (this.socket?.readyState !== WebSocket.OPEN) {
@@ -137,6 +143,7 @@ export class WebSocketApi {
   disconnect(): void {
     this.stopped = true;
     this.hasConnected = false;
+    this.reconnectAttempt = 0;
 
     window.clearTimeout(this.reconnectTimer ?? undefined);
     this.reconnectTimer = null;
@@ -166,3 +173,11 @@ export class WebSocketApi {
     }, delay);
   }
 }
+
+export const chatSocket = new WebSocketApi(
+  (event) => eventBus.emit('ws:event', event),
+  (error) => debugError('WebSocket: ' + String(error)),
+  (reconnected) => {
+    if (reconnected) eventBus.emit('ws:reconnected');
+  },
+);
