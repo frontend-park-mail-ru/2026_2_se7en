@@ -1,8 +1,8 @@
 import './ChannelCommentsModal.scss';
 import { Button } from '@/components/core/Button.ts';
+import type { ChatAreaOptions } from './chat.types.ts';
 import { MessageEditForm } from './MessageEditForm.ts';
 import { MessageSendButton } from './MessageSendForm.ts';
-import type { ChatAreaOptions } from './chat.types.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 
 export interface ChannelCommentView {

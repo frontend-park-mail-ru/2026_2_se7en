@@ -1,8 +1,8 @@
-import { BASE_URL } from '@/api/api.constants.ts';
 import { STATUSES } from '@/constants/Statuses';
 import { eventBus } from '@/helpers/EventBus';
 import { ApiError, type ApiResult, ApiSuccess, type ErrorData } from '@/api/ApiResponse.ts';
-import { CSRF_HEADER, CSRF_URL, SAFE_METHODS } from '@/api/csrf.constants.ts';
+import { BASE_URL, REQUEST_TIMEOUT_MS } from '@/api/api.constants.ts';
+import { CSRF_HEADER, CSRF_TOKEN_REFRESH_MS, CSRF_URL, SAFE_METHODS } from '@/api/csrf.constants.ts';
 import { ERROR_CODES, ERROR_MESSAGES } from '@/api/error.constants.ts';
 import { LOGIN_URL, REGISTER_URL } from '@/api/auth/auth.constants.ts';
 
@@ -23,7 +23,6 @@ interface CSRFTokenResponse {
  * Базовый класс для выполнения HTTP-запросов к серверу.
  */
 export class ServerApi {
-  private static readonly requestTimeoutMs = 30_000;
   private static csrfToken: string | null = null;
   private static csrfTokenExpiresAt = 0;
   private static csrfTokenRequest: Promise<string | null> | null = null;
@@ -41,7 +40,7 @@ export class ServerApi {
     externalSignal?: AbortSignal | null,
   ): Promise<T> {
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), this.requestTimeoutMs);
+    const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     const abortFromExternalSignal = (): void => controller.abort();
 
     if (externalSignal?.aborted) {
@@ -79,7 +78,7 @@ export class ServerApi {
           if (generation !== this.csrfGeneration) return null;
           this.csrfToken = data.csrf_token;
           // Токен backend действует 24 часа; обновляем его с запасом.
-          this.csrfTokenExpiresAt = Date.now() + 23 * 60 * 60 * 1000;
+          this.csrfTokenExpiresAt = Date.now() + CSRF_TOKEN_REFRESH_MS;
           return this.csrfToken;
         });
       } catch {
