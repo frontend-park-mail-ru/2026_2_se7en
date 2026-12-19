@@ -7,6 +7,7 @@ import type {
   ChatDetailResponse,
   ChatMember,
   ChatMessage,
+  ChatMuteResponse,
   ChatsResponse,
   CreateGroupRequest,
   GetChatsParams,
@@ -40,6 +41,13 @@ export class ChatsApi extends ServerApi {
 
   static getChat(id: string): Promise<ApiResult<ChatDetailResponse>> {
     return this._request<ChatDetailResponse>(chatUrl(id));
+  }
+
+  static setMuted(id: string, muted: boolean): Promise<ApiResult<ChatMuteResponse>> {
+    return this._request<ChatMuteResponse>(`${chatUrl(id)}/mute`, {
+      method: 'PATCH',
+      body: { is_muted: muted },
+    });
   }
 
   static getMessages(

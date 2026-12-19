@@ -49,6 +49,10 @@
 
     &_error {
       border-color: $red-500;
+
+      &:focus {
+        @include focus-ring($red-500);
+      }
     }
   }
 

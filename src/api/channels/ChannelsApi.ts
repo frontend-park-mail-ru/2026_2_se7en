@@ -1,4 +1,5 @@
 import type { ApiResult } from '@/api/ApiResponse.ts';
+import { ChatsApi } from '@/api/chats/ChatsApi.ts';
 import { ERROR_CODES } from '@/api/error.constants.ts';
 import { ROUTES } from '@/constants/Routes.ts';
 import { STATUSES } from '@/constants/Statuses.ts';
@@ -21,13 +22,14 @@ import type {
   ChannelDetailResponse,
   ChannelSubscriber,
   CreateChannelRequest,
-  UpdateChannelRequest,
   RecordChannelViewsRequest,
   RecordChannelViewsResponse,
+  UpdateChannelRequest,
 } from '@/api/channels/channels.types.ts';
 import type {
   ChatDetailResponse,
   ChatMessage,
+  ChatMuteResponse,
   ChatsResponse,
   ListMembersResponse,
   ListMessagesResponse,
@@ -47,13 +49,6 @@ const MOCK_DELAY_MS = 250;
 
 const delay = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS));
 
-const notImplemented = (): ApiError =>
-  new ApiError(
-    ERROR_CODES.UNKNOWN_ERROR,
-    'API каналов ещё не подключено',
-    STATUSES.INTERNAL_SERVER_ERROR,
-  );
-
 const channelNotFound = (): ApiError =>
   new ApiError(ERROR_CODES.UNKNOWN_ERROR, 'Канал не найден', STATUSES.INTERNAL_SERVER_ERROR);
 
@@ -69,10 +64,10 @@ export const toChannelDetail = (detail: BackendChannelDetail): ChannelDetailResp
   chat: detail.chat,
   role: detail.role === 'creator' || detail.role === 'guest' ? detail.role : 'subscriber',
   is_subscribed: detail.is_subscribed ?? detail.role !== 'guest',
-  is_muted: false,
+  is_muted: detail.is_muted ?? false,
   is_public: detail.is_public ?? false,
   publish_policy: 'creator',
-  comments_enabled: false,
+  comments_enabled: detail.comments_enabled ?? true,
   link:
     detail.link && detail.chat.id
       ? new URL(
@@ -145,11 +140,101 @@ export class ChannelsApi extends ServerApi {
       is_deleted: false,
       deleted_for_me: false,
       views_count: post.views,
+      comments_count: post.comments?.length ?? 0,
       created_at: post.createdAt,
       updated_at: post.createdAt,
     }));
 
     return new ApiSuccess({ items }, 200);
+  }
+
+  static async getPostComments(
+    channelId: string,
+    postId: string,
+    before?: string,
+  ): Promise<ApiResult<ListMessagesResponse>> {
+    if (!USING_MOCK.CHANNELS) {
+      const query = new URLSearchParams({ limit: '50' });
+      if (before) query.set('before', before);
+      return this._request<ListMessagesResponse>(
+        `${channelMessagesUrl(channelId)}/${encodeURIComponent(postId)}/comments?${query}`,
+      );
+    }
+
+    await delay();
+    const channel = findMockChannel(channelId);
+    const post = channel?.posts.find((item) => item.id === postId);
+    if (!channel || !post) return channelNotFound();
+    const comments = post.comments ?? [];
+    const beforeIndex = before ? comments.findIndex((comment) => comment.id === before) : -1;
+    const end = beforeIndex < 0 ? comments.length : beforeIndex;
+    const start = Math.max(0, end - 50);
+    const page = comments.slice(start, end).reverse();
+    return new ApiSuccess({ items: page, has_more: start > 0 }, 200);
+  }
+
+  static async commentOnPost(
+    channelId: string,
+    postId: string,
+    content: string,
+    replyToMessageId?: string,
+  ): Promise<ApiResult<ChatMessage>> {
+    if (!USING_MOCK.CHANNELS) {
+      return this._request<ChatMessage>(channelMessagesUrl(channelId), {
+        method: 'POST',
+        body: { content, type: 'text', reply_to_message_id: replyToMessageId ?? postId },
+      });
+    }
+
+    await delay();
+    const channel = findMockChannel(channelId);
+    const post = channel?.posts.find((item) => item.id === postId);
+    if (!channel || !post) return channelNotFound();
+    const now = new Date().toISOString();
+    const comment: ChatMessage = {
+      id: `${postId}-comment-${(post.comments?.length ?? 0) + 1}`,
+      user_id: user.getId(),
+      chat_id: channel.id,
+      reply_to: { id: replyToMessageId ?? postId },
+      content,
+      type: 'text',
+      is_edited: false,
+      is_read: true,
+      is_deleted: false,
+      deleted_for_me: false,
+      author: { user_id: user.getId(), nickname: user.getName(), first_name: user.getName() },
+      created_at: now,
+      updated_at: now,
+    };
+    post.comments ??= [];
+    post.comments.push(comment);
+    return new ApiSuccess(comment, 201);
+  }
+
+  static async deletePostComment(
+    channelId: string,
+    commentId: string,
+  ): Promise<ApiResult<ChatMessage>> {
+    if (!USING_MOCK.CHANNELS) {
+      const query = new URLSearchParams({ scope: 'everyone' });
+      return this._request<ChatMessage>(
+        `${channelMessagesUrl(channelId)}/${encodeURIComponent(commentId)}?${query}`,
+        { method: 'DELETE' },
+      );
+    }
+
+    await delay();
+    const channel = findMockChannel(channelId);
+    if (!channel) return channelNotFound();
+    const post = channel.posts.find((item) =>
+      item.comments?.some((comment) => comment.id === commentId),
+    );
+    const comment = post?.comments?.find((item) => item.id === commentId);
+    if (!post || !comment) return channelNotFound();
+    comment.is_deleted = true;
+    comment.content = null;
+    post.comments = post.comments?.filter((item) => item.id !== commentId);
+    return new ApiSuccess(comment, 200);
   }
 
   /** Записать просмотры публикаций без раскрытия зрителей клиенту. */
@@ -265,16 +350,15 @@ export class ChannelsApi extends ServerApi {
     return new ApiSuccess({ success: true }, 200);
   }
 
-  /** Выключение/включение звука канала. Ручки mute в бэкенде dev нет. */
-  static async setMuted(id: string, muted: boolean): Promise<ApiResult<ChannelDetailResponse>> {
-    if (!USING_MOCK.CHANNELS) return notImplemented();
+  static async setMuted(id: string, muted: boolean): Promise<ApiResult<ChatMuteResponse>> {
+    if (!USING_MOCK.CHANNELS) return ChatsApi.setMuted(id, muted);
 
     await delay();
     const channel = findMockChannel(id);
     if (!channel) return channelNotFound();
 
     channel.isMuted = muted;
-    return new ApiSuccess(toMockChannelDetail(channel), 200);
+    return new ApiSuccess({ chat_id: id, is_muted: muted }, 200);
   }
 
   /** Создание канала. */
@@ -288,6 +372,7 @@ export class ChannelsApi extends ServerApi {
           name: payload.name,
           description: payload.description,
           is_public: payload.is_public,
+          comments_enabled: payload.comments_enabled,
         },
       });
       if (result instanceof ApiError) return result;
@@ -335,6 +420,7 @@ export class ChannelsApi extends ServerApi {
           description: payload.description,
           set_description: true,
           is_public: payload.is_public,
+          comments_enabled: payload.comments_enabled,
         },
       });
       if (result instanceof ApiError) return result;
@@ -373,7 +459,8 @@ export class ChannelsApi extends ServerApi {
           [member.profile.first_name, member.profile.last_name].filter(Boolean).join(' ').trim() ||
           member.profile.nickname,
         initials: member.profile.nickname.slice(0, 2).toUpperCase(),
-        status: member.is_online ? 'online' : 'offline',
+        status: member.is_online ? 'в сети' : 'не в сети',
+        avatarUrl: member.profile.icon_url ?? null,
       }));
       return new ApiSuccess({ items }, result.status);
     }

@@ -1,4 +1,5 @@
 import './ProfileCard.scss';
+import { AvatarImage } from '@/components/core/AvatarImage';
 import type { ProfileCardParams } from './profile.types';
 import { escapeHtml } from '@/helpers/EscapeHtml';
 import { CameraIcon, UserIcon } from '@/components/core/Icons';
@@ -15,7 +16,7 @@ export function ProfileCard({
   isAvatarUploading = false,
 }: ProfileCardParams): string {
   const avatarContent = avatarUrl
-    ? `<img src="${escapeHtml(avatarUrl)}" alt="">`
+    ? AvatarImage(avatarUrl, initials || Array.from(name.trim())[0] || '?')
     : initials
       ? escapeHtml(initials)
       : UserIcon;

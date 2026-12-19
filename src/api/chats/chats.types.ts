@@ -27,6 +27,7 @@ export interface Chat {
   description?: string | null;
   icon_url?: string | null;
   is_online?: boolean;
+  is_muted?: boolean;
   unread_count?: number;
   members_count?: number;
   last_message?: MessagePreview | null;
@@ -57,6 +58,15 @@ export interface GetChatsParams {
 export interface ChatDetailResponse {
   chat: Chat;
   role: 'creator' | 'admin' | 'member';
+  is_public?: boolean;
+  is_subscribed?: boolean;
+  is_muted?: boolean;
+  comments_enabled?: boolean;
+}
+
+export interface ChatMuteResponse {
+  chat_id: string;
+  is_muted: boolean;
 }
 
 export interface ChatMember {
@@ -93,6 +103,14 @@ export interface ChatMessage {
   is_deleted: boolean;
   deleted_for_me: boolean;
   views_count?: number;
+  comments_count?: number;
+  author?: {
+    user_id: string;
+    nickname: string;
+    first_name: string;
+    last_name?: string | null;
+    icon_url?: string | null;
+  };
   created_at: string;
   updated_at: string;
 }
@@ -127,6 +145,7 @@ export interface UpdateGroupRequest {
   name: string;
   description: string | null;
   set_description: true;
+  comments_enabled?: boolean;
 }
 
 /**
@@ -176,5 +195,7 @@ export interface Message {
   isEdited?: boolean;
   viewsLabel?: string;
   isChannel?: boolean;
+  commentsCount?: number;
+  commentsEnabled?: boolean;
   trackView?: boolean;
 }

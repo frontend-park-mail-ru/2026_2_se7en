@@ -10,7 +10,7 @@
   background-color: $gray-50;
 }
 
-@media (max-width: 700px) {
+@include mobile {
   .layout {
     min-height: 100dvh;
     height: 100dvh;

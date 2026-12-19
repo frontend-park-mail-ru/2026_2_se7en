@@ -105,6 +105,12 @@ export class ChatMessageActions {
     return this.replyTargetId;
   }
 
+  closeMenu(): void {
+    if (!this.messageMenuId) return;
+    this.messageMenuId = null;
+    this.update();
+  }
+
   clearReplyTarget(): void {
     if (!this.replyTargetId) return;
     this.replyTargetId = null;

@@ -1,9 +1,12 @@
 import './ChatsPage.scss';
 import { ApiError } from '@/api/ApiResponse.ts';
 import { AvatarCropModal } from '@/components/profile/AvatarCropModal.ts';
+import type { ChannelCommentView } from '@/components/chat/ChannelCommentsModal.ts';
+import { ChannelCommentsModal } from '@/components/chat/ChannelCommentsModal.ts';
 import { ChannelsApi } from '@/api/channels/ChannelsApi.ts';
 import { ChatArea } from '@/components/chat/ChatArea.ts';
 import { ChatMessageActions } from '@/components/chat/ChatMessageActions.ts';
+import { ChatsApi } from '@/api/chats/ChatsApi.ts';
 import { ChatsPageModel } from './ChatsPage.model.ts';
 import { ChatsView } from './ChatsPage.types.ts';
 import { Contact } from '@/api/contacts/contacts.types.ts';
@@ -17,6 +20,7 @@ import { PublicProfileView } from '@/components/profile/PublicProfileModal.ts';
 import { ROUTES } from '@/constants/Routes.ts';
 import { SidebarSearchModel } from './SidebarSearch.model.ts';
 import { bindAvatarCrop } from '@/components/profile/AvatarCropModal.ts';
+import { bindCopyValue } from '@/helpers/CopyValue.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
 import { handleMessageSendKeydown } from '@/components/chat/MessageSendForm.ts';
 import { renderContactPicker } from '@/components/chat/ContactPicker.ts';
@@ -29,6 +33,7 @@ import type {
   ContactPreview,
   GroupFormView,
   GroupMemberView,
+  MessageReplyView,
 } from '@/components/chat/chat.types.ts';
 import { type ChatFilter, ChatList } from '@/components/chat/ChatList.ts';
 import type { ChatMember, ChatMessage, Message } from '@/api/chats/chats.types.ts';
@@ -80,6 +85,7 @@ export class ChatsPage extends Page {
 
   private readonly model = new ChatsPageModel();
   private readonly layout = new DefaultLayout();
+  private offSelect?: () => void;
   private readonly chatList = new ChatList();
   private readonly chatScroll = new PagedScroll('[data-chat-list]', (direction) => {
     void this.model.loadMoreChats(direction);
@@ -87,7 +93,10 @@ export class ChatsPage extends Page {
   private readonly chatArea = new ChatArea();
   private readonly messageActions = new ChatMessageActions(
     this.model,
-    () => (this.messageSearch?.query.trim() ? this.messageSearch.items : this.model.messages.value),
+    () => [
+      ...(this.messageSearch?.query.trim() ? this.messageSearch.items : this.model.messages.value),
+      ...this.channelComments,
+    ],
     () => this.update(),
   );
   private readonly messageScroll = new PagedScroll(
@@ -113,6 +122,7 @@ export class ChatsPage extends Page {
   private chatNavigationVersion = 0;
   private openingMessage = false;
   private replyHighlightTimer?: number;
+  private replyScroll?: AbortController;
   private highlightedMessage: HTMLElement | null = null;
   private messageSearchTimer?: number;
   private messageSearchVersion = 0;
@@ -126,7 +136,23 @@ export class ChatsPage extends Page {
     loading: boolean;
     error: boolean;
   } | null = null;
-  private messageDraft = '';
+  private readonly messageDrafts = new Map<string, string>();
+  private readonly chatPositions = new Map<
+    string,
+    { messageId: string; top: number; before?: string; after?: string; pinned: boolean }
+  >();
+
+  private get messageDraft(): string {
+    const id = this.model.activeChat.value?.id;
+    return id ? (this.messageDrafts.get(id) ?? '') : '';
+  }
+
+  private set messageDraft(value: string) {
+    const id = this.model.activeChat.value?.id;
+    if (!id) return;
+    if (value) this.messageDrafts.set(id, value);
+    else this.messageDrafts.delete(id);
+  }
   private actionPending = false;
   private createForm: GroupFormView = {};
   private editForm: GroupFormView = {};
@@ -162,6 +188,17 @@ export class ChatsPage extends Page {
     | null = null;
   private channelSubscribers: ChannelSubscriber[] = [];
   private channelSubscriberQuery = '';
+  private channelCommentsPostId: string | null = null;
+  private channelComments: ChatMessage[] = [];
+  private channelCommentsLoading = false;
+  private channelCommentsHasMore = false;
+  private channelCommentsError = '';
+  private channelCommentDraft = '';
+  private channelCommentSending = false;
+  private channelCommentsRequestVersion = 0;
+  private channelCommentReply: MessageReplyView | null = null;
+  private channelCommentsExtra: ChatMessage[] = [];
+  private previousBodyOverflow = '';
 
   constructor() {
     super();
@@ -189,6 +226,10 @@ export class ChatsPage extends Page {
       () => this.update(),
     );
     this.model.messageMutation.subscribe(this.handleMessageMutation);
+    this.model.channelCommentMutation.subscribe(this.handleChannelCommentMutation);
+    this.model.messageViewCounts.subscribe(() => {
+      this.chatArea.updateViewCounts(this.container, this.model.messageViewCounts.value);
+    });
   }
 
   private readonly handleMessageMutation = (): void => {
@@ -196,6 +237,24 @@ export class ChatsPage extends Page {
     if (!message || this.messageSearch?.chatId !== message.chat_id) return;
     this.updateSearchMessage(message);
     this.update();
+  };
+
+  private readonly handleChannelCommentMutation = (): void => {
+    const comment = this.model.channelCommentMutation.value;
+    if (!comment || !this.channelCommentsPostId) return;
+    const replyToId = comment.reply_to?.id;
+    const isDirectComment = replyToId === this.channelCommentsPostId;
+    const isReplyToComment = this.channelComments.some((item) => item.id === replyToId);
+    if (!isDirectComment && !isReplyToComment) return;
+    // Ответ на комментарий может не вернуться из списка сервера — держим его локально.
+    if (
+      isReplyToComment &&
+      !this.channelComments.some((item) => item.id === comment.id) &&
+      !this.channelCommentsExtra.some((item) => item.id === comment.id)
+    ) {
+      this.channelCommentsExtra.push(comment);
+    }
+    void this.loadChannelPostComments();
   };
 
   render(): string {
@@ -251,6 +310,8 @@ export class ChatsPage extends Page {
         isOutgoing,
         isRead: message.is_read,
         isChannel: chat?.type === 'channel',
+        commentsCount: message.comments_count,
+        commentsEnabled: chat?.commentsEnabled ?? false,
         trackView: chat?.type === 'channel',
         time: formatMessageTime(new Date(message.created_at)),
         author: messageAuthor,
@@ -282,7 +343,9 @@ export class ChatsPage extends Page {
         isEdited: message.is_edited,
         viewsLabel:
           chat?.type === 'channel' && message.views_count !== undefined
-            ? formatViewsCount(message.views_count)
+            ? formatViewsCount(
+                this.model.messageViewCounts.value.get(message.id) ?? message.views_count,
+              )
             : undefined,
       };
     });
@@ -463,9 +526,203 @@ export class ChatsPage extends Page {
   private renderLayout(content: string, modifier = ''): string {
     const avatarCropHtml = this.avatarCrop ? AvatarCropModal({ src: this.avatarCrop.src }) : '';
     return this.layout.render(
-      `${content}${PublicProfileModal(this.publicProfile)}${avatarCropHtml}`,
+      `${content}${PublicProfileModal(this.publicProfile)}${avatarCropHtml}${this.renderChannelCommentsModal()}`,
       modifier,
     );
+  }
+
+  private renderChannelCommentsModal(): string {
+    const postId = this.channelCommentsPostId;
+    const chat = this.model.activeChat.value;
+    if (!postId || chat?.type !== 'channel') return '';
+    const post = this.model.messages.value.find((message) => message.id === postId);
+    if (!post) return '';
+    const knownComments = [...this.channelComments, ...this.channelCommentsExtra];
+    const comments = knownComments
+      .filter(
+        (comment, index) =>
+          knownComments.findIndex((candidate) => candidate.id === comment.id) === index,
+      )
+      .map((comment) => this.toChannelCommentView(comment, postId));
+    return ChannelCommentsModal({
+      channelName: chat.name ?? 'Канал',
+      postText: post.content ?? '',
+      postTime: formatMessageTime(new Date(post.created_at)),
+      comments,
+      commentsCount: post.comments_count ?? comments.length,
+      commentsEnabled: chat.commentsEnabled ?? true,
+      canComment: Boolean(this.model.role.value && chat.isSubscribed),
+      loading: this.channelCommentsLoading,
+      hasMore: this.channelCommentsHasMore,
+      error: this.channelCommentsError,
+      draft: this.channelCommentDraft,
+      sending: this.channelCommentSending,
+      replyingTo: this.channelCommentReply ?? undefined,
+      ...this.messageActions.getOptions(user.getId()),
+    });
+  }
+
+  /** Собирает вид одного комментария с цитатой ответа. */
+  private toChannelCommentView(comment: ChatMessage, postId: string | null): ChannelCommentView {
+    const currentUserId = user.getId();
+    const authorName = this.channelCommentAuthorName(comment);
+    const replyTarget = comment.reply_to;
+    let replyTo: MessageReplyView | undefined;
+    if (replyTarget && replyTarget.id !== postId) {
+      const source = [...this.channelComments, ...this.channelCommentsExtra].find(
+        (candidate) => candidate.id === replyTarget.id,
+      );
+      replyTo = {
+        id: replyTarget.id,
+        authorName: source
+          ? this.channelCommentAuthorName(source)
+          : (replyTarget.nickname ?? 'Участник канала'),
+        text: replyTarget.is_deleted
+          ? 'Комментарий удалён'
+          : (replyTarget.content ?? source?.content ?? ''),
+      };
+    }
+    return {
+      id: comment.id,
+      authorId: comment.user_id,
+      authorName,
+      initials: getChatInitials(authorName),
+      avatarUrl: comment.author?.icon_url ?? undefined,
+      text: comment.content ?? '',
+      time: formatMessageTime(new Date(comment.created_at)),
+      isOwn: comment.user_id === currentUserId,
+      isEdited: comment.is_edited,
+      isDeleted: comment.is_deleted,
+      replyTo,
+    };
+  }
+
+  private channelCommentAuthorName(comment: ChatMessage): string {
+    const author = comment.author;
+    const fullName = [author?.first_name, author?.last_name].filter(Boolean).join(' ').trim();
+    const member = this.model.members.value.find((item) => item.user_id === comment.user_id);
+    return (
+      author?.nickname ||
+      member?.profile.nickname ||
+      fullName ||
+      (comment.user_id === user.getId() ? user.getName() : 'Участник канала')
+    );
+  }
+
+  private setChannelCommentReply(commentId: string): void {
+    const comment = [...this.channelComments, ...this.channelCommentsExtra].find(
+      (candidate) => candidate.id === commentId,
+    );
+    if (!comment || comment.is_deleted) return;
+    this.channelCommentReply = {
+      id: comment.id,
+      authorName: this.channelCommentAuthorName(comment),
+      text: comment.content ?? '',
+    };
+    this.update();
+    this.container?.querySelector<HTMLTextAreaElement>('[data-channel-comment-input]')?.focus();
+  }
+
+  private openChannelComments(postId: string): void {
+    const chat = this.model.activeChat.value;
+    if (chat?.type !== 'channel' || !this.model.messages.value.some((post) => post.id === postId))
+      return;
+    this.channelCommentsRequestVersion += 1;
+    this.messageActions.reset();
+    this.channelCommentsPostId = postId;
+    this.channelComments = [];
+    this.channelCommentsExtra = [];
+    this.channelCommentsLoading = true;
+    this.channelCommentsHasMore = false;
+    this.channelCommentsError = '';
+    this.channelCommentDraft = '';
+    this.channelCommentReply = null;
+    this.previousBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    this.update();
+    this.container?.querySelector<HTMLButtonElement>('[data-channel-comments-close]')?.focus();
+    void this.loadChannelPostComments();
+  }
+
+  private closeChannelComments(): void {
+    if (!this.channelCommentsPostId) return;
+    this.channelCommentsRequestVersion += 1;
+    this.messageActions.reset();
+    this.channelCommentsPostId = null;
+    this.channelComments = [];
+    this.channelCommentsExtra = [];
+    this.channelCommentsLoading = false;
+    this.channelCommentsHasMore = false;
+    this.channelCommentsError = '';
+    this.channelCommentDraft = '';
+    this.channelCommentSending = false;
+    this.channelCommentReply = null;
+    document.body.style.overflow = this.previousBodyOverflow;
+    this.update();
+  }
+
+  private async loadChannelPostComments(before?: string): Promise<void> {
+    const channelId = this.model.activeChat.value?.id;
+    const postId = this.channelCommentsPostId;
+    if (!channelId || !postId) return;
+    const requestVersion = ++this.channelCommentsRequestVersion;
+    this.channelCommentsLoading = true;
+    this.channelCommentsError = '';
+    this.update();
+    const result = await ChannelsApi.getPostComments(channelId, postId, before);
+    if (
+      requestVersion !== this.channelCommentsRequestVersion ||
+      this.channelCommentsPostId !== postId
+    )
+      return;
+    this.channelCommentsLoading = false;
+    if (result instanceof ApiError) {
+      this.channelCommentsError = result.message;
+      this.update();
+      return;
+    }
+    const page = [...result.data.items].filter((comment) => !comment.deleted_for_me).reverse();
+    if (before) {
+      const existingIds = new Set(this.channelComments.map((comment) => comment.id));
+      this.channelComments = [
+        ...page.filter((comment) => !existingIds.has(comment.id)),
+        ...this.channelComments,
+      ];
+    } else {
+      this.channelComments = page;
+    }
+    this.channelCommentsHasMore = Boolean(result.data.has_more);
+    this.update();
+    if (!before) {
+      const list = this.container?.querySelector<HTMLElement>('[data-channel-comments-list]');
+      if (list) list.scrollTop = list.scrollHeight;
+    }
+  }
+
+  private submitChannelComment(): void {
+    const chat = this.model.activeChat.value;
+    const postId = this.channelCommentsPostId;
+    const text = this.channelCommentDraft.trim();
+    if (chat?.type !== 'channel' || !chat.id || !postId || !text || this.channelCommentSending)
+      return;
+    if (!chat.commentsEnabled) return;
+    const replyToCommentId = this.channelCommentReply?.id;
+    this.channelCommentSending = true;
+    this.channelCommentsError = '';
+    this.update();
+    void ChannelsApi.commentOnPost(chat.id, postId, text, replyToCommentId).then((result) => {
+      this.channelCommentSending = false;
+      if (result instanceof ApiError) {
+        this.channelCommentsError = result.message;
+        this.update();
+        return;
+      }
+      this.channelCommentDraft = '';
+      this.channelCommentReply = null;
+      this.model.recordChannelComment(result.data);
+      this.update();
+      this.container?.querySelector<HTMLTextAreaElement>('[data-channel-comment-input]')?.focus();
+    });
   }
 
   /** Обновляет канал в стейте после ответа ChannelsApi (подписка, звук и т.д.). */
@@ -604,6 +861,11 @@ export class ChatsPage extends Page {
     const previousHistory = this.container.querySelector<HTMLElement>('[data-message-history]');
     const historyScroll = previousHistory?.scrollTop;
     const historyKey = previousHistory?.dataset.scrollKey;
+    const filters = this.container.querySelector('.chat-panel__filters');
+    const filterScroll = filters?.scrollLeft;
+    const focusedFilter = filters?.contains(activeElement)
+      ? activeElement?.closest<HTMLButtonElement>('[data-chat-filter]')?.dataset.chatFilter
+      : undefined;
     this.chatScroll.capture(this.container);
     this.messageScroll.capture(this.container);
     this.replaceContent(this.render());
@@ -616,6 +878,16 @@ export class ChatsPage extends Page {
       nextForm.closest('section')?.className === formClass
     ) {
       nextForm.scrollTop = formScroll;
+    }
+
+    const nextFilters = this.container.querySelector('.chat-panel__filters');
+    if (nextFilters && nextFilters !== filters && filterScroll !== undefined) {
+      nextFilters.scrollLeft = filterScroll;
+      if (focusedFilter) {
+        nextFilters
+          .querySelector<HTMLButtonElement>(`[data-chat-filter="${focusedFilter}"]`)
+          ?.focus({ preventScroll: true });
+      }
     }
 
     if (inputSelector) {
@@ -640,10 +912,11 @@ export class ChatsPage extends Page {
       (id) => {
         if (!this.openingMessage) this.model.markVisibleMessageRead(id);
       },
-      () => this.model.loadLatestMessages(),
-      (ids) => {
-        void this.model.markChannelMessagesViewed(ids);
-      },
+      () =>
+        this.model.activeChat.value?.type === 'channel'
+          ? Promise.resolve(true)
+          : this.model.loadLatestMessages(),
+      (ids) => this.model.markChannelMessagesViewed(ids),
     );
 
     const history = this.container.querySelector<HTMLElement>('[data-message-history]');
@@ -750,6 +1023,7 @@ export class ChatsPage extends Page {
     if (this.actionPending) return;
     this.actionPending = true;
     const fromContactPicker = this.view === 'contact-picker';
+    this.saveChatPosition();
     const result = await this.model.createDialog(userId);
     this.actionPending = false;
     if (!this.container) return;
@@ -760,7 +1034,6 @@ export class ChatsPage extends Page {
     } else {
       this.view = 'chat';
       this.contactsError = '';
-      this.messageDraft = '';
       this.dialogMenuOpen = false;
       this.deleteConfirmOpen = false;
       this.messageActions.reset();
@@ -788,14 +1061,46 @@ export class ChatsPage extends Page {
     });
   };
 
+  private saveChatPosition(): void {
+    const history = this.container?.querySelector<HTMLElement>('[data-message-history]');
+    const chatId = history?.dataset.scrollKey;
+    if (!history || !chatId || !history.clientHeight || this.messageSearch?.query.trim()) return;
+    const bounds = history.getBoundingClientRect();
+    const rows = [...history.querySelectorAll<HTMLElement>('[data-message-id]')];
+    const index = rows.findIndex((row) => row.getBoundingClientRect().bottom > bounds.top);
+    const row = rows[index];
+    if (!row?.dataset.messageId) return;
+    this.chatPositions.set(chatId, {
+      messageId: row.dataset.messageId,
+      top: row.getBoundingClientRect().top - bounds.top,
+      before: rows.find((item) => item.getBoundingClientRect().top > bounds.bottom)?.dataset
+        .messageId,
+      after: rows[index - 1]?.dataset.messageId,
+      pinned:
+        history.dataset.hasNewer !== 'true' &&
+        history.scrollHeight - history.clientHeight - history.scrollTop < 32,
+    });
+  }
+
   private openChat(chatId: string, messageId?: string, channelResult = false): void {
+    const active = this.model.activeChat.value;
+    if (
+      !messageId &&
+      this.view === 'chat' &&
+      active?.id === chatId &&
+      active.isSubscribed !== false
+    )
+      return;
+    this.saveChatPosition();
+    this.replyScroll?.abort();
     if (ROUTES.CHANNEL_PATTERN.test(window.location.pathname)) router.replaceState(ROUTES.HOME);
     const version = ++this.chatNavigationVersion;
-    this.openingMessage = Boolean(messageId);
+    const position = !messageId ? this.chatPositions.get(chatId) : undefined;
+    const targetId = messageId ?? (position && !position.pinned ? position.messageId : undefined);
+    this.openingMessage = Boolean(targetId);
     window.clearTimeout(this.messageSearchTimer);
     this.messageSearch = null;
     this.view = 'chat';
-    this.messageDraft = '';
     this.deleteConfirmOpen = false;
     this.leaveConfirmOpen = false;
     this.openMemberMenuId = null;
@@ -804,36 +1109,53 @@ export class ChatsPage extends Page {
     this.dialogMenuOpen = false;
     this.messageActions.reset();
 
-    if (!messageId) {
-      if (channelResult) {
-        void this.model.selectChat(chatId, undefined, 'search').then((found) => {
-          if (!found && version === this.chatNavigationVersion) {
+    void this.model
+      .selectChat(
+        chatId,
+        targetId,
+        channelResult ? 'search' : undefined,
+        position && !position.pinned
+          ? position.after
+            ? { after: position.after }
+            : { before: position.before }
+          : undefined,
+      )
+      .then(async (found) => {
+        if (!this.container || version !== this.chatNavigationVersion) return;
+        if (position?.pinned && this.model.activeChat.value?.type !== 'channel') {
+          await this.model.loadLatestMessages();
+          if (!this.container || version !== this.chatNavigationVersion) return;
+        }
+        this.openingMessage = false;
+        const history = this.container.querySelector<HTMLElement>('[data-message-history]');
+        if (position?.pinned && history) {
+          this.chatArea.scrollToLatest(this.container, chatId);
+        } else if (position && history) {
+          const row = history.querySelector<HTMLElement>(
+            `[data-message-id="${CSS.escape(position.messageId)}"]`,
+          );
+          if (row) {
+            history.scrollTop +=
+              row.getBoundingClientRect().top - history.getBoundingClientRect().top - position.top;
+          }
+        }
+        if (!messageId) {
+          if (!found && channelResult) {
             eventBus.emit('snackbar:show', { text: 'Не удалось открыть канал', type: 'error' });
           }
-        });
-        return;
-      }
-      eventBus.emit('chats:select', { id: chatId });
-      return;
-    }
-
-    void this.model.selectChat(chatId, messageId).then((found) => {
-      if (!this.container || version !== this.chatNavigationVersion) {
-        return;
-      }
-
-      this.openingMessage = false;
-      const message = this.container.querySelector<HTMLElement>(
-        `[data-message-id="${CSS.escape(messageId)}"]`,
-      );
-      if (found && message) {
-        message.focus({ preventScroll: true });
-        message.scrollIntoView({ block: 'center' });
-        this.highlightMessage(message);
-      } else if (this.view === 'chat') {
-        eventBus.emit('snackbar:show', { text: 'Не удалось открыть сообщение', type: 'error' });
-      }
-    });
+          return;
+        }
+        const message = history?.querySelector<HTMLElement>(
+          `[data-message-id="${CSS.escape(messageId)}"]`,
+        );
+        if (found && message) {
+          message.focus({ preventScroll: true });
+          message.scrollIntoView({ block: 'center' });
+          this.highlightMessage(message);
+        } else if (this.view === 'chat') {
+          eventBus.emit('snackbar:show', { text: 'Не удалось открыть сообщение', type: 'error' });
+        }
+      });
   }
 
   private async jumpToMessage(messageId: string): Promise<void> {
@@ -844,8 +1166,7 @@ export class ChatsPage extends Page {
       `[data-message-id="${CSS.escape(messageId)}"]`,
     );
     if (visibleMessage) {
-      visibleMessage.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      this.highlightMessage(visibleMessage);
+      this.scrollToReply(visibleMessage);
       return;
     }
 
@@ -859,12 +1180,41 @@ export class ChatsPage extends Page {
       `[data-message-id="${CSS.escape(messageId)}"]`,
     );
     if (found && message) {
-      message.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      this.highlightMessage(message);
+      this.scrollToReply(message);
       return;
     }
 
     eventBus.emit('snackbar:show', { text: 'Не удалось открыть сообщение', type: 'error' });
+  }
+
+  private scrollToReply(message: HTMLElement): void {
+    this.replyScroll?.abort();
+    const history = message.closest<HTMLElement>('[data-message-history]');
+    if (!history) return;
+    const rect = message.getBoundingClientRect();
+    const viewport = history.getBoundingClientRect();
+    const top =
+      history.scrollTop + rect.top - viewport.top - (history.clientHeight - rect.height) / 2;
+    const destination = Math.max(0, Math.min(top, history.scrollHeight - history.clientHeight));
+    if (
+      Math.abs(destination - history.scrollTop) < 1 ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      history.scrollTo({ top: destination, behavior: 'instant' });
+      this.highlightMessage(message);
+      return;
+    }
+
+    const scroll = new AbortController();
+    this.replyScroll = scroll;
+    const finish = () => {
+      scroll.abort();
+      if (message.isConnected) this.highlightMessage(message);
+    };
+    const timeout = window.setTimeout(finish, 750);
+    scroll.signal.addEventListener('abort', () => window.clearTimeout(timeout), { once: true });
+    history.addEventListener('scrollend', finish, { once: true, signal: scroll.signal });
+    history.scrollTo({ top: destination, behavior: 'smooth' });
   }
 
   private highlightMessage(message: HTMLElement): void {
@@ -882,6 +1232,7 @@ export class ChatsPage extends Page {
 
   bindEvents(): void {
     this.layout.bindEvents();
+    if (this.publicProfile && this.container) bindCopyValue(this.container);
     if (this.avatarCrop) {
       bindAvatarCrop(this.container, this.avatarCrop, {
         onConfirm: (file) => this.applyAvatarCropResult(file),
@@ -920,6 +1271,49 @@ export class ChatsPage extends Page {
 
     if (this.messageActions.handleClick(target)) return;
 
+    if (target.closest('[data-channel-comments-close]')) {
+      this.closeChannelComments();
+      return;
+    }
+    const commentsBackdrop = target.closest<HTMLElement>('[data-channel-comments-backdrop]');
+    if (commentsBackdrop && target === commentsBackdrop) {
+      this.closeChannelComments();
+      return;
+    }
+    const commentPostId = target.closest<HTMLElement>('[data-channel-comment-open]')?.dataset
+      .channelCommentOpen;
+    if (commentPostId) {
+      this.openChannelComments(commentPostId);
+      return;
+    }
+    if (target.closest('[data-channel-comments-older]')) {
+      const before = this.channelComments[0]?.id;
+      if (before && !this.channelCommentsLoading) void this.loadChannelPostComments(before);
+      return;
+    }
+    const commentReplyId =
+      target.closest<HTMLElement>('[data-comment-reply]')?.dataset.commentReply;
+    if (commentReplyId) {
+      this.messageActions.closeMenu();
+      this.setChannelCommentReply(commentReplyId);
+      return;
+    }
+    if (target.closest('[data-cancel-comment-reply]')) {
+      this.channelCommentReply = null;
+      this.update();
+      this.container?.querySelector<HTMLTextAreaElement>('[data-channel-comment-input]')?.focus();
+      return;
+    }
+    const commentJumpId = target.closest<HTMLElement>('[data-channel-comment-jump]')?.dataset
+      .channelCommentJump;
+    if (commentJumpId && this.channelCommentsPostId) {
+      const row = this.container?.querySelector<HTMLElement>(
+        `[data-channel-comment-id="${CSS.escape(commentJumpId)}"]`,
+      );
+      row?.scrollIntoView({ block: 'nearest' });
+      row?.focus({ preventScroll: true });
+      return;
+    }
     if (target.closest('[data-public-profile-close]')) {
       this.closePublicProfile();
       return;
@@ -1054,8 +1448,7 @@ export class ChatsPage extends Page {
     }
 
     if (target.closest('#new-chat-button, [data-new-chat-toggle]')) {
-      this.createMenuOpen = !this.createMenuOpen;
-      this.update();
+      this.setCreateMenuOpen(!this.createMenuOpen);
       return;
     }
 
@@ -1387,10 +1780,7 @@ export class ChatsPage extends Page {
     }
 
     if (target.closest('[data-chat-back]')) {
-      this.chatNavigationVersion += 1;
-      this.model.stopTyping();
-      this.view = 'list';
-      this.update();
+      this.closeChat();
       return;
     }
 
@@ -1470,15 +1860,28 @@ export class ChatsPage extends Page {
       return;
     }
 
-    if (target.closest('[data-channel-mute-toggle]')) {
+    if (target.closest('[data-chat-mute-toggle]')) {
       const chat = this.model.activeChat.value;
-      if (chat?.type !== 'channel') return;
-      void ChannelsApi.setMuted(chat.id ?? '', !chat.isMuted).then((detail) => {
-        if (detail instanceof ApiError) {
-          eventBus.emit('snackbar:show', { text: detail.message, type: 'error' });
+      if (!chat?.id || chat.isMuted === undefined || this.actionPending) return;
+
+      this.actionPending = true;
+      this.dialogMenuOpen = false;
+      this.update();
+      this.container
+        ?.querySelector<HTMLButtonElement>('[data-dialog-menu-toggle]')
+        ?.focus({ preventScroll: true });
+
+      const request =
+        chat.type === 'channel'
+          ? ChannelsApi.setMuted(chat.id, !chat.isMuted)
+          : ChatsApi.setMuted(chat.id, !chat.isMuted);
+      void request.then((result) => {
+        this.actionPending = false;
+        if (result instanceof ApiError) {
+          eventBus.emit('snackbar:show', { text: result.message, type: 'error' });
           return;
         }
-        this.mergeChannelDetail(detail.data);
+        this.model.applyChatMute(result.data.chat_id, result.data.is_muted);
       });
       return;
     }
@@ -1563,17 +1966,78 @@ export class ChatsPage extends Page {
     this.container?.querySelector<HTMLButtonElement>(selector)?.focus();
   }
 
-  private readonly handleContainerKeydown = (event: KeyboardEvent): void => {
-    if (this.messageActions.handleKeydown(event) || handleMessageSendKeydown(event)) return;
-    if (event.key === 'Escape' && this.publicProfile) {
+  private setCreateMenuOpen(open: boolean): void {
+    this.createMenuOpen = open;
+    this.update();
+    this.container
+      ?.querySelector<HTMLButtonElement>(
+        open ? '#chat-create-menu [role="menuitem"]' : '#new-chat-button',
+      )
+      ?.focus({ preventScroll: true });
+  }
+
+  private closeChat(): boolean {
+    this.saveChatPosition();
+    this.replyScroll?.abort();
+    const id = this.model.activeChat.value?.id;
+    this.chatNavigationVersion += 1;
+    this.openingMessage = false;
+    if (!this.model.closeChat()) return false;
+    if (ROUTES.CHANNEL_PATTERN.test(window.location.pathname)) router.replaceState(ROUTES.HOME);
+    this.view = 'list';
+    this.messageDraft = '';
+    this.dialogMenuOpen = false;
+    this.update();
+    if (id) {
+      this.container
+        ?.querySelector<HTMLButtonElement>(`[data-chat-id="${CSS.escape(id)}"]`)
+        ?.focus({ preventScroll: true });
+    }
+    return true;
+  }
+
+  private readonly handleEscape = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+    if (this.avatarCrop) {
+      this.closeAvatarCrop();
+    } else if (this.publicProfile) {
       this.closePublicProfile();
-    } else if (this.deleteConfirmOpen && event.key === 'Escape') {
-      event.preventDefault();
+      this.container
+        ?.querySelector<HTMLButtonElement>('.chat-area__identity[data-open-user-profile]')
+        ?.focus({ preventScroll: true });
+    } else if (this.messageActions.handleKeydown(event)) {
+      return;
+    } else if (this.channelCommentsPostId) {
+      this.closeChannelComments();
+    } else if (this.deleteConfirmOpen) {
       this.closeDeleteConfirm();
-    } else if (this.messageSearch && event.key === 'Escape') {
-      event.preventDefault();
+    } else if (this.leaveConfirmOpen || this.removeMemberId) {
+      this.container
+        ?.querySelector<HTMLButtonElement>('[data-group-leave-cancel], [data-member-remove-cancel]')
+        ?.click();
+    } else if (this.messageSearch) {
       this.closeMessageSearch();
-    } else if (
+    } else if (this.createMenuOpen) {
+      this.setCreateMenuOpen(false);
+    } else if (this.dialogMenuOpen || this.openMemberMenuId) {
+      this.dialogMenuOpen = false;
+      this.openMemberMenuId = null;
+      this.update();
+    } else if (this.view !== 'chat' && this.view !== 'list') {
+      this.container
+        ?.querySelector<HTMLButtonElement>(
+          '[data-group-back], [data-channel-back], [data-contact-back]',
+        )
+        ?.click();
+    } else if (!this.closeChat()) {
+      return;
+    }
+    event.preventDefault();
+  };
+
+  private readonly handleContainerKeydown = (event: KeyboardEvent): void => {
+    if (handleMessageSendKeydown(event)) return;
+    if (
       event.key === 'Enter' &&
       (event.target as HTMLElement)?.matches('[name="message-search"]') &&
       !event.isComposing
@@ -1583,9 +2047,27 @@ export class ChatsPage extends Page {
     }
   };
 
+  private readonly handleFilterWheel = (event: WheelEvent): void => {
+    const filters = (event.target as Element | null)?.closest<HTMLElement>('.chat-panel__filters');
+    if (!filters || event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+    const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? filters.clientWidth : 1;
+    const start = filters.scrollLeft;
+    filters.scrollLeft += event.deltaY * scale;
+    if (filters.scrollLeft !== start) event.preventDefault();
+  };
+
   private readonly handleContainerInput = (event: Event): void => {
     const input = event.target as HTMLInputElement | HTMLTextAreaElement | null;
     if (!input) {
+      return;
+    }
+
+    if (input.name === 'channel-comment') {
+      this.channelCommentDraft = input.value;
+      const send = this.container?.querySelector<HTMLButtonElement>(
+        '.channel-comments__composer button',
+      );
+      if (send) send.disabled = !input.value.trim() || this.channelCommentSending;
       return;
     }
 
@@ -1779,6 +2261,12 @@ export class ChatsPage extends Page {
       return;
     }
 
+    if (form.matches('[data-channel-comment-form]')) {
+      event.preventDefault();
+      this.submitChannelComment();
+      return;
+    }
+
     if (form.matches('[data-message-form]')) {
       event.preventDefault();
 
@@ -1795,7 +2283,8 @@ export class ChatsPage extends Page {
             eventBus.emit('snackbar:show', { text: result.message, type: 'error' });
             return;
           }
-          this.messageDraft = '';
+          if (this.messageDrafts.get(channelId) === text) this.messageDrafts.delete(channelId);
+          if (this.model.activeChat.value?.id !== channelId) return;
           this.model.addChannelPost(result.data);
           this.update();
           if (this.container) {
@@ -1808,8 +2297,10 @@ export class ChatsPage extends Page {
       void this.model
         .sendMessage(text, this.messageActions.getReplyTargetId() ?? undefined)
         .then(async (message) => {
-          if (!message || this.model.activeChat.value?.id !== message.chat_id) return;
-          this.messageDraft = '';
+          if (!message) return;
+          if (this.messageDrafts.get(message.chat_id) === text)
+            this.messageDrafts.delete(message.chat_id);
+          if (this.model.activeChat.value?.id !== message.chat_id) return;
           this.messageActions.clearReplyTarget();
           this.update();
           if ((await this.model.loadLatestMessages()) && this.container) {
@@ -1884,43 +2375,49 @@ export class ChatsPage extends Page {
 
     if (form.matches('[data-channel-edit-form]')) {
       event.preventDefault();
-      if (this.channelForm.submitting) return;
-
+      const edit = this.channelForm;
       const chat = this.model.activeChat.value;
-      if (chat?.type !== 'channel') return;
-
-      const name = this.channelForm.name?.trim() ?? '';
+      if (edit.submitting || chat?.type !== 'channel' || !chat.id) return;
+      const id = chat.id;
+      const navigation = this.chatNavigationVersion;
+      const name = edit.name?.trim() ?? '';
       if (!name) {
-        this.channelForm.nameError = 'Введите название канала';
+        edit.nameError = 'Введите название канала';
         this.update();
         return;
       }
-      this.channelForm.nameError = '';
-      this.channelForm.submitting = true;
+      edit.nameError = '';
+      edit.submitting = true;
       this.update();
 
-      void ChannelsApi.updateChannel(chat.id ?? '', {
+      void ChannelsApi.updateChannel(id, {
         name,
-        description: this.channelForm.description?.trim() || null,
+        description: edit.description?.trim() || null,
         icon_url: this.channelAvatarObjectUrl ?? chat.icon_url ?? null,
-        is_public: this.channelForm.isPublic ?? false,
-        publish_policy: this.channelForm.publishPolicy ?? 'creator',
-        comments_enabled: this.channelForm.commentsEnabled ?? true,
+        is_public: edit.isPublic ?? false,
+        publish_policy: edit.publishPolicy ?? 'creator',
+        comments_enabled: edit.commentsEnabled ?? true,
       }).then((result) => {
-        this.channelForm.submitting = false;
+        edit.submitting = false;
+        if (
+          this.view !== 'channel-edit' ||
+          this.channelForm !== edit ||
+          this.chatNavigationVersion !== navigation ||
+          this.model.activeChat.value?.id !== id
+        )
+          return;
         if (result instanceof ApiError) {
-          this.channelForm.submitError = result.message;
+          edit.submitError = result.message;
           this.update();
           return;
         }
 
         this.view = 'channel-info';
-        this.channelForm = { ...this.channelForm, submitting: false };
         this.mergeChannelDetail(result.data);
         eventBus.emit('snackbar:show', { text: 'Изменения сохранены', type: 'success' });
         const avatarFile = this.channelAvatarFile;
-        if (avatarFile && (chat.id ?? '')) {
-          void ChannelsApi.uploadChannelAvatar(chat.id ?? '', avatarFile).then((avatarResult) => {
+        if (avatarFile) {
+          void ChannelsApi.uploadChannelAvatar(id, avatarFile).then((avatarResult) => {
             if (!(avatarResult instanceof ApiError)) {
               this.mergeChannelDetail(avatarResult.data);
             }
@@ -1991,41 +2488,52 @@ export class ChatsPage extends Page {
 
     if (form.matches('[data-group-edit-form]')) {
       event.preventDefault();
-      if (this.editForm.submitting) {
-        return;
-      }
+      const edit = this.editForm;
+      const chatId = this.model.activeChat.value?.id;
+      if (edit.submitting || !chatId) return;
+      const navigation = this.chatNavigationVersion;
+      const avatar = this.editAvatarFile;
+      const isCurrentEdit = () =>
+        this.view === 'group-edit' &&
+        this.editForm === edit &&
+        this.chatNavigationVersion === navigation &&
+        this.model.activeChat.value?.id === chatId;
 
-      const valid = validateGroupForm(
-        this.editForm,
-        this.model.members.value.length,
-        this.editAvatarFile,
-      );
+      const valid = validateGroupForm(edit, this.model.members.value.length, avatar);
 
       if (!valid) {
         this.update();
         return;
       }
 
-      this.editForm.submitting = true;
-      this.editForm.submitError = '';
+      edit.submitting = true;
+      edit.submitError = '';
       this.update();
 
       void this.model
-        .updateGroup(this.editForm.name!.trim(), (this.editForm.description ?? '').trim())
+        .updateGroup(edit.name!.trim(), (edit.description ?? '').trim())
         .then(async (result) => {
-          if (!(result instanceof ApiError) && this.editAvatarFile) {
-            const upload = await this.model.uploadGroupAvatar(this.editAvatarFile);
+          if (!isCurrentEdit()) {
+            edit.submitting = false;
+            return;
+          }
+          if (result?.success && avatar) {
+            const upload = await this.model.uploadGroupAvatar(avatar);
+            if (!isCurrentEdit()) {
+              edit.submitting = false;
+              return;
+            }
             if (upload instanceof ApiError) {
-              this.editForm.submitError = upload.message;
-              this.editForm.submitting = false;
+              edit.submitError = upload.message;
+              edit.submitting = false;
               this.update();
               return;
             }
           }
-          this.editForm.submitting = false;
+          edit.submitting = false;
 
           if (result instanceof ApiError) {
-            this.editForm.submitError = result.message;
+            edit.submitError = result.message;
           } else {
             this.view = 'group-info';
             this.editForm = {};
@@ -2107,16 +2615,21 @@ export class ChatsPage extends Page {
     this.container?.addEventListener('click', this.handleContainerClick);
     this.container?.addEventListener('contextmenu', this.handleContainerContextMenu);
     this.container?.addEventListener('keydown', this.handleContainerKeydown);
+    document.addEventListener('keydown', this.handleEscape);
+    this.container?.addEventListener('wheel', this.handleFilterWheel, { passive: false });
     this.container?.addEventListener('input', this.handleContainerInput);
     this.container?.addEventListener('change', this.handleContainerChange);
     this.container?.addEventListener('submit', this.handleContainerSubmit);
+    this.offSelect = eventBus.on('chats:select', ({ id }) => this.openChat(id));
     this.model.start();
     window.addEventListener('popstate', this.openChannelFromLocation);
     this.openChannelFromLocation();
   }
 
   unmount(): void {
+    this.replyScroll?.abort();
     window.removeEventListener('popstate', this.openChannelFromLocation);
+    this.offSelect?.();
     window.clearTimeout(this.searchTimer);
     this.sidebarSearch = null;
     this.chatNavigationVersion += 1;
@@ -2128,10 +2641,14 @@ export class ChatsPage extends Page {
     this.container?.removeEventListener('click', this.handleContainerClick);
     this.container?.removeEventListener('contextmenu', this.handleContainerContextMenu);
     this.container?.removeEventListener('keydown', this.handleContainerKeydown);
+    document.removeEventListener('keydown', this.handleEscape);
+    this.container?.removeEventListener('wheel', this.handleFilterWheel);
     this.container?.removeEventListener('input', this.handleContainerInput);
     this.container?.removeEventListener('change', this.handleContainerChange);
     this.container?.removeEventListener('submit', this.handleContainerSubmit);
     this.model.messageMutation.unsubscribe(this.handleMessageMutation);
+    this.model.channelCommentMutation.unsubscribe(this.handleChannelCommentMutation);
+    document.body.style.overflow = this.previousBodyOverflow;
     if (this.createAvatarObjectUrl) {
       URL.revokeObjectURL(this.createAvatarObjectUrl);
     }

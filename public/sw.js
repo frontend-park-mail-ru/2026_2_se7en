@@ -9,7 +9,7 @@
  * удалится при активации новой версии.
  */
 const CACHE_PREFIX = 'svyaz-and-tochka-cache-';
-const CACHE_NAME = `${CACHE_PREFIX}v2`;
+const CACHE_NAME = `${CACHE_PREFIX}v3`;
 
 /**
  * Установка новой версии Service Worker
