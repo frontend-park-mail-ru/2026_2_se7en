@@ -1,6 +1,9 @@
 import type { PaginationState } from '@/helpers/PagedWindow.ts';
 import type { ChannelPublishPolicy, Message, MessageDeleteScope } from '@/api/chats/chats.types.ts';
 
+/** Вкладка общего пикера эмодзи, стикеров и текстовых смайликов. */
+export type MessagePickerTab = 'emoji' | 'stickers' | 'kaomoji';
+
 /** Роль пользователя в канале. */
 export type ChannelRole = 'creator' | 'subscriber' | 'guest';
 

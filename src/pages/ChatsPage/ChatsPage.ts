@@ -30,6 +30,7 @@ import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
 import { handleMessageSendKeydown } from '@/components/chat/MessageSendForm.ts';
 import { preserveAttachmentBranches } from '@/components/chat/attachments/AttachmentRenderStability.ts';
+import { insertTextAtSelection } from '@/helpers/InsertText.ts';
 import { renderContactPicker } from '@/components/chat/ContactPicker.ts';
 import { restoreProfileGalleryAnchor } from '@/components/profile/PublicProfileModal.ts';
 import { router } from '@/helpers/Router.ts';
@@ -457,7 +458,8 @@ export class ChatsPage extends Page {
       typingLabel,
       messagePickerOpen: this.messagePickerOpen && this.messagePickerOwner === 'composer',
       messagePickerTab: this.messagePickerTab,
-      messageEditPickerOpen: this.messagePickerOpen && this.messagePickerOwner === 'edit',
+      messageEditPickerOpen:
+        this.messagePickerOpen && this.messagePickerOwner === 'edit' && !this.channelCommentsPostId,
       peerUserId,
       canEditGroup: role === 'creator' || role === 'admin',
       canDeleteGroup: role === 'creator',
@@ -472,7 +474,7 @@ export class ChatsPage extends Page {
               ? 'subscriber'
               : 'guest'
           : undefined,
-      ...this.messageActions.getOptions(currentUserId),
+      ...(this.channelCommentsPostId ? {} : this.messageActions.getOptions(currentUserId)),
     });
 
     const adding = this.view === 'group-add-members';
@@ -1357,12 +1359,32 @@ export class ChatsPage extends Page {
     const selectionEnd = focusedInput?.selectionEnd;
     const selectionDirection = focusedInput?.selectionDirection;
     const inputScrollTop = focusedInput?.scrollTop;
+    const messageSelections = [
+      ...this.container.querySelectorAll<HTMLTextAreaElement>(
+        '[data-message-input], [data-channel-comment-input], [data-message-edit-input]',
+      ),
+    ].map((input) => ({
+      name: input.name,
+      value: input.value,
+      start: input.selectionStart,
+      end: input.selectionEnd,
+      direction: input.selectionDirection,
+      scrollTop: input.scrollTop,
+    }));
+    const previousPicker = this.container.querySelector<HTMLElement>('[data-message-picker]');
+    const previousGrid = previousPicker?.querySelector<HTMLElement>('[data-picker-grid]');
+    const pickerScroll = previousGrid?.scrollTop;
+    const previousComments = this.container.querySelector<HTMLElement>(
+      '[data-channel-comments-list]',
+    );
+    const commentsScroll = previousComments?.scrollTop;
     const previousForm = this.container.querySelector('.channel-view__form, .group-view__content');
     const formScroll = previousForm?.scrollTop;
     const formClass = previousForm?.closest('section')?.className;
     const searchButton = document.activeElement?.closest<HTMLButtonElement>('[data-search-step]');
-    const focusedMessageId =
-      document.activeElement?.closest<HTMLElement>('[data-message-id]')?.dataset.messageId;
+    const focusedMessageId = focusedInput
+      ? undefined
+      : document.activeElement?.closest<HTMLElement>('[data-message-id]')?.dataset.messageId;
     const previousHistory = this.container.querySelector<HTMLElement>('[data-message-history]');
     const historyScroll = previousHistory?.scrollTop;
     const historyKey = previousHistory?.dataset.scrollKey;
@@ -1389,6 +1411,20 @@ export class ChatsPage extends Page {
     });
     this.attachmentViewGeneration = generation;
     hydrateAttachmentMedia(this.container);
+    const nextGrid = this.container.querySelector<HTMLElement>('[data-picker-grid]');
+    if (nextGrid && nextGrid.dataset.pickerGrid === previousGrid?.dataset.pickerGrid) {
+      nextGrid.scrollTop = pickerScroll ?? 0;
+    }
+    const nextComments = this.container.querySelector<HTMLElement>('[data-channel-comments-list]');
+    if (nextComments && commentsScroll !== undefined) nextComments.scrollTop = commentsScroll;
+    for (const selection of messageSelections) {
+      const input = this.container.querySelector<HTMLTextAreaElement>(
+        `textarea[name="${CSS.escape(selection.name)}"]`,
+      );
+      if (input?.value !== selection.value) continue;
+      input.setSelectionRange(selection.start, selection.end, selection.direction);
+      input.scrollTop = selection.scrollTop;
+    }
     this.bindEvents();
     this.chatListEnter.apply(this.container.querySelector('.chat-panel__list'));
     if (profileAnchor)
@@ -1814,6 +1850,18 @@ export class ChatsPage extends Page {
     }
   }
 
+  /** Сохраняет фокус и выделение поля при нажатии мышью на элементы пикера. */
+  private readonly handlePickerPointerDown = (event: PointerEvent): void => {
+    if (event.button !== 0 || event.pointerType === 'touch') return;
+    const target = event.target;
+    if (
+      target instanceof Element &&
+      target.closest('[data-message-picker] button, [data-message-emoji]')
+    ) {
+      event.preventDefault();
+    }
+  };
+
   private readonly handleContainerClick = (event: MouseEvent): void => {
     const target = event.target as HTMLElement | null;
     if (!target) {
@@ -1822,32 +1870,24 @@ export class ChatsPage extends Page {
 
     const pickerTab = target.closest<HTMLElement>('[data-picker-tab]')?.dataset.pickerTab as
       MessagePickerTab | undefined;
-    if (pickerTab) {
+    if (pickerTab === 'emoji' || pickerTab === 'stickers' || pickerTab === 'kaomoji') {
       this.messagePickerTab = pickerTab;
       this.update();
       return;
     }
 
-    const emoji = target.closest<HTMLElement>('[data-picker-emoji]')?.dataset.pickerEmoji;
-    if (emoji) {
-      const editInput = this.messageActions.insertTextAtSelection(emoji);
-      if (editInput !== null) return;
+    const text = target.closest<HTMLElement>('[data-picker-text]')?.dataset.pickerText;
+    if (text) {
       const owner = this.messagePickerOwner;
+      if (owner === 'edit') {
+        this.messageActions.insertTextAtSelection(text);
+        return;
+      }
+      if (owner !== 'comments' && owner !== 'composer') return;
       const inputSelector =
         owner === 'comments' ? '[data-channel-comment-input]' : '[data-message-input]';
       const input = this.container?.querySelector<HTMLTextAreaElement>(inputSelector);
-      if (input) {
-        const start = input.selectionStart ?? input.value.length;
-        const end = input.selectionEnd ?? start;
-        const nextValue = input.value.slice(0, start) + emoji + input.value.slice(end);
-        const cursor = start + emoji.length;
-        if (input.matches('[data-channel-comment-input]')) this.channelCommentDraft = nextValue;
-        else this.messageDraft = nextValue;
-        input.value = nextValue;
-        input.focus({ preventScroll: true });
-        input.setSelectionRange(cursor, cursor);
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-      }
+      if (input) insertTextAtSelection(input, text);
       return;
     }
 
@@ -3383,6 +3423,7 @@ export class ChatsPage extends Page {
   }
 
   async afterMount(): Promise<void> {
+    this.container?.addEventListener('pointerdown', this.handlePickerPointerDown);
     this.container?.addEventListener('click', this.handleContainerClick);
     this.container?.addEventListener('load', handleAttachmentMediaEvent, true);
     this.container?.addEventListener('error', handleAttachmentMediaEvent, true);
@@ -3465,6 +3506,7 @@ export class ChatsPage extends Page {
     this.highlightedMessage?.classList.remove('chat-area__message-row_reply-target');
     this.highlightedMessage = null;
     this.messageSearchVersion += 1;
+    this.container?.removeEventListener('pointerdown', this.handlePickerPointerDown);
     this.container?.removeEventListener('click', this.handleContainerClick);
     this.container?.removeEventListener('load', handleAttachmentMediaEvent, true);
     this.container?.removeEventListener('error', handleAttachmentMediaEvent, true);

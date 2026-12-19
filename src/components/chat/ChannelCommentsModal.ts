@@ -3,10 +3,9 @@ import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
 import type { ChatAreaOptions } from './chat.types.ts';
 import { MessageEditForm } from './MessageEditForm.ts';
-import type { MessagePickerTab } from './chat.types.ts';
-import type { MessageReplyView } from './chat.types.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { MessagePickerButton, MessageSendButton, renderMessagePicker } from './MessageSendForm.ts';
+import type { MessagePickerTab, MessageReplyView } from './chat.types.ts';
 import { renderStickerImage, renderStickerReplyPreview } from './stickers.ts';
 
 export interface ChannelCommentView {
@@ -93,6 +92,8 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
               error: options.messageEdit?.error,
               pending: options.messageActionPending,
               pickerOpen: options.messageEditPickerOpen,
+              pickerTab: options.messagePickerTab,
+              inlinePicker: false,
             })
           : `
             ${!comment.isOwn ? `<span class="chat-area__message-author" data-tooltip="${escapeHtml(comment.authorName)}">${escapeHtml(comment.authorName)}</span>` : ''}
@@ -199,7 +200,7 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
                 <textarea name="channel-comment" maxlength="4000" rows="1" placeholder="Написать комментарий…" aria-label="Комментарий" data-channel-comment-input>${escapeHtml(options.draft ?? '')}</textarea>
                 ${MessagePickerButton(Boolean(options.messagePickerOpen))}
                 ${MessageSendButton({ disabled: options.sending || !options.draft?.trim() })}
-                ${renderMessagePicker(Boolean(options.messagePickerOpen), options.messagePickerTab ?? 'emoji')}
+                ${renderMessagePicker(Boolean(options.messagePickerOpen || options.messageEditPickerOpen), options.messagePickerTab ?? 'emoji', { showStickerTab: !options.messageEditPickerOpen })}
               </form>
             `
               : '<p class="channel-comments__closed">Комментарии к этой публикации закрыты</p>'
