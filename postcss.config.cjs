@@ -2,6 +2,7 @@ const COLOR_TOKEN = /#[\da-f]{3,8}\b|\brgba?\([^)]*\)|\b(?:white|black)\b/gi;
 const COLOR_PROPERTY =
   /^(?:color|background(?:-color)?|border(?:-(?:top|right|bottom|left))?(?:-color)?|outline(?:-color)?|fill|stroke|caret-color)$/;
 
+/** Преобразует короткий или полный hex-цвет в компоненты RGB. */
 function parseHex(token) {
   const hex = token.slice(1);
   const value =
@@ -15,6 +16,7 @@ function parseHex(token) {
   return [0, 2, 4].map((index) => Number.parseInt(value.slice(index, index + 2), 16));
 }
 
+/** Подбирает тёмный цвет по исходному цвету и CSS-свойству. */
 function recolor(token, property) {
   const value = token.toLowerCase();
   const background = property.startsWith('background');
