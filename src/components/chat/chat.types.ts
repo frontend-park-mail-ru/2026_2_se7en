@@ -22,6 +22,7 @@ export interface MessageReplyView {
   id: string;
   authorName: string;
   text: string;
+  stickerId?: string;
 }
 
 /** Настройки отображения области диалога. */
@@ -53,6 +54,9 @@ export interface ChatAreaOptions {
   messageActionPending?: boolean;
   replyTargetId?: string;
   channelRole?: ChannelRole;
+  messagePickerOpen?: boolean;
+  messagePickerTab?: 'emoji' | 'stickers';
+  messageEditPickerOpen?: boolean;
 }
 
 /** Доступные фильтры списка чатов. */

@@ -58,6 +58,74 @@ html[data-theme='dark'] {
     border-radius: 12px;
   }
 
+  .chat-area__picker {
+    color: #edf1f5;
+    background: #24282e;
+    border: 1px solid #4b5868;
+    box-shadow: 0 14px 35px rgba(0, 0, 0, 0.45);
+  }
+
+  .chat-area__picker-tabs,
+  .chat-area__picker-tab {
+    background: #24282e;
+    border-color: #3a424c;
+  }
+
+  .chat-area__picker-tab:hover,
+  .chat-area__picker-tab:focus-visible {
+    color: #edf1f5;
+    background: #343c45;
+  }
+
+  .chat-area__picker-item:hover {
+    background: #313a45;
+  }
+
+  .chat-area__emoji:hover,
+  .chat-area__emoji:focus-visible,
+  .chat-area__emoji.chat-area__emoji_active {
+    color: #fff;
+    background: #3b4858 !important;
+    border-color: #5c6d82;
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+      0 0 0 1px rgba(92, 109, 130, 0.35);
+  }
+
+  .chat-area__message_emoji-only,
+  .chat-area__message_outgoing.chat-area__message_emoji-only,
+  .chat-area__message_sticker-only,
+  .chat-area__message_outgoing.chat-area__message_sticker-only {
+    color: inherit;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .chat-area__channel-compact-meta {
+    color: #fff;
+    background: #000;
+    box-shadow: none;
+  }
+
+  .chat-area__message_emoji-only.chat-area__message_reply .chat-area__reply-quote,
+  .chat-area__message_sticker-only.chat-area__message_reply .chat-area__reply-quote {
+    background: #303944;
+    box-shadow: inset 0 0 0 1px #465363;
+  }
+
+  .chat-area__message_emoji-only.chat-area__message_reply .chat-area__reply-quote-author,
+  .chat-area__message_sticker-only.chat-area__message_reply .chat-area__reply-quote-author {
+    color: #8cc8ff;
+  }
+
+  .chat-area__message_outgoing.chat-area__message_emoji-only.chat-area__message_reply
+    .chat-area__reply-quote,
+  .chat-area__message_outgoing.chat-area__message_sticker-only.chat-area__message_reply
+    .chat-area__reply-quote {
+    background: #24282e;
+    box-shadow: inset 0 0 0 1px #3a424c;
+  }
+
   .sidebar .sidebar__avatar {
     background: #27333f;
   }

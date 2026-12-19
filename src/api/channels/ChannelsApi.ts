@@ -211,6 +211,49 @@ export class ChannelsApi extends ServerApi {
     return new ApiSuccess(comment, 201);
   }
 
+  static async commentWithStickerOnPost(
+    channelId: string,
+    postId: string,
+    stickerId: string,
+    replyToMessageId?: string,
+  ): Promise<ApiResult<ChatMessage>> {
+    if (!USING_MOCK.CHANNELS) {
+      return this._request<ChatMessage>(channelMessagesUrl(channelId), {
+        method: 'POST',
+        body: {
+          type: 'sticker',
+          sticker_id: stickerId,
+          reply_to_message_id: replyToMessageId ?? postId,
+        },
+      });
+    }
+
+    await delay();
+    const channel = findMockChannel(channelId);
+    const post = channel?.posts.find((item) => item.id === postId);
+    if (!channel || !post) return channelNotFound();
+    const now = new Date().toISOString();
+    const comment: ChatMessage = {
+      id: postId + '-comment-' + ((post.comments?.length ?? 0) + 1),
+      user_id: user.getId(),
+      chat_id: channel.id,
+      reply_to: { id: replyToMessageId ?? postId },
+      sticker_id: stickerId,
+      content: null,
+      type: 'sticker',
+      is_edited: false,
+      is_read: true,
+      is_deleted: false,
+      deleted_for_me: false,
+      author: { user_id: user.getId(), nickname: user.getName(), first_name: user.getName() },
+      created_at: now,
+      updated_at: now,
+    };
+    post.comments ??= [];
+    post.comments.push(comment);
+    return new ApiSuccess(comment, 201);
+  }
+
   static async deletePostComment(
     channelId: string,
     commentId: string,
