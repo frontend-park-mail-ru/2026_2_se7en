@@ -1,4 +1,4 @@
-import type { Attachment } from '@/api/chats/AttachmentsApi.ts';
+import type { Attachment } from '@/api/chats/attachments/AttachmentsApi.ts';
 import type { MessageType } from '@/api/chats/chats.types.ts';
 
 /**

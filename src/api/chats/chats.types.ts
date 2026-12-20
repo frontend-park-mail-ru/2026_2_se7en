@@ -1,4 +1,4 @@
-import type { Attachment } from '@/api/chats/AttachmentsApi.ts';
+import type { Attachment } from '@/api/chats/attachments/AttachmentsApi.ts';
 
 export type ChatType = 'dialog' | 'group' | 'channel';
 export type MessageType = 'text' | 'sticker' | 'attachment';
