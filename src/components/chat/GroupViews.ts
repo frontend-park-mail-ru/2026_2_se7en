@@ -5,6 +5,7 @@ import type { DisplayChat } from '@/api/chats/chats.types.ts';
 import { GROUP_MAX_MEMBERS } from '@/pages/ChatsPage/chats.constants.ts';
 import { Input } from '@/components/core/Input.ts';
 import { PanelSearch } from '@/components/core/PanelSearch.ts';
+import { chatMuteRow } from '@/components/chat/ChatMuteRow.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { user } from '@/store/User.ts';
 import type { GroupFormView, GroupMemberView, GroupMembersView } from './chat.types.ts';
@@ -289,6 +290,7 @@ export function renderGroupInfo(
           <span>Описание</span>
           <p>${escapeHtml(chat.description || 'Описание группы не добавлено')}</p>
         </div>
+        ${chatMuteRow({ entity: 'этой группы', isMuted: chat.isMuted })}
         ${options.canManage ? Button({ text: 'Изменить', mode: 'unstyled', className: 'group-view__mobile-edit', attrs: { 'data-open-group-edit': '' } }) : ''}
         <div class="group-view__section-heading">
           <h3 class="group-view__section-title">Участники</h3>

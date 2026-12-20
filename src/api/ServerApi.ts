@@ -1,10 +1,14 @@
-import { BASE_URL } from '@/api/api.constants.ts';
 import { PUBLIC_AUTH_URLS } from '@/api/auth/auth.constants.ts';
 import { STATUSES } from '@/constants/Statuses';
 import { eventBus } from '@/helpers/EventBus';
 import { ApiError, type ApiResult, ApiSuccess, type ErrorData } from '@/api/ApiResponse.ts';
 import { BASE_URL, REQUEST_TIMEOUT_MS } from '@/api/api.constants.ts';
-import { CSRF_HEADER, CSRF_TOKEN_REFRESH_MS, CSRF_URL, SAFE_METHODS } from '@/api/csrf.constants.ts';
+import {
+  CSRF_HEADER,
+  CSRF_TOKEN_REFRESH_MS,
+  CSRF_URL,
+  SAFE_METHODS,
+} from '@/api/csrf.constants.ts';
 import { ERROR_CODES, ERROR_MESSAGES } from '@/api/error.constants.ts';
 
 interface ApiRequestOptions extends Omit<RequestInit, 'body' | 'headers' | 'credentials'> {

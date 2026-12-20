@@ -62,6 +62,7 @@ export function ProfileOverview(
             : ''
         }
         ${isOwnProfile ? '' : '<div class="profile-overview__actions" data-profile-contact-actions></div>'}
+        ${isOwnProfile ? '' : '<div data-profile-mute-row></div>'}
         <section class="profile-overview__section" aria-labelledby="profile-public-title">
           <h3 id="profile-public-title" class="profile-overview__heading">Публичная информация</h3>
           ${isOwnProfile ? '<p class="profile-overview__description">Эти данные видят другие пользователи</p>' : ''}

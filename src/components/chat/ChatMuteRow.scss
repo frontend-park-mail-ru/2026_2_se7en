@@ -1,0 +1,37 @@
+// Строка «Уведомления» с переключателем на инфо-экранах.
+
+.chat-mute-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: $radius-md;
+  background: $blue-50;
+  cursor: pointer;
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    color: #6c7b91;
+  }
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__title {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  &__hint {
+    margin: 2px 0 0;
+    color: #6c7b91;
+    font-size: 0.8rem;
+  }
+
+  &__switch {
+    pointer-events: none;
+  }
+}

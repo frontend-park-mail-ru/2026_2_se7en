@@ -5,9 +5,9 @@ import { eventBus } from '@/helpers/EventBus.ts';
 import notificationSound from './notification.wav';
 import { router } from '@/helpers/Router.ts';
 import { user } from '@/store/User.ts';
+import { getNotificationSettings, setSoundEnabled } from '@/helpers/NotificationSettings.ts';
 
 const TIMEOUT = 6000;
-const MUTE_KEY = 'svyaz-notification-muted';
 
 type NotificationKind = 'message' | 'group' | 'channel';
 
@@ -44,24 +44,18 @@ export function initChatNotifications(): void {
 
   const cards = new Map<string, NotificationCard>();
   const seenMessages = new Set<string>();
-  let muted: boolean;
-  try {
-    muted = localStorage.getItem(MUTE_KEY) === '1';
-  } catch {
-    muted = false;
-  }
 
   const audio = new Audio(notificationSound);
   audio.preload = 'auto';
 
   const playSound = () => {
-    if (muted) return;
+    if (!getNotificationSettings().sound) return;
     audio.currentTime = 0;
     void audio.play().catch(() => undefined);
   };
 
   const updateMuteButton = (button: HTMLButtonElement) => {
-    button.textContent = muted ? 'Включить звук' : 'Выключить звук';
+    button.textContent = getNotificationSettings().sound ? 'Выключить звук' : 'Включить звук';
   };
 
   const removeCard = (key: string) => {
@@ -96,14 +90,8 @@ export function initChatNotifications(): void {
       muteButton.className = 'chat-notifications__mute';
       updateMuteButton(muteButton);
       muteButton.addEventListener('click', () => {
-        muted = !muted;
-        if (muted) audio.pause();
-        for (const item of cards.values()) updateMuteButton(item.muteButton);
-        try {
-          localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
-        } catch {
-          return;
-        }
+        setSoundEnabled(!getNotificationSettings().sound);
+        if (!getNotificationSettings().sound) audio.pause();
       });
 
       const progress = document.createElement('div');
@@ -121,6 +109,10 @@ export function initChatNotifications(): void {
     card.timer = window.setTimeout(() => removeCard(key), TIMEOUT);
     if (isNew) playSound();
   };
+
+  eventBus.on('notifications:settings', () => {
+    for (const item of cards.values()) updateMuteButton(item.muteButton);
+  });
 
   eventBus.on('user:logout', () => {
     for (const key of cards.keys()) removeCard(key);

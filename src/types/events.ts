@@ -21,6 +21,9 @@ type BaseEvents = {
 
   /** Показать всплывающее уведомление. */
   'snackbar:show': { text: string; type: SnackbarType };
+
+  /** Изменились настройки уведомлений (browser / sound / showText). */
+  'notifications:settings': { browser: boolean; sound: boolean; showText: boolean };
 };
 
 /** События страницы регистрации. */

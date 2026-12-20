@@ -5,6 +5,7 @@ import { ChannelFormView } from '@/components/chat/chat.types.ts';
 import { ChannelSubscriber } from '@/api/channels/channels.types.ts';
 import type { DisplayChat } from '@/api/chats/chats.types.ts';
 import { Input } from '@/components/core/Input.ts';
+import { chatMuteRow } from '@/components/chat/ChatMuteRow.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { formatSubscriberCount } from '@/helpers/chat.ts';
 import { getChatInitials } from '@/helpers/chat.ts';
@@ -287,6 +288,7 @@ export function renderChannelInfo(
           <span>Описание</span>
           <p>${escapeHtml(chat.description || 'Описание канала не добавлено')}</p>
         </div>
+        ${chatMuteRow({ entity: 'этого канала', isMuted: chat.isMuted })}
         ${
           chat.link
             ? `

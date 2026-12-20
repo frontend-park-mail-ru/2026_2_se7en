@@ -1,0 +1,38 @@
+// Блок «переключатель-пилюля» для настроек уведомлений.
+
+.toggle-switch {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 24px;
+  padding: 2px;
+  border: none;
+  border-radius: $radius-full;
+  background: $gray-200;
+  cursor: pointer;
+  transition: background 0.2s ease;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &__knob {
+    width: 20px;
+    height: 20px;
+    margin-left: 0;
+    border-radius: $radius-full;
+    background: $white;
+    box-shadow: $shadow-sm;
+    transition: margin-left 0.2s ease;
+  }
+
+  &[aria-checked='true'] {
+    background: $blue-500;
+
+    .toggle-switch__knob {
+      margin-left: 20px;
+    }
+  }
+}
