@@ -1,7 +1,6 @@
 import { Button } from '@/components/core/Button.ts';
 import type { MessageReplyView } from './chat.types.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
-import { renderStickerReplyPreview } from './stickers.ts';
 
 interface MessageReplyPreviewOptions {
   replyingTo: MessageReplyView;
@@ -14,7 +13,8 @@ export function MessageReplyPreview({ replyingTo }: MessageReplyPreviewOptions):
   return `
     <div class="chat-area__replying-to">
       <div class="chat-area__replying-to-copy">
-        ${replyingTo.stickerId ? renderStickerReplyPreview(replyingTo.stickerId, `В ответ ${replyingTo.authorName}`) : `<strong>В ответ ${escapeHtml(replyingTo.authorName)}</strong><span>${escapeHtml(replyingTo.text)}</span>`}
+        <strong>В ответ ${escapeHtml(replyingTo.authorName)}</strong>
+        <span>${escapeHtml(replyingTo.text)}</span>
       </div>
       ${Button({ text: '×', mode: 'unstyled', className: 'chat-area__reply-cancel', ariaLabel: 'Отменить ответ', attrs: { 'data-cancel-message-reply': '' } })}
     </div>

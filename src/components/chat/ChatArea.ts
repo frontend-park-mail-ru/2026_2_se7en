@@ -17,12 +17,10 @@ import {
   MessageSentIcon,
   SearchIcon,
 } from '@/components/core/Icons.ts';
-import { renderStickerImage, renderStickerReplyPreview } from './stickers.ts';
 
 const asset = (name: string): string => `/design-assets/${name}`;
 const READ_SCROLL_IDLE_MS = 200;
 
-/** Формирует подпись с количеством комментариев к публикации. */
 function commentsCountLabel(count: number): string {
   const mod100 = count % 100;
   const mod10 = count % 10;
@@ -35,13 +33,6 @@ function commentsCountLabel(count: number): string {
           ? 'комментария'
           : 'комментариев';
   return `${count} ${suffix}`;
-}
-
-/** Проверяет, состоит ли сообщение только из одного-трёх эмодзи. */
-function isLargeEmojiMessage(text: string): boolean {
-  return /^(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*){1,3}$/u.test(
-    text,
-  );
 }
 
 /** Отображает выбранный диалог, сообщения и форму отправки. */
@@ -201,42 +192,18 @@ export class ChatArea {
       `;
     }
 
-    const emojiOnly = !message.stickerId && !pattern && isLargeEmojiMessage(message.text);
-    const compactChannelMessage = Boolean(message.isChannel && (emojiOnly || message.stickerId));
-    const messageHtml = message.stickerId
-      ? `<span class="chat-area__sticker-message">${renderStickerImage(message.stickerId)}</span>`
-      : pattern
-        ? message.text
-            .split(pattern)
-            .map((part, index) => {
-              const escapedPart = escapeHtml(part);
-              return index % 2 ? `<mark>${escapedPart}</mark>` : escapedPart;
-            })
-            .join('')
-        : escapeHtml(message.text);
-    const messageMetaHtml = [
-      `<span class="chat-area__message-meta${compactChannelMessage ? ' chat-area__channel-compact-meta' : ''}">`,
-      message.viewsLabel
-        ? '<span class="chat-area__message-views"><span class="chat-area__message-views-icon">' +
-          EyeOpenIcon.replace('is-hidden', '') +
-          '</span><span class="chat-area__message-views-count">' +
-          escapeHtml(message.viewsLabel) +
-          '</span></span>'
-        : '',
-      message.isEdited ? '<span class="chat-area__message-edited">Ред.</span>' : '',
-      escapeHtml(message.time),
-      message.isOutgoing && !message.isChannel
-        ? message.isRead
-          ? MessageReadIcon
-          : MessageSentIcon
-        : '',
-      '</span>',
-    ].join('');
+    const messageHtml = pattern
+      ? message.text
+          .split(pattern)
+          .map((part, index) => {
+            const escapedPart = escapeHtml(part);
+            return index % 2 ? `<mark>${escapedPart}</mark>` : escapedPart;
+          })
+          .join('')
+      : escapeHtml(message.text);
     const replyHtml = message.replyTo
       ? Button({
-          text: message.replyTo.stickerId
-            ? renderStickerReplyPreview(message.replyTo.stickerId, message.replyTo.authorName)
-            : `<span class="chat-area__reply-quote-author">${escapeHtml(message.replyTo.authorName)}</span><span class="chat-area__reply-quote-text">${escapeHtml(message.replyTo.text)}</span>`,
+          text: `<span class="chat-area__reply-quote-author">${escapeHtml(message.replyTo.authorName)}</span><span class="chat-area__reply-quote-text">${escapeHtml(message.replyTo.text)}</span>`,
           mode: 'unstyled',
           className: 'chat-area__reply-quote',
           attrs: { 'data-message-jump': escapeHtml(message.replyTo.id) },
@@ -245,23 +212,14 @@ export class ChatArea {
     const commentCount = message.commentsCount ?? 0;
     const channelCommentsHtml =
       message.isChannel && (message.commentsEnabled || commentCount > 0)
-        ? Button({
-            text:
-              '<svg class="chat-area__channel-comments-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.75h12a1.75 1.75 0 0 1 1.75 1.75v6A1.75 1.75 0 0 1 16 14.25H9l-4.5 2v-2H4a1.75 1.75 0 0 1-1.75-1.75v-6A1.75 1.75 0 0 1 4 4.75Z"/><path d="M6 8h8M6 10.75h5"/></svg>' +
-              (compactChannelMessage
-                ? ''
-                : '<span>Комментарии</span>' +
-                  (commentCount ? '<strong>' + commentCount + '</strong>' : '')) +
-              '<span class="chat-area__channel-comments-chevron" aria-hidden="true">›</span>',
-            mode: 'unstyled',
-            className:
-              'chat-area__channel-comments' +
-              (compactChannelMessage ? ' chat-area__channel-comments_compact' : ''),
-            ariaLabel:
-              'Открыть комментарии к публикации' +
-              (commentCount ? ', ' + commentsCountLabel(commentCount) : ''),
-            attrs: { 'data-channel-comment-open': String(message.id) },
-          })
+        ? `
+          <button type="button" class="chat-area__channel-comments" data-channel-comment-open="${escapeHtml(String(message.id))}" aria-label="Открыть комментарии к публикации${commentCount ? `, ${commentsCountLabel(commentCount)}` : ''}">
+            <svg class="chat-area__channel-comments-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.75h12a1.75 1.75 0 0 1 1.75 1.75v6A1.75 1.75 0 0 1 16 14.25H9l-4.5 2v-2H4a1.75 1.75 0 0 1-1.75-1.75v-6A1.75 1.75 0 0 1 4 4.75Z"/><path d="M6 8h8M6 10.75h5"/></svg>
+            <span>Комментарии</span>
+            ${commentCount ? `<strong>${commentCount}</strong>` : ''}
+            <span class="chat-area__channel-comments-chevron" aria-hidden="true">›</span>
+          </button>
+        `
         : '';
     return `
       <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}${hasGroupAuthor ? ' chat-area__message-row_group' : ''}${message.isChannel ? ' chat-area__message-row_channel' : ''}${menuOpen ? ' chat-area__message-row_context-open' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}" ${!message.isChannel && !message.isOutgoing && !message.isRead ? 'data-unread-message' : ''} ${message.trackView ? 'data-track-view' : ''}>
@@ -288,8 +246,8 @@ export class ChatArea {
               })
             : ''
         }
-        ${message.isChannel ? `<div class="chat-area__channel-thread${channelCommentsHtml ? ' chat-area__channel-thread_has-comments' : ''}${compactChannelMessage ? ' chat-area__channel-thread_compact' : ''}${compactChannelMessage && channelCommentsHtml ? ' chat-area__channel-thread_compact-comments' : ''}">` : ''}
-        <div class="chat-area__message${message.isOutgoing ? ' chat-area__message_outgoing' : ''}${author?.name ? ' chat-area__message_group' : ''}${message.replyTo ? ' chat-area__message_reply' : ''}${emojiOnly ? ' chat-area__message_emoji-only' : ''}${message.stickerId ? ' chat-area__message_sticker-only' : ''}${compactChannelMessage && channelCommentsHtml ? ' chat-area__message_channel-compact' : ''}">
+        ${message.isChannel ? `<div class="chat-area__channel-thread${channelCommentsHtml ? ' chat-area__channel-thread_has-comments' : ''}">` : ''}
+        <div class="chat-area__message${message.isOutgoing ? ' chat-area__message_outgoing' : ''}${author?.name ? ' chat-area__message_group' : ''}${message.replyTo ? ' chat-area__message_reply' : ''}">
           ${
             author?.name
               ? hasGroupAuthor
@@ -307,9 +265,14 @@ export class ChatArea {
           }
           ${replyHtml}
           <span class="chat-area__message-text">${messageHtml}</span>
-          ${compactChannelMessage && channelCommentsHtml ? '' : messageMetaHtml}
+          <span class="chat-area__message-meta">
+            ${message.viewsLabel ? `<span class="chat-area__message-views"><span class="chat-area__message-views-icon">${EyeOpenIcon.replace('is-hidden', '')}</span><span class="chat-area__message-views-count">${escapeHtml(message.viewsLabel)}</span></span>` : ''}
+            ${message.isEdited ? '<span class="chat-area__message-edited">Ред.</span>' : ''}
+            ${escapeHtml(message.time)}
+            ${message.isOutgoing && !message.isChannel ? (message.isRead ? MessageReadIcon : MessageSentIcon) : ''}
+          </span>
         </div>
-        ${compactChannelMessage && channelCommentsHtml ? `<div class="chat-area__channel-compact-footer">${messageMetaHtml}${channelCommentsHtml}</div>` : channelCommentsHtml}
+        ${channelCommentsHtml}
         ${message.isChannel ? '</div>' : ''}
         ${
           menuOpen
@@ -616,8 +579,6 @@ export class ChatArea {
                 draft: options.messageEdit?.draft,
                 error: options.messageEdit?.error,
                 pending: options.messageActionPending,
-                pickerOpen: options.messageEditPickerOpen,
-                pickerTab: options.messagePickerTab,
               })
             : chat.type === 'channel'
               ? this.renderChannelFooter(chat, options)
@@ -625,8 +586,6 @@ export class ChatArea {
                   draft,
                   sending: options.sending,
                   replyingTo: options.replyingTo,
-                  pickerOpen: options.messagePickerOpen,
-                  pickerTab: options.messagePickerTab,
                 })
         }
         ${options.sendError ? `<p class="chat-area__send-error" role="alert">${escapeHtml(options.sendError)}</p>` : ''}
@@ -657,8 +616,6 @@ export class ChatArea {
       draft: options.draft ?? '',
       sending: options.sending,
       placeholder: 'Опубликуйте запись…',
-      pickerOpen: options.messagePickerOpen,
-      pickerTab: options.messagePickerTab,
     });
   }
 

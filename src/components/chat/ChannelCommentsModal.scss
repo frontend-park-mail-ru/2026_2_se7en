@@ -12,7 +12,6 @@
     display: flex;
     flex-direction: column;
     width: min(900px, 100%);
-    min-height: min(620px, calc(100dvh - 40px));
     max-height: min(900px, calc(100dvh - 40px));
     overflow: hidden;
     color: #142033;
@@ -204,7 +203,6 @@
   }
 
   .channel-comments__composer {
-    position: relative;
     grid-template-columns: minmax(0, 1fr) 44px;
     align-items: end;
     padding: 13px 18px;
@@ -220,13 +218,6 @@
       grid-column: 2;
       grid-row: 1;
       align-self: end;
-    }
-
-    > .chat-area__emoji {
-      position: absolute;
-      right: 84px;
-      bottom: 22px;
-      z-index: 2;
     }
 
     .chat-area__replying-to {
@@ -264,7 +255,6 @@
 
     &__dialog {
       width: 100%;
-      min-height: 100dvh;
       max-height: 100dvh;
       height: 100dvh;
       border: 0;
@@ -304,11 +294,6 @@
 
     .channel-comments__composer {
       padding: 11px 12px max(11px, env(safe-area-inset-bottom));
-
-      > .chat-area__emoji {
-        right: 76px;
-        bottom: 22px;
-      }
     }
   }
 }

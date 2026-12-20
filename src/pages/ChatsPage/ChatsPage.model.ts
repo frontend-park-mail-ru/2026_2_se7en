@@ -170,7 +170,6 @@ export class ChatsPageModel {
                   ...preview,
                   user_id: preview.user_id ?? known.user_id,
                   is_read: preview.is_read ?? known.is_read,
-                  sticker_id: preview.sticker_id ?? known.sticker_id,
                 }
               : preview;
         items.push({ ...toDisplayChat({ ...chat, last_message: lastMessage }), id: chat.id });
@@ -272,7 +271,6 @@ export class ChatsPageModel {
                     ...preview,
                     user_id: latest.user_id,
                     is_read: isRead,
-                    sticker_id: latest.sticker_id ?? preview.sticker_id,
                   },
                 };
               });
@@ -666,22 +664,6 @@ export class ChatsPageModel {
     }
     return result.data ?? null;
   }
-
-  async sendSticker(stickerId: string, replyToMessageId?: string): Promise<ChatMessage | null> {
-    const id = this.selectedChatId;
-    if (!id || !stickerId || this.sending.value) return null;
-    this.stopTyping();
-    this.sending.value = true;
-    this.sendError.value = '';
-    const result = await ChatsApi.sendSticker(id, stickerId, replyToMessageId);
-    this.sending.value = false;
-    if (result instanceof ApiError) {
-      this.sendError.value = result.message;
-      return null;
-    }
-    if (result.data) this.acceptMessage(result.data);
-    return result.data ?? null;
-  }
   async updateMessage(messageId: string, content: string): Promise<ApiResult<ChatMessage> | null> {
     const chatId = this.selectedChatId;
     if (!chatId) return null;
@@ -1027,7 +1009,6 @@ export class ChatsPageModel {
             type: message.type,
             created_at: message.created_at,
             user_id: message.user_id,
-            sticker_id: message.sticker_id,
             is_read:
               message.is_read ||
               (chat.last_message?.id === message.id && chat.last_message.is_read === true),
@@ -1104,7 +1085,6 @@ export class ChatsPageModel {
                 type: message.type,
                 created_at: message.created_at,
                 user_id: message.user_id,
-                sticker_id: message.sticker_id,
                 is_read: message.is_read || chat.last_message.is_read,
               },
         }),

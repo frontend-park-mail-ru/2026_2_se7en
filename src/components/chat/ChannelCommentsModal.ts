@@ -3,11 +3,9 @@ import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
 import type { ChatAreaOptions } from './chat.types.ts';
 import { MessageEditForm } from './MessageEditForm.ts';
-import type { MessagePickerTab } from './chat.types.ts';
 import type { MessageReplyView } from './chat.types.ts';
+import { MessageSendButton } from './MessageSendForm.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
-import { MessagePickerButton, MessageSendButton, renderMessagePicker } from './MessageSendForm.ts';
-import { renderStickerImage, renderStickerReplyPreview } from './stickers.ts';
 
 export interface ChannelCommentView {
   id: string;
@@ -20,7 +18,6 @@ export interface ChannelCommentView {
   isOwn: boolean;
   isEdited?: boolean;
   isDeleted?: boolean;
-  stickerId?: string;
   replyTo?: MessageReplyView;
 }
 
@@ -32,11 +29,9 @@ export interface ChannelCommentsModalOptions extends Pick<
   | 'messageDelete'
   | 'messageActionPending'
   | 'replyingTo'
-  | 'messageEditPickerOpen'
 > {
   channelName: string;
   postText: string;
-  postStickerId?: string;
   postTime: string;
   comments: ChannelCommentView[];
   commentsCount: number;
@@ -47,8 +42,6 @@ export interface ChannelCommentsModalOptions extends Pick<
   error?: string;
   draft?: string;
   sending?: boolean;
-  messagePickerOpen?: boolean;
-  messagePickerTab?: MessagePickerTab;
 }
 
 /** Обсуждение публикации канала. */
@@ -58,14 +51,12 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
       const id = escapeHtml(comment.id);
       const menuOpen = String(options.messageMenuId ?? '') === comment.id;
       const editing = String(options.editingMessageId ?? '') === comment.id;
-      const canChange = comment.isOwn && !comment.isDeleted && !comment.stickerId;
+      const canChange = comment.isOwn && !comment.isDeleted;
       const canCopy = !comment.isDeleted && Boolean(comment.text);
       const canReply = !comment.isDeleted;
       const replyQuote = comment.replyTo
         ? Button({
-            text: comment.replyTo.stickerId
-              ? renderStickerReplyPreview(comment.replyTo.stickerId, comment.replyTo.authorName)
-              : `<span class="chat-area__reply-quote-author">${escapeHtml(comment.replyTo.authorName)}</span><span class="chat-area__reply-quote-text">${escapeHtml(comment.replyTo.text)}</span>`,
+            text: `<span class="chat-area__reply-quote-author">${escapeHtml(comment.replyTo.authorName)}</span><span class="chat-area__reply-quote-text">${escapeHtml(comment.replyTo.text)}</span>`,
             mode: 'unstyled',
             className: 'chat-area__reply-quote',
             attrs: { 'data-channel-comment-jump': escapeHtml(comment.replyTo.id) },
@@ -92,12 +83,11 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
               draft: options.messageEdit?.draft,
               error: options.messageEdit?.error,
               pending: options.messageActionPending,
-              pickerOpen: options.messageEditPickerOpen,
             })
           : `
             ${!comment.isOwn ? `<span class="chat-area__message-author" data-tooltip="${escapeHtml(comment.authorName)}">${escapeHtml(comment.authorName)}</span>` : ''}
             ${replyQuote}
-            <span class="chat-area__message-text">${comment.stickerId ? `<span class="chat-area__sticker-message">${renderStickerImage(comment.stickerId)}</span>` : escapeHtml(message)}</span>
+            <span class="chat-area__message-text">${escapeHtml(message)}</span>
             <span class="chat-area__message-meta">
               ${comment.isEdited ? '<span class="chat-area__message-edited">Ред.</span>' : ''}
               ${escapeHtml(comment.time)}
@@ -108,7 +98,7 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
         <article class="channel-comments__item chat-area__message-row chat-area__message-row_group${comment.isOwn ? ' channel-comments__item_own chat-area__message-row_outgoing' : ''}" data-channel-comment-id="${id}" data-scroll-row="${id}" data-message-id="${id}" tabindex="-1">
           <div class="channel-comments__actions-anchor" data-message-actions aria-hidden="true"></div>
           ${avatar}
-          ${comment.isDeleted ? content : `<div class="chat-area__message${comment.isOwn ? ' chat-area__message_outgoing' : ''}${!comment.isOwn ? ' chat-area__message_group' : ''}${comment.replyTo ? ' chat-area__message_reply' : ''}${comment.stickerId ? ' chat-area__message_sticker-only' : ''}">${content}</div>`}
+          ${comment.isDeleted ? content : `<div class="chat-area__message${comment.isOwn ? ' chat-area__message_outgoing' : ''}${!comment.isOwn ? ' chat-area__message_group' : ''}${comment.replyTo ? ' chat-area__message_reply' : ''}">${content}</div>`}
           ${
             menuOpen
               ? `
@@ -164,17 +154,17 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
             <h2 id="channel-comments-title">Обсуждение</h2>
             <span>${options.commentsCount} ${options.commentsCount === 1 ? 'комментарий' : 'комментариев'}</span>
           </div>
-          ${Button({ text: '×', mode: 'unstyled', className: 'channel-comments__close', ariaLabel: 'Закрыть обсуждение', attrs: { 'data-channel-comments-close': '' } })}
+          <button type="button" class="channel-comments__close" aria-label="Закрыть обсуждение" data-channel-comments-close>×</button>
         </header>
         <article class="channel-comments__post">
           <div class="channel-comments__post-author">
             <span class="channel-comments__channel-mark" aria-hidden="true">${escapeHtml(options.channelName.slice(0, 1).toLocaleUpperCase('ru-RU'))}</span>
             <span><strong>${escapeHtml(options.channelName)}</strong><time>${escapeHtml(options.postTime)}</time></span>
           </div>
-          <p>${options.postStickerId ? `<span class="chat-area__sticker-message">${renderStickerImage(options.postStickerId)}</span>` : escapeHtml(options.postText)}</p>
+          <p>${escapeHtml(options.postText)}</p>
         </article>
         <div class="channel-comments__list" data-channel-comments-list aria-live="polite" aria-busy="${options.loading}">
-          ${options.hasMore ? Button({ text: 'Показать предыдущие комментарии', mode: 'unstyled', className: 'channel-comments__older', attrs: { 'data-channel-comments-older': '' } }) : ''}
+          ${options.hasMore ? '<button type="button" class="channel-comments__older" data-channel-comments-older>Показать предыдущие комментарии</button>' : ''}
           ${comments.length ? '<div class="channel-comments__start">Начало обсуждения</div>' : ''}
           ${commentState}
         </div>
@@ -189,7 +179,7 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
                   <div class="chat-area__replying-to">
                     <div class="chat-area__replying-to-copy">
                       <strong>В ответ ${escapeHtml(options.replyingTo.authorName)}</strong>
-                      <span>${options.replyingTo.stickerId ? renderStickerReplyPreview(options.replyingTo.stickerId, `В ответ ${options.replyingTo.authorName}`) : escapeHtml(options.replyingTo.text)}</span>
+                      <span>${escapeHtml(options.replyingTo.text)}</span>
                     </div>
                     ${Button({ text: '×', mode: 'unstyled', className: 'chat-area__reply-cancel', ariaLabel: 'Отменить ответ', attrs: { 'data-cancel-comment-reply': '' } })}
                   </div>
@@ -197,9 +187,7 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
                     : ''
                 }
                 <textarea name="channel-comment" maxlength="4000" rows="1" placeholder="Написать комментарий…" aria-label="Комментарий" data-channel-comment-input>${escapeHtml(options.draft ?? '')}</textarea>
-                ${MessagePickerButton(Boolean(options.messagePickerOpen))}
                 ${MessageSendButton({ disabled: options.sending || !options.draft?.trim() })}
-                ${renderMessagePicker(Boolean(options.messagePickerOpen), options.messagePickerTab ?? 'emoji')}
               </form>
             `
               : '<p class="channel-comments__closed">Комментарии к этой публикации закрыты</p>'

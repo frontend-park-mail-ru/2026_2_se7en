@@ -15,7 +15,6 @@ export interface MessagePreview {
   created_at?: string;
   user_id?: string;
   is_read?: boolean;
-  sticker_id?: string | null;
 }
 
 /**
@@ -121,7 +120,6 @@ export interface ChatMessageReply {
   user_id?: string;
   nickname?: string;
   content?: string | null;
-  sticker_id?: string | null;
   is_deleted?: boolean;
 }
 
@@ -174,7 +172,6 @@ export interface DisplayChat extends Chat {
 export interface Message {
   id: string | number;
   text: string;
-  stickerId?: string;
   isOutgoing: boolean;
   isRead?: boolean;
   time: string;
@@ -188,7 +185,6 @@ export interface Message {
     id: string;
     authorName: string;
     text: string;
-    stickerId?: string;
   };
   dateLabel?: string;
   canEdit?: boolean;
