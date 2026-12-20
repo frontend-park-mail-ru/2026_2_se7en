@@ -1,6 +1,15 @@
 $chat-area-author-avatar-size: 43px;
 $chat-area-author-avatar-size-mobile: 37px;
 
+// Цвета пикера эмодзи и стикеров.
+$picker-bg: #fff;
+$picker-color: #9aa8ba;
+$picker-tab-border: #edf2f7;
+$picker-tab-hover-color: #142033;
+$picker-tab-hover-bg: #eaf5ff;
+$picker-tab-active-color: #2389f5;
+$picker-item-hover-bg: #edf4fb;
+
 .chat-area {
   position: relative;
   @include flex;
@@ -418,6 +427,88 @@ $chat-area-author-avatar-size-mobile: 37px;
         border-bottom-left-radius: 0;
         border-bottom-right-radius: 0;
       }
+
+      .chat-area__channel-thread_compact {
+        width: fit-content;
+        min-width: 0;
+      }
+
+      .chat-area__channel-thread_compact > .chat-area__message {
+        width: fit-content;
+        min-width: 0;
+        max-width: 100%;
+        align-items: flex-end;
+        gap: 8px;
+      }
+
+      .chat-area__channel-thread_compact > .chat-area__message .chat-area__message-text {
+        flex: 0 0 auto;
+        width: fit-content;
+      }
+
+      .chat-area__channel-thread_compact-comments {
+        --channel-compact-comments-height: 26px;
+        display: grid;
+        grid-template-columns: max-content max-content;
+        grid-template-rows: minmax(106px, max-content);
+        column-gap: 38px;
+        width: max-content;
+        max-width: 100%;
+      }
+
+      .chat-area__message_channel-compact {
+        grid-column: 1;
+        grid-row: 1;
+        align-self: end;
+        max-width: none;
+        margin-bottom: var(--channel-compact-comments-height);
+      }
+
+      .chat-area__channel-compact-footer {
+        grid-column: 2;
+        grid-row: 1;
+        align-self: end;
+        display: grid;
+        grid-template-columns: minmax(58px, max-content);
+        width: max-content;
+        min-width: 58px;
+        max-width: 100%;
+        margin-left: 0;
+        overflow: hidden;
+        border-radius: 5px;
+      }
+
+      .chat-area__channel-compact-footer > .chat-area__message-meta,
+      .chat-area__channel-compact-footer > .chat-area__channel-comments {
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 58px;
+        justify-self: stretch;
+      }
+
+      .chat-area__channel-compact-meta {
+        margin-top: 2px;
+        padding: 2px 5px;
+        justify-content: center;
+        color: #fff;
+        background: #000;
+        font-size: 9px;
+      }
+
+      .chat-area__channel-compact-footer > .chat-area__channel-comments {
+        height: var(--channel-compact-comments-height);
+        min-height: var(--channel-compact-comments-height);
+        gap: 5px;
+        justify-content: center;
+        padding: 4px 7px;
+        border-top: 1px solid rgba(255, 255, 255, 0.22);
+        border-radius: 0;
+        line-height: 16px;
+      }
+
+      .chat-area__channel-compact-footer .chat-area__channel-comments-chevron {
+        margin-left: 0;
+      }
     }
 
     &_channel.chat-area__message-row_outgoing {
@@ -715,6 +806,78 @@ $chat-area-author-avatar-size-mobile: 37px;
     @include wrap-long-words;
   }
 
+  &__reply-sticker {
+    display: inline-grid;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 6px;
+    background: rgba(99, 164, 210, 0.12);
+    font-size: 22px;
+    line-height: 1;
+    vertical-align: middle;
+  }
+
+  &__sticker-reply-preview {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    min-width: 0;
+    min-height: 42px;
+  }
+
+  &__sticker-reply-preview-image {
+    display: block;
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    overflow: hidden;
+  }
+
+  &__sticker-reply-preview-image .chat-area__sticker-image {
+    width: 100%;
+    height: 100%;
+  }
+
+  &__sticker-reply-preview-copy {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  &__sticker-reply-preview-author,
+  &__sticker-reply-preview-label {
+    @include truncate;
+    display: block;
+    max-width: 100%;
+  }
+
+  &__sticker-reply-preview-author {
+    color: #347eaf;
+    font-size: 10px;
+    font-weight: 600;
+  }
+
+  &__sticker-reply-preview-label {
+    color: #52657a;
+    font-size: 11px;
+  }
+
+  &__replying-to .chat-area__reply-sticker {
+    width: 30px;
+    height: 30px;
+    font-size: 24px;
+  }
+
+  &__replying-to-copy .chat-area__reply-sticker {
+    display: inline-grid;
+    flex: 0 0 auto;
+  }
+
   &__message_outgoing &__reply-quote {
     background: rgba(255, 255, 255, 0.12);
     border-left-color: #9dc9e7;
@@ -722,6 +885,25 @@ $chat-area-author-avatar-size-mobile: 37px;
 
   &__message_outgoing &__reply-quote-author {
     color: #c4e3fb;
+  }
+
+  .chat-area__message_emoji-only.chat-area__message_reply .chat-area__reply-quote,
+  .chat-area__message_sticker-only.chat-area__message_reply .chat-area__reply-quote {
+    background: #edf4fb;
+    box-shadow: inset 0 0 0 1px rgba(98, 167, 214, 0.14);
+  }
+
+  .chat-area__message_emoji-only.chat-area__message_reply .chat-area__reply-quote-text,
+  .chat-area__message_sticker-only.chat-area__message_reply .chat-area__reply-quote-text {
+    opacity: 1;
+  }
+
+  .chat-area__message_outgoing.chat-area__message_emoji-only.chat-area__message_reply
+    .chat-area__reply-quote,
+  .chat-area__message_outgoing.chat-area__message_sticker-only.chat-area__message_reply
+    .chat-area__reply-quote {
+    background: #252525;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
   }
 
   &__message-meta {
@@ -778,6 +960,7 @@ $chat-area-author-avatar-size-mobile: 37px;
   }
 
   &__composer {
+    position: relative;
     @include flex;
     flex: 0 0 82px;
     align-items: center;
@@ -934,6 +1117,12 @@ $chat-area-author-avatar-size-mobile: 37px;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 6px 12px;
     padding: 8px 24px 10px;
+  }
+
+  &__edit-tools {
+    position: absolute;
+    top: 40px;
+    right: 44px;
   }
 
   &__edit-header {
@@ -1096,7 +1285,179 @@ $chat-area-author-avatar-size-mobile: 37px;
   }
 
   &__emoji {
-    flex: 0 0 19px;
+    flex: 0 0 28px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid transparent;
+    box-sizing: border-box;
+    border-radius: 8px;
+    transition:
+      background 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+    &:hover,
+    &:focus-visible,
+    &.chat-area__emoji_active {
+      background: #e5f1ff;
+    }
+  }
+
+  &__picker {
+    position: absolute;
+    right: 24px;
+    bottom: calc(100% + 8px);
+    z-index: 10;
+    width: 356px;
+    height: 316px;
+    min-height: 316px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: $picker-bg;
+    border-radius: 18px;
+    box-shadow: 0 14px 35px rgba(20, 32, 51, 0.2);
+    &-tabs {
+      display: grid;
+      flex: 0 0 44px;
+      grid-template-columns: 1fr 1fr;
+      height: 44px;
+      min-height: 44px;
+      border-bottom: 1px solid $picker-tab-border;
+      box-sizing: border-box;
+    }
+    &-tabs_single {
+      grid-template-columns: 1fr;
+    }
+    &-tab {
+      position: relative;
+      min-width: 0;
+      height: 44px;
+      color: $picker-color;
+      font-size: 12px;
+      background: $picker-bg;
+      box-sizing: border-box;
+      transition:
+        background 0.15s ease,
+        color 0.15s ease;
+      &:hover,
+      &:focus-visible {
+        color: $picker-tab-hover-color;
+        background: $picker-tab-hover-bg;
+      }
+    }
+    &-tab_active {
+      color: $picker-tab-active-color;
+      &:after {
+        position: absolute;
+        right: 0;
+        bottom: -1px;
+        left: 0;
+        height: 2px;
+        background: $picker-tab-active-color;
+        content: '';
+      }
+    }
+    &-grid {
+      display: grid;
+      flex: 1 1 auto;
+      min-height: 0;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 4px;
+      overflow-y: auto;
+      padding: 10px 10px 12px;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+    &-grid_stickers {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-auto-rows: max-content;
+      gap: 12px;
+      align-content: start;
+    }
+    &-item {
+      display: grid;
+      place-items: center;
+      width: 100%;
+      height: 36px;
+      min-width: 0;
+      min-height: 36px;
+      border-radius: 8px;
+      box-sizing: border-box;
+      &:hover {
+        background: $picker-item-hover-bg;
+      }
+    }
+    &-grid_stickers &-item {
+      height: auto;
+      min-height: 0;
+      aspect-ratio: 1;
+      align-self: start;
+    }
+    &-emoji {
+      font-size: 20px;
+    }
+  }
+  &__sticker-image {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: contain;
+  }
+  &__sticker-preview {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+  }
+  &__sticker-message {
+    display: block;
+    width: 160px;
+    height: 160px;
+    padding: 2px 4px;
+    box-sizing: border-box;
+    line-height: 1;
+  }
+
+  &__message_emoji-only {
+    padding: 0;
+    background: transparent !important;
+    box-shadow: none;
+    border-radius: 0;
+  }
+
+  &__message_sticker-only {
+    padding: 0;
+    background: transparent !important;
+    box-shadow: none !important;
+    border-radius: 0;
+  }
+
+  &__message_sticker-only &__message-meta {
+    margin-top: 2px;
+    padding: 2px 5px;
+    color: #fff;
+    background: #000;
+    border-radius: 5px;
+    font-size: 9px;
+  }
+
+  &__message_emoji-only &__message-text {
+    font-size: clamp(52px, 7vw, 76px);
+    line-height: 1.05;
+  }
+
+  &__message_emoji-only &__message-meta {
+    margin-top: 2px;
+    padding: 2px 5px;
+    color: #fff;
+    background: #000;
+    border-radius: 5px;
+    font-size: 9px;
   }
 
   &__send {
@@ -1307,6 +1668,20 @@ $chat-area-author-avatar-size-mobile: 37px;
       flex-basis: 44px;
       width: 44px;
       height: 44px;
+    }
+
+    &__picker {
+      right: 8px;
+      bottom: calc(100% + 8px);
+      width: calc(100% - 16px);
+      height: 316px;
+      min-height: 316px;
+      border-radius: 16px;
+    }
+
+    &__edit-tools {
+      top: 52px;
+      right: 34px;
     }
 
     &__composer_edit {

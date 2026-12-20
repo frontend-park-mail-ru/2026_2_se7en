@@ -118,6 +118,20 @@ export class ChatMessageActions {
     return this.replyTargetId;
   }
 
+  insertTextAtSelection(text: string): number | null {
+    const input = document.querySelector<HTMLTextAreaElement>('[data-message-edit-input]');
+    if (!input || this.editState.messageId === null) return null;
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    input.value = input.value.slice(0, start) + text + input.value.slice(end);
+    this.editState.draft = input.value;
+    const cursor = start + text.length;
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(cursor, cursor);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    return cursor;
+  }
+
   closeMenu(): void {
     if (!this.messageMenuId) return;
     this.messageMenuId = null;
@@ -164,7 +178,9 @@ export class ChatMessageActions {
       this.editState.original = this.editState.draft;
       this.editState.error = '';
       this.update();
-      document.querySelector<HTMLTextAreaElement>('[data-message-edit-input]')?.focus();
+      const editInput = document.querySelector<HTMLTextAreaElement>('[data-message-edit-input]');
+      editInput?.focus();
+      if (editInput) editInput.setSelectionRange(editInput.value.length, editInput.value.length);
       return true;
     }
 

@@ -80,3 +80,6 @@ export type AvatarCropState = CropState & {
   fileName: string;
   target: AvatarCropTarget;
 };
+
+/** Владение открытым пикером эмодзи и стикеров. */
+export type MessagePickerOwner = 'composer' | 'comments' | 'edit' | null;
