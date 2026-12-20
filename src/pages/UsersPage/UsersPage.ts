@@ -169,6 +169,10 @@ export class UsersPage extends Page {
       if (item) this.openProfile(item);
       return;
     }
+    if (target.closest('[data-public-profile-remove-contact]')) {
+      void this.removePublicContact();
+      return;
+    }
     if (target.closest('[data-public-profile-add-contact]')) {
       void this.addToContacts();
     }
@@ -195,6 +199,39 @@ export class UsersPage extends Page {
     };
     this.update();
     this.container?.querySelector<HTMLButtonElement>('[data-public-profile-close]')?.focus();
+  }
+
+  private async removePublicContact(): Promise<void> {
+    const profile = this.publicProfile;
+    if (!profile?.isContact || profile.isRemovingContact) return;
+    profile.isRemovingContact = true;
+    this.update();
+    const result = await ContactsApi.deleteContact({ contact_user_id: profile.userId });
+    profile.isRemovingContact = false;
+    if (result.success) {
+      profile.isContact = false;
+      if (this.publicProfile?.userId === profile.userId) this.publicProfile.isContact = false;
+      this.model.users.value = this.model.users.value.map((item) =>
+        item.user_id === profile.userId ? { ...item, is_contact: false } : item,
+      );
+    }
+    this.update();
+    if (this.publicProfile === profile) {
+      this.container
+        ?.querySelector<HTMLButtonElement>(
+          '[data-public-profile-remove-contact], [data-public-profile-add-contact]',
+        )
+        ?.focus({ preventScroll: true });
+    }
+    eventBus.emit(
+      'snackbar:show',
+      result.success
+        ? { text: 'Контакт удалён', type: 'success' }
+        : {
+            text: result instanceof ApiError ? result.message : 'Не удалось удалить контакт',
+            type: 'error',
+          },
+    );
   }
 
   private async addToContacts(): Promise<void> {
