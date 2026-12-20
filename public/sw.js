@@ -1,13 +1,21 @@
+/**
+ * Service Worker приложения кэширует HTML-оболочку и публичную статику.
+ * Файлы с хешем в имени читаются сначала из кэша. Для оболочки и файлов
+ * без хеша сначала проверяется сеть; при сетевой ошибке используется сохранённая копия.
+ * Чтобы сбросить кэш приложения, повысьте версию в CACHE_NAME.
+ */
 const CACHE_PREFIX = 'svyaz-and-tochka-cache-';
 const CACHE_NAME = `${CACHE_PREFIX}v4`;
 const STATIC_PATH = /^\/(?:assets|design-assets|pictures)\//;
 const HASHED_ASSET = /^\/assets\/(?:[\w-]+\/)*[^/]+-[\w-]{8}\.[\w]+$/;
 const APP_ROUTE = /^\/(?:$|index\.html$|(?:chats|login|register|contacts|users|profile)(?:\/|$))/;
 
+/** Устанавливает новую версию без ожидания закрытия уже открытых вкладок. */
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
 });
 
+/** Удаляет прежние кэши этого приложения и берёт открытые страницы под управление. */
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
@@ -23,6 +31,11 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+/**
+ * Обрабатывает только GET-запросы к страницам приложения и публичной статике своего источника.
+ * Запросы к API и приватным вложениям, равно как Range-запросы и запросы с режимом
+ * no-store, не перехватываются.
+ */
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || request.cache === 'no-store' || request.headers.has('range'))
@@ -37,6 +50,16 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
+/**
+ * Сохраняет только ответы 200 без перенаправления и без Cache-Control: private или no-store.
+ * Для оболочки дополнительно проверяет, что ответ содержит HTML.
+ *
+ * @param {Request} request Исходный запрос браузера.
+ * @param {boolean} immutable Для файла с хешем ищет копию до запроса в сеть;
+ *   иначе проверяет сеть и обращается к кэшу только при сетевой ошибке.
+ * @param {Request|string} [key=request] Ключ кэша; у страниц приложения он общий: /index.html.
+ * @returns {Promise<Response>} Ответ сети или кэша; при недоступности обоих возвращает сетевую ошибку.
+ */
 async function loadAsset(request, immutable, key = request) {
   const cache = await caches.open(CACHE_NAME);
   if (immutable) {
