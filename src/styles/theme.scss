@@ -74,26 +74,31 @@ html[data-theme='dark'] {
     border-radius: 12px;
   }
 
-  .chat-area__picker {
+  .chat-area__composer .chat-area__picker {
     color: #edf1f5;
     background: #24282e;
     border: 1px solid #4b5868;
     box-shadow: 0 14px 35px rgba(0, 0, 0, 0.45);
   }
 
-  .chat-area__picker-tabs,
-  .chat-area__picker-tab {
+  .chat-area__picker .chat-area__picker-tabs,
+  .chat-area__picker .chat-area__picker-tab {
     background: #24282e;
     border-color: #3a424c;
   }
 
-  .chat-area__picker-tab:hover,
-  .chat-area__picker-tab:focus-visible {
+  .chat-area__picker .chat-area__picker-tab:hover,
+  .chat-area__picker .chat-area__picker-tab:focus-visible {
     color: #edf1f5;
     background: #343c45;
   }
 
-  .chat-area__picker-item:hover {
+  .chat-area__picker .chat-area__picker-kaomoji {
+    color: #edf1f5;
+  }
+
+  .chat-area__picker .chat-area__picker-item:hover,
+  .chat-area__picker .chat-area__picker-item:focus-visible {
     background: #313a45;
   }
 

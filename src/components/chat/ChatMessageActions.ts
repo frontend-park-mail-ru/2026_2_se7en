@@ -7,6 +7,7 @@ import {
   ATTACHMENT_LONG_PRESS_MOVE_LIMIT_PX,
   ATTACHMENT_LONG_PRESS_MS,
 } from './ChatMessageActions.constants.ts';
+import { insertTextAtSelection } from '@/helpers/InsertText.ts';
 import type { ChatMessage, MessageDeleteScope } from '@/api/chats/chats.types.ts';
 
 interface MessageEditState {
@@ -118,18 +119,11 @@ export class ChatMessageActions {
     return this.replyTargetId;
   }
 
+  /** Вставляет эмодзи или каомодзи в редактируемое сообщение на месте курсора. */
   insertTextAtSelection(text: string): number | null {
     const input = document.querySelector<HTMLTextAreaElement>('[data-message-edit-input]');
     if (!input || this.editState.messageId === null) return null;
-    const start = input.selectionStart ?? input.value.length;
-    const end = input.selectionEnd ?? start;
-    input.value = input.value.slice(0, start) + text + input.value.slice(end);
-    this.editState.draft = input.value;
-    const cursor = start + text.length;
-    input.focus({ preventScroll: true });
-    input.setSelectionRange(cursor, cursor);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    return cursor;
+    return insertTextAtSelection(input, text);
   }
 
   closeMenu(): void {
