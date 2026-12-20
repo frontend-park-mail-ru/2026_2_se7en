@@ -1,5 +1,5 @@
 const ENTER_DURATION = 220;
-const enterAttribute = 'data-enter';
+const ENTER_ATTRIBUTE = 'data-enter';
 
 /**
  * Анимация появления содержимого при переходе между экранами.
@@ -17,11 +17,11 @@ export class EnterAnimation {
 
   /** Помечает элемент анимацией, пока она идёт. */
   apply(element: HTMLElement | null): void {
-    if (!element || element.hasAttribute(enterAttribute)) return;
+    if (!element || element.hasAttribute(ENTER_ATTRIBUTE)) return;
     const elapsed = Date.now() - this.startedAt;
     if (elapsed >= ENTER_DURATION) return;
     element.style.setProperty('--enter-delay', `${-elapsed}ms`);
-    element.setAttribute(enterAttribute, '');
+    element.setAttribute(ENTER_ATTRIBUTE, '');
   }
 }
 
