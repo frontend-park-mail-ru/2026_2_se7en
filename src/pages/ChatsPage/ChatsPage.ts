@@ -1,6 +1,10 @@
 import './ChatsPage.scss';
 import { ApiError } from '@/api/ApiResponse.ts';
+import { AttachmentComposer } from '@/components/chat/attachments/AttachmentComposer.ts';
+import { AttachmentsApi } from '@/api/chats/attachments/AttachmentsApi.ts';
 import { AvatarCropModal } from '@/components/profile/AvatarCropModal.ts';
+import { Button } from '@/components/core/Button.ts';
+import { CHAT_HISTORY_LIMIT } from './chats.constants.ts';
 import type { ChannelCommentView } from '@/components/chat/ChannelCommentsModal.ts';
 import { ChannelCommentsModal } from '@/components/chat/ChannelCommentsModal.ts';
 import { ChannelsApi } from '@/api/channels/ChannelsApi.ts';
@@ -8,10 +12,8 @@ import { ChatArea } from '@/components/chat/ChatArea.ts';
 import { ChatMessageActions } from '@/components/chat/ChatMessageActions.ts';
 import { ChatsApi } from '@/api/chats/ChatsApi.ts';
 import { ChatsPageModel } from './ChatsPage.model.ts';
-import { ChatsView } from './ChatsPage.types.ts';
 import { Contact } from '@/api/contacts/contacts.types.ts';
 import { ContactsApi } from '@/api/contacts/ContactsApi.ts';
-import type { CropState } from '@/helpers/ImageCrop.ts';
 import { DefaultLayout } from '@/layouts/DefaultLayout.ts';
 import { EnterAnimation } from '@/helpers/EnterAnimation.ts';
 import { Page } from '@/pages/Page.ts';
@@ -19,15 +21,37 @@ import { PagedScroll } from '@/helpers/PagedScroll.ts';
 import { PublicProfileModal } from '@/components/profile/PublicProfileModal.ts';
 import { PublicProfileView } from '@/components/profile/PublicProfileModal.ts';
 import { ROUTES } from '@/constants/Routes.ts';
+import { STATUSES } from '@/constants/Statuses.ts';
 import { SidebarSearchModel } from './SidebarSearch.model.ts';
 import { bindAvatarCrop } from '@/components/profile/AvatarCropModal.ts';
 import { bindCopyValue } from '@/helpers/CopyValue.ts';
+import { captureProfileGalleryAnchor } from '@/components/profile/PublicProfileModal.ts';
+import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
 import { handleMessageSendKeydown } from '@/components/chat/MessageSendForm.ts';
+import { preserveAttachmentBranches } from '@/components/chat/attachments/AttachmentRenderStability.ts';
 import { renderContactPicker } from '@/components/chat/ContactPicker.ts';
+import { restoreProfileGalleryAnchor } from '@/components/profile/PublicProfileModal.ts';
 import { router } from '@/helpers/Router.ts';
 import { toDisplayChat } from '@/helpers/chat.ts';
 import { user } from '@/store/User.ts';
+import type { Attachment, AttachmentsPage } from '@/api/chats/attachments/AttachmentsApi.ts';
+import type {
+  AvatarCropState,
+  AvatarCropTarget,
+  ChatPosition,
+  ChatsView,
+  GalleryCacheEntry,
+  GalleryKind,
+  GalleryRequest,
+  GalleryState,
+  GallerySurface,
+  GroupGalleryTab,
+  MemberPickerReturnView,
+  MessageSearchState,
+  PublicProfileOrigin,
+  ReturningChatPosition,
+} from './ChatsPage.types.ts';
 import type { ChannelDetailResponse, ChannelSubscriber } from '@/api/channels/channels.types.ts';
 import type {
   ChannelFormView,
@@ -38,13 +62,27 @@ import type {
 } from '@/components/chat/chat.types.ts';
 import { type ChatFilter, ChatList } from '@/components/chat/ChatList.ts';
 import type { ChatMember, ChatMessage, Message } from '@/api/chats/chats.types.ts';
+import {
+  MessageAttachments,
+  closeAttachmentViewer,
+  handleAttachmentAction,
+  handleAttachmentMediaEvent,
+  hydrateAttachmentMedia,
+  releaseAttachmentBranch,
+} from '@/components/chat/attachments/MessageAttachments.ts';
 import { SEARCH_SECTIONS, type SearchSection } from '@/components/chat/SidebarSearch.ts';
 import {
+  attachmentCacheGeneration,
+  forgetChatAttachmentCache,
+} from '@/components/chat/attachments/AttachmentMediaCache.ts';
+import {
+  attachmentCaption,
   formatMessageDate,
   formatMessageTime,
   formatViewsCount,
   getChatInitials,
   sortChatsByLastMessage,
+  updateReplyPreview,
 } from '@/helpers/chat.ts';
 import {
   groupSelectionCountText,
@@ -78,6 +116,11 @@ function toGroupMemberView(member: ChatMember): GroupMemberView {
   };
 }
 
+const galleryCacheDuration = 60_000;
+const maxGalleryCacheEntries = 12;
+const maxGalleryCachePages = 4;
+const galleryLoaderDelay = 300;
+
 /**
  * Страница чатов и связанных с ней экранов группы.
  */
@@ -86,11 +129,20 @@ export class ChatsPage extends Page {
 
   private readonly model = new ChatsPageModel();
   private readonly layout = new DefaultLayout();
+  private attachmentViewGeneration = attachmentCacheGeneration();
   private offSelect?: () => void;
   private readonly chatList = new ChatList();
   private readonly chatScroll = new PagedScroll('[data-chat-list]', (direction) => {
     void this.model.loadMoreChats(direction);
   });
+  private readonly attachmentComposer = new AttachmentComposer();
+  private gallery: GalleryState | null = null;
+  private groupInfoTab: GroupGalleryTab = 'members';
+  private backgroundGallery: GalleryState | null = null;
+  private galleryLoadingTimer?: number;
+  private profileGalleryMinBlockSize = 0;
+  private readonly galleryCache = new Map<string, GalleryCacheEntry>();
+  private galleryEventUnsubscribers: Array<() => void> = [];
   private readonly chatArea = new ChatArea();
   private readonly chatListEnter = new EnterAnimation();
   private readonly messageActions = new ChatMessageActions(
@@ -128,21 +180,10 @@ export class ChatsPage extends Page {
   private highlightedMessage: HTMLElement | null = null;
   private messageSearchTimer?: number;
   private messageSearchVersion = 0;
-  private messageSearch: {
-    chatId: string;
-    query: string;
-    currentId?: string;
-    scrollTop: number;
-    items: ChatMessage[];
-    before?: string;
-    loading: boolean;
-    error: boolean;
-  } | null = null;
+  private messageSearch: MessageSearchState | null = null;
   private readonly messageDrafts = new Map<string, string>();
-  private readonly chatPositions = new Map<
-    string,
-    { messageId: string; top: number; before?: string; after?: string; pinned: boolean }
-  >();
+  private readonly chatPositions = new Map<string, ChatPosition>();
+  private returningPosition?: ReturningChatPosition;
 
   private get messageDraft(): string {
     const id = this.model.activeChat.value?.id;
@@ -170,9 +211,10 @@ export class ChatsPage extends Page {
   private contactsError = '';
   private contactRequestVersion = 0;
   private publicProfile: PublicProfileView | null = null;
+  private publicProfileOrigin: PublicProfileOrigin | null = null;
   private readonly selectedMemberIds = new Set<string>();
   private readonly selectedAdditionalMemberIds = new Set<string>();
-  private memberPickerReturnView: 'group-info' | 'group-edit' | 'channel-info' = 'group-info';
+  private memberPickerReturnView: MemberPickerReturnView = 'group-info';
   private channelForm: ChannelFormView = {
     isPublic: true,
     publishPolicy: 'creator',
@@ -181,13 +223,7 @@ export class ChatsPage extends Page {
   private channelAvatarObjectUrl: string | null = null;
   private channelAvatarFile: File | null = null;
   /** Модалка кадрирования аватара: цель — в какую форму попал файл. */
-  private avatarCrop:
-    | (CropState & {
-        src: string;
-        fileName: string;
-        target: 'group-create' | 'group-edit' | 'channel-create' | 'channel-edit';
-      })
-    | null = null;
+  private avatarCrop: AvatarCropState | null = null;
   private channelSubscribers: ChannelSubscriber[] = [];
   private channelSubscriberQuery = '';
   private channelCommentsPostId: string | null = null;
@@ -236,7 +272,15 @@ export class ChatsPage extends Page {
 
   private readonly handleMessageMutation = (): void => {
     const message = this.model.messageMutation.value;
-    if (!message || this.messageSearch?.chatId !== message.chat_id) return;
+    if (!message) return;
+    const deleted = message.is_deleted || message.deleted_for_me;
+    if (deleted) {
+      forgetChatAttachmentCache(message.chat_id);
+      this.invalidateGallery(message.chat_id);
+    } else if (message.type === 'attachment') {
+      this.invalidateGallery(message.chat_id, false);
+    }
+    if (this.messageSearch?.chatId !== message.chat_id) return;
     this.updateSearchMessage(message);
     this.update();
   };
@@ -292,13 +336,15 @@ export class ChatsPage extends Page {
       const author = !isOutgoing
         ? groupMembers.find((member) => member.id === message.user_id)
         : undefined;
+      const senderName =
+        author?.nickname || message.author?.nickname || author?.name || message.author?.first_name;
       const messageAuthor =
-        chat?.type === 'group' && author?.nickname
+        chat?.type === 'group' && !isOutgoing
           ? {
-              id: author.id,
-              name: author.nickname,
-              avatarUrl: author.avatarUrl,
-              initials: getChatInitials(author.nickname),
+              id: author ? message.user_id : undefined,
+              name: senderName || 'Участник',
+              avatarUrl: author?.avatarUrl ?? message.author?.icon_url ?? undefined,
+              initials: senderName ? getChatInitials(senderName) : '?',
             }
           : chat?.type === 'channel' && author
             ? { name: author.name }
@@ -306,9 +352,14 @@ export class ChatsPage extends Page {
       const replySource = message.reply_to?.id
         ? messageItems.find((candidate) => candidate.id === message.reply_to?.id)
         : undefined;
+      const quote = message.reply_to;
+      const replyAuthorId = quote?.user_id ?? replySource?.user_id;
+      const replyDeleted = Boolean(quote?.is_deleted || replySource?.is_deleted);
+      const replyAttachment = replySource?.attachments?.find((item) => item.kind !== 'document');
       return {
         id: message.id,
         text: message.content ?? '',
+        attachments: message.attachments,
         isOutgoing,
         isRead: message.is_read,
         isChannel: chat?.type === 'channel',
@@ -317,27 +368,27 @@ export class ChatsPage extends Page {
         trackView: chat?.type === 'channel',
         time: formatMessageTime(new Date(message.created_at)),
         author: messageAuthor,
-        replyTo: message.reply_to?.nickname
+        replyTo: quote
           ? {
-              id: message.reply_to.id,
-              authorName: message.reply_to.nickname,
-              text: message.reply_to.is_deleted
+              id: quote.id,
+              authorName:
+                (replyAuthorId === currentUserId ? user.getName() : undefined) ||
+                groupMembers.find((member) => member.id === replyAuthorId)?.name ||
+                quote.nickname ||
+                'Пользователь',
+              text: replyDeleted
                 ? 'Сообщение удалено'
-                : (message.reply_to.content ?? ''),
+                : replySource
+                  ? attachmentCaption(replySource)
+                  : (quote.content ?? 'Исходное сообщение'),
+              thumbnail: replyDeleted ? undefined : replyAttachment?.preview_url,
             }
-          : replySource
-            ? {
-                id: replySource.id,
-                authorName:
-                  replySource.user_id === currentUserId
-                    ? user.getName()
-                    : (groupMembers.find((member) => member.id === replySource.user_id)?.nickname ??
-                      'Пользователь'),
-                text: replySource.is_deleted ? 'Сообщение удалено' : (replySource.content ?? ''),
-              }
-            : undefined,
+          : undefined,
         dateLabel: formatMessageDate(new Date(message.created_at)),
-        canEdit: isOutgoing && message.type === 'text' && !message.is_deleted,
+        canEdit:
+          isOutgoing &&
+          (message.type === 'text' || message.type === 'attachment') &&
+          !message.is_deleted,
         canDelete: !message.is_deleted,
         canCopy: !message.is_deleted && message.type === 'text' && Boolean(message.content),
         isDeleted: message.is_deleted,
@@ -365,7 +416,10 @@ export class ChatsPage extends Page {
               ? user.getName()
               : (groupMembers.find((member) => member.id === replyTarget.user_id)?.nickname ??
                 'Пользователь'),
-          text: replyTarget.is_deleted ? 'Сообщение удалено' : (replyTarget.content ?? ''),
+          text: replyTarget.is_deleted ? 'Сообщение удалено' : attachmentCaption(replyTarget),
+          thumbnail: replyTarget.is_deleted
+            ? undefined
+            : replyTarget.attachments?.find((item) => item.kind !== 'document')?.preview_url,
         }
       : undefined;
     const chatContent = this.chatArea.render(chat, chats, loading, networkError, {
@@ -472,6 +526,9 @@ export class ChatsPage extends Page {
               leaveConfirmOpen: this.leaveConfirmOpen,
               loading: membersLoading,
               error: membersError,
+              tab: this.groupInfoTab,
+              attachmentBranchKey: role && chat.id ? `group-gallery:${chat.id}` : undefined,
+              attachmentPanes: role && chat.id ? this.renderGroupAttachmentGallery(chat.id) : '',
             })
           : renderGroupEdit(chat, groupMembers, this.editForm, {
               inert: adding,
@@ -527,8 +584,10 @@ export class ChatsPage extends Page {
 
   private renderLayout(content: string, modifier = ''): string {
     const avatarCropHtml = this.avatarCrop ? AvatarCropModal({ src: this.avatarCrop.src }) : '';
+    const gallery = this.renderAttachmentGallery();
+    const galleryKey = gallery ? this.profileGalleryBranchKey() : '';
     return this.layout.render(
-      `${content}${PublicProfileModal(this.publicProfile)}${avatarCropHtml}${this.renderChannelCommentsModal()}`,
+      `${content}${PublicProfileModal(this.publicProfile, gallery, galleryKey)}${avatarCropHtml}${this.renderChannelCommentsModal()}`,
       modifier,
     );
   }
@@ -760,12 +819,20 @@ export class ChatsPage extends Page {
   }
 
   private async openPublicProfile(userId: string, contact?: Contact): Promise<void> {
+    const active = this.model.activeChat.value;
+    const dialog = contact ? null : active;
     const member = this.model.members.value.find((candidate) => candidate.user_id === userId);
     const profile = contact ?? member?.profile;
     if (!profile) return;
+    const origin = {
+      chatId: active?.id ?? null,
+      generation: attachmentCacheGeneration(),
+    };
+    this.publicProfileOrigin = origin;
 
     if (!contact && !this.contactsLoaded) {
       await this.loadContacts();
+      if (!this.container || !this.ownsPublicProfile(origin)) return;
       if (!this.contactsLoaded) {
         eventBus.emit('snackbar:show', {
           text: this.contactsError || 'Не удалось проверить список контактов. Попробуйте ещё раз.',
@@ -786,6 +853,10 @@ export class ChatsPage extends Page {
       initials: getChatInitials(fullName || profile.nickname),
       isContact: Boolean(contact) || this.contacts.some((item) => item.id === userId),
     };
+    if (this.gallery?.surface !== 'group') this.resetGallery();
+    if (dialog?.type === 'dialog' && dialog.id && dialog.id === this.model.activeChat.value?.id) {
+      void this.loadAttachmentGallery(dialog.id, 'media');
+    }
     this.dialogMenuOpen = false;
     this.update();
     this.container?.querySelector<HTMLButtonElement>('[data-public-profile-close]')?.focus();
@@ -826,6 +897,307 @@ export class ChatsPage extends Page {
     );
   }
 
+  private resetGallery(): void {
+    window.clearTimeout(this.galleryLoadingTimer);
+    this.gallery = null;
+    this.backgroundGallery = null;
+    this.profileGalleryMinBlockSize = 0;
+  }
+
+  private galleryCacheKey(chat: string, kind: GalleryKind): string {
+    return JSON.stringify([chat, kind]);
+  }
+
+  private forgetGalleryCache(chat?: string): void {
+    for (const [key, entry] of this.galleryCache) {
+      if (!chat || entry.chat === chat) this.galleryCache.delete(key);
+    }
+  }
+
+  private cachedGallery(chat: string, kind: GalleryKind): AttachmentsPage[] | undefined {
+    const key = this.galleryCacheKey(chat, kind);
+    const cached = this.galleryCache.get(key);
+    if (!cached) return;
+    this.galleryCache.delete(key);
+    if (cached.generation !== attachmentCacheGeneration() || cached.expires <= Date.now()) return;
+    this.galleryCache.set(key, cached);
+    return cached.pages;
+  }
+
+  private rememberGallery(gallery: GalleryState): void {
+    const key = this.galleryCacheKey(gallery.chat, gallery.kind);
+    const now = Date.now();
+    for (const [previousKey, previous] of this.galleryCache) {
+      if (previous.expires <= now || previous.generation !== gallery.generation) {
+        this.galleryCache.delete(previousKey);
+      }
+    }
+    this.galleryCache.delete(key);
+    this.galleryCache.set(key, {
+      chat: gallery.chat,
+      generation: gallery.generation,
+      expires: now + galleryCacheDuration,
+      pages: gallery.pages.slice(0, maxGalleryCachePages),
+    });
+    while (this.galleryCache.size > maxGalleryCacheEntries) {
+      this.galleryCache.delete(this.galleryCache.keys().next().value!);
+    }
+  }
+
+  private invalidateGallery(chat: string, discard = true, refresh = true): void {
+    this.forgetGalleryCache(chat);
+    if (discard && this.backgroundGallery?.chat === chat) this.backgroundGallery = null;
+    const gallery = this.gallery;
+    if (!gallery || gallery.chat !== chat) return;
+    if (discard) {
+      gallery.pages = [];
+      gallery.ready = false;
+    }
+    if (refresh)
+      void this.loadAttachmentGallery(chat, gallery.kind, 'refresh', true, gallery.surface);
+    else if (gallery.surface === 'profile') this.closePublicProfile();
+    else {
+      this.resetGallery();
+      this.groupInfoTab = 'members';
+      this.update();
+    }
+  }
+
+  private canReadGallery(chat: string, surface: GallerySurface): boolean {
+    const active = this.model.activeChat.value;
+    if (active?.id !== chat) return false;
+    return surface === 'profile'
+      ? Boolean(this.publicProfile)
+      : active.type === 'group' &&
+          Boolean(this.model.role.value) &&
+          (this.view === 'group-info' ||
+            (this.view === 'group-add-members' && this.memberPickerReturnView === 'group-info'));
+  }
+
+  private profileGalleryBranchKey(): string {
+    return this.gallery?.surface === 'profile' && this.publicProfile
+      ? `gallery:${this.gallery.chat}:${this.publicProfile.userId}`
+      : '';
+  }
+
+  private renderAttachmentGallery(): string {
+    const gallery = this.gallery;
+    if (
+      gallery?.surface !== 'profile' ||
+      gallery.generation !== attachmentCacheGeneration() ||
+      !this.canReadGallery(gallery.chat, 'profile')
+    )
+      return '';
+    return `<section data-profile-gallery style="--profile-gallery-min-block-size:${this.profileGalleryMinBlockSize}px" aria-label="Общие вложения"><div class="attachment-gallery-tabs">
+      ${Button({
+        text: 'Медиа',
+        mode: 'unstyled',
+        attrs: { 'data-gallery-kind': 'media', 'aria-pressed': String(gallery.kind === 'media') },
+      })}
+      ${Button({
+        text: 'Файлы',
+        mode: 'unstyled',
+        attrs: { 'data-gallery-kind': 'file', 'aria-pressed': String(gallery.kind === 'file') },
+      })}
+      </div>
+      ${this.renderGalleryPanes(gallery)}
+    </section>`;
+  }
+
+  private renderGroupAttachmentGallery(chat: string): string {
+    const gallery = this.gallery;
+    if (
+      gallery?.surface !== 'group' ||
+      gallery.chat !== chat ||
+      gallery.generation !== attachmentCacheGeneration() ||
+      !this.canReadGallery(chat, 'group')
+    )
+      return '';
+    return this.renderGalleryPanes(gallery);
+  }
+
+  private renderGalleryPanes(gallery: GalleryState): string {
+    const background = this.backgroundGallery;
+    return (['media', 'file'] as const)
+      .map((kind) => {
+        const state =
+          gallery.kind === kind
+            ? gallery
+            : background?.kind === kind &&
+                background.surface === gallery.surface &&
+                background.generation === gallery.generation &&
+                background.chat === gallery.chat
+              ? background
+              : undefined;
+        return state
+          ? `<div id="${gallery.surface}-attachment-${kind}"${state === gallery ? '' : ' hidden'}>${this.renderGalleryPane(state)}</div>`
+          : '';
+      })
+      .join('');
+  }
+
+  private pauseGalleryPane(gallery: GalleryState): void {
+    for (const video of this.container?.querySelectorAll<HTMLVideoElement>(
+      `#${gallery.surface}-attachment-${gallery.kind} video`,
+    ) ?? []) {
+      video.pause();
+    }
+  }
+
+  private renderGalleryPane(gallery: GalleryState): string {
+    const items: Attachment[] = [];
+    const seen = new Set<string>();
+    for (const { items: page } of gallery.pages) {
+      for (const item of page) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        items.push(item);
+      }
+    }
+    const cursor = gallery.pages[gallery.pages.length - 1]?.next_cursor;
+    const emptyText =
+      gallery.surface === 'group'
+        ? gallery.kind === 'media'
+          ? 'В группе пока нет медиа'
+          : 'В группе пока нет документов'
+        : 'Здесь пока нет вложений';
+    return `
+      ${items.length ? MessageAttachments(items, true) : ''}
+      ${gallery.loadingVisible ? '<p role="status">Загрузка…</p>' : ''}
+      ${gallery.error ? `<p role="alert">${escapeHtml(gallery.error)}</p><button type="button" data-gallery-retry>Повторить</button>` : ''}
+      ${gallery.ready && !gallery.error && !items.length ? `<p>${emptyText}</p>` : ''}
+      ${!gallery.error && cursor ? `<button type="button" data-gallery-more${gallery.request ? ' disabled' : ''}>Показать ещё</button>` : ''}
+    `;
+  }
+
+  private async loadAttachmentGallery(
+    chat: string,
+    kind: GalleryKind,
+    request: GalleryRequest = 'refresh',
+    restart = false,
+    surface: GallerySurface = 'profile',
+    activatedTab?: GalleryKind,
+  ): Promise<void> {
+    if (!this.canReadGallery(chat, surface)) return;
+    const generation = attachmentCacheGeneration();
+    let gallery = this.gallery;
+    if (
+      !gallery ||
+      gallery.chat !== chat ||
+      gallery.surface !== surface ||
+      gallery.kind !== kind ||
+      gallery.generation !== generation
+    ) {
+      if (request === 'append') return;
+      if (
+        gallery?.chat === chat &&
+        gallery.surface === surface &&
+        gallery.generation === generation
+      ) {
+        const previous = gallery;
+        this.pauseGalleryPane(previous);
+        previous.requestId += 1;
+        previous.request = undefined;
+        previous.loadingVisible = false;
+        window.clearTimeout(this.galleryLoadingTimer);
+        gallery = this.backgroundGallery ?? null;
+        this.backgroundGallery = previous.ready ? previous : null;
+      } else {
+        this.resetGallery();
+        gallery = null;
+      }
+      if (
+        !gallery ||
+        gallery.chat !== chat ||
+        gallery.surface !== surface ||
+        gallery.kind !== kind ||
+        gallery.generation !== generation
+      ) {
+        const cached = this.cachedGallery(chat, kind);
+        gallery = {
+          chat,
+          kind,
+          surface,
+          generation,
+          pages: cached ?? [],
+          ready: Boolean(cached),
+          requestId: 0,
+          loadingVisible: false,
+        };
+      }
+      this.gallery = gallery;
+    } else if (gallery.request && !restart) return;
+
+    const cursor = gallery.pages[gallery.pages.length - 1]?.next_cursor;
+    if (request === 'append' && !cursor) return;
+
+    const currentGallery = gallery;
+    const requestId = ++gallery.requestId;
+    const isCurrent = () =>
+      this.gallery === currentGallery &&
+      currentGallery.requestId === requestId &&
+      attachmentCacheGeneration() === generation &&
+      this.canReadGallery(chat, surface);
+    gallery.request = request;
+    gallery.error = undefined;
+    gallery.retry = undefined;
+    gallery.loadingVisible = false;
+    window.clearTimeout(this.galleryLoadingTimer);
+    if (!gallery.ready) {
+      this.galleryLoadingTimer = window.setTimeout(() => {
+        if (!isCurrent()) return;
+        currentGallery.loadingVisible = true;
+        this.update();
+      }, galleryLoaderDelay);
+    }
+    this.update(surface === 'profile' ? activatedTab : undefined);
+
+    const nextPages: AttachmentsPage[] = [];
+    let nextCursor = request === 'append' ? cursor : undefined;
+    const refreshCount = request === 'append' ? 1 : Math.max(1, gallery.pages.length);
+    let error = '';
+    for (let index = 0; index < refreshCount; index += 1) {
+      const result = await AttachmentsApi.list(chat, kind, nextCursor);
+      if (!isCurrent()) return;
+      if (result.success === false) {
+        error = result.message || 'Не удалось загрузить вложения';
+        if (
+          result.status === STATUSES.UNAUTHORIZED ||
+          result.status === STATUSES.FORBIDDEN ||
+          result.status === STATUSES.NOT_FOUND
+        ) {
+          this.forgetGalleryCache(chat);
+          forgetChatAttachmentCache(chat, true);
+          this.backgroundGallery = null;
+          currentGallery.pages = [];
+          currentGallery.ready = false;
+        }
+        break;
+      }
+      const returnedCursor = result.data.next_cursor;
+      if (returnedCursor && returnedCursor === nextCursor) {
+        nextPages.push({ ...result.data, next_cursor: null });
+        break;
+      }
+      nextPages.push(result.data);
+      if (!returnedCursor) break;
+      nextCursor = returnedCursor;
+    }
+    window.clearTimeout(this.galleryLoadingTimer);
+    currentGallery.request = undefined;
+    currentGallery.loadingVisible = false;
+    if (error) {
+      currentGallery.error = error;
+      currentGallery.retry = request === 'append' && currentGallery.ready ? request : 'refresh';
+    } else {
+      currentGallery.pages =
+        request === 'append' ? [...currentGallery.pages, ...nextPages] : nextPages;
+      currentGallery.ready = true;
+      this.rememberGallery(currentGallery);
+    }
+    this.update();
+  }
+
   private async addPublicProfileToContacts(profile = this.publicProfile): Promise<void> {
     if (!profile || profile.isContact || profile.isAddingContact) return;
 
@@ -862,12 +1234,46 @@ export class ChatsPage extends Page {
     }
   }
 
-  private closePublicProfile(): void {
-    this.publicProfile = null;
-    this.update();
+  private ownsPublicProfile(origin = this.publicProfileOrigin): boolean {
+    return (
+      origin !== null &&
+      origin === this.publicProfileOrigin &&
+      origin.chatId === (this.model.activeChat.value?.id ?? null) &&
+      origin.generation === attachmentCacheGeneration()
+    );
   }
 
-  private update(): void {
+  private resetPublicProfile(): void {
+    this.publicProfileOrigin = null;
+    this.publicProfile = null;
+    if (this.gallery?.surface === 'profile') this.resetGallery();
+  }
+
+  private closePublicProfile(): void {
+    const wasOpen = this.publicProfile !== null;
+    this.resetPublicProfile();
+    if (wasOpen) this.update();
+  }
+
+  private update(activatedProfileTab?: GalleryKind): void {
+    const active = this.model.activeChat.value;
+    if (this.publicProfileOrigin && !this.ownsPublicProfile()) this.resetPublicProfile();
+    if (this.gallery?.surface === 'group') {
+      if (
+        active?.id !== this.gallery.chat ||
+        this.gallery.generation !== attachmentCacheGeneration()
+      ) {
+        this.resetGallery();
+        this.groupInfoTab = 'members';
+      } else if (!this.model.role.value) {
+        this.forgetGalleryCache(this.gallery.chat);
+        forgetChatAttachmentCache(this.gallery.chat, true);
+        this.resetGallery();
+        this.groupInfoTab = 'members';
+      }
+    }
+    if (this.attachmentComposer.chat && this.attachmentComposer.chat !== active?.id)
+      this.attachmentComposer.close();
     if (!this.container) {
       return;
     }
@@ -905,9 +1311,26 @@ export class ChatsPage extends Page {
       : undefined;
     this.chatScroll.capture(this.container);
     this.messageScroll.capture(this.container);
-    this.replaceContent(this.render());
+    const generation = attachmentCacheGeneration();
+    const profileAnchor =
+      generation === this.attachmentViewGeneration
+        ? captureProfileGalleryAnchor(this.container, this.profileGalleryBranchKey())
+        : undefined;
+    if (profileAnchor?.minBlockSize !== undefined)
+      this.profileGalleryMinBlockSize = profileAnchor.minBlockSize;
+    DefaultLayout.update(this.container, this.render(), {
+      preserve:
+        generation === this.attachmentViewGeneration
+          ? (current, next) => preserveAttachmentBranches(current, next, releaseAttachmentBranch)
+          : undefined,
+      dispose: releaseAttachmentBranch,
+    });
+    this.attachmentViewGeneration = generation;
+    hydrateAttachmentMedia(this.container);
     this.bindEvents();
     this.chatListEnter.apply(this.container.querySelector('.chat-panel__list'));
+    if (profileAnchor)
+      restoreProfileGalleryAnchor(this.container, profileAnchor, activatedProfileTab);
 
     const nextForm = this.container.querySelector('.channel-view__form, .group-view__content');
     if (
@@ -958,11 +1381,12 @@ export class ChatsPage extends Page {
     );
 
     const history = this.container.querySelector<HTMLElement>('[data-message-history]');
+    this.restoreChatPosition(history);
     if (history && historyKey === history.dataset.scrollKey) {
       if (this.messageSearch?.query.trim() && historyScroll !== undefined) {
         history.scrollTop = historyScroll;
       }
-      if (focusedMessageId) {
+      if (focusedMessageId && (!activeElement || !history.contains(activeElement))) {
         history
           .querySelector<HTMLElement>(`[data-message-id="${CSS.escape(focusedMessageId)}"]`)
           ?.focus({ preventScroll: true });
@@ -1061,6 +1485,7 @@ export class ChatsPage extends Page {
     if (this.actionPending) return;
     this.actionPending = true;
     const fromContactPicker = this.view === 'contact-picker';
+    this.closePublicProfile();
     this.saveChatPosition();
     const result = await this.model.createDialog(userId);
     this.actionPending = false;
@@ -1083,6 +1508,7 @@ export class ChatsPage extends Page {
   }
 
   private readonly openChannelFromLocation = (): void => {
+    this.closePublicProfile();
     const match = ROUTES.CHANNEL_PATTERN.exec(window.location.pathname);
     if (!match) return;
 
@@ -1102,12 +1528,20 @@ export class ChatsPage extends Page {
   private saveChatPosition(): void {
     const history = this.container?.querySelector<HTMLElement>('[data-message-history]');
     const chatId = history?.dataset.scrollKey;
-    if (!history || !chatId || !history.clientHeight || this.messageSearch?.query.trim()) return;
+    if (
+      !history ||
+      !chatId ||
+      !history.clientHeight ||
+      this.messageSearch?.query.trim() ||
+      this.returningPosition?.chatId === chatId
+    )
+      return;
     const bounds = history.getBoundingClientRect();
     const rows = [...history.querySelectorAll<HTMLElement>('[data-message-id]')];
     const index = rows.findIndex((row) => row.getBoundingClientRect().bottom > bounds.top);
     const row = rows[index];
     if (!row?.dataset.messageId) return;
+    this.chatPositions.delete(chatId);
     this.chatPositions.set(chatId, {
       messageId: row.dataset.messageId,
       top: row.getBoundingClientRect().top - bounds.top,
@@ -1118,9 +1552,40 @@ export class ChatsPage extends Page {
         history.dataset.hasNewer !== 'true' &&
         history.scrollHeight - history.clientHeight - history.scrollTop < 32,
     });
+    while (this.chatPositions.size > CHAT_HISTORY_LIMIT) {
+      const oldest = this.chatPositions.keys().next().value;
+      if (oldest === undefined) break;
+      this.chatPositions.delete(oldest);
+    }
+  }
+
+  private restoreChatPosition(history: HTMLElement | null): void {
+    const pending = this.returningPosition;
+    if (
+      !history ||
+      !pending ||
+      history.dataset.scrollKey !== pending.chatId ||
+      history.getAttribute('aria-busy') === 'true'
+    )
+      return;
+    const { position } = pending;
+    if (position.pinned) {
+      if (history.dataset.hasNewer === 'true' || !history.querySelector('[data-message-id]'))
+        return;
+      history.scrollTop = history.scrollHeight;
+    } else {
+      const row = history.querySelector<HTMLElement>(
+        `[data-message-id="${CSS.escape(position.messageId)}"]`,
+      );
+      if (!row) return;
+      history.scrollTop +=
+        row.getBoundingClientRect().top - history.getBoundingClientRect().top - position.top;
+    }
+    this.returningPosition = undefined;
   }
 
   private openChat(chatId: string, messageId?: string, channelResult = false): void {
+    this.closePublicProfile();
     const active = this.model.activeChat.value;
     if (
       !messageId &&
@@ -1129,11 +1594,14 @@ export class ChatsPage extends Page {
       active.isSubscribed !== false
     )
       return;
+    closeAttachmentViewer();
     this.saveChatPosition();
     this.replyScroll?.abort();
     if (ROUTES.CHANNEL_PATTERN.test(window.location.pathname)) router.replaceState(ROUTES.HOME);
     const version = ++this.chatNavigationVersion;
     const position = !messageId ? this.chatPositions.get(chatId) : undefined;
+    const pending = position ? { chatId, position } : undefined;
+    this.returningPosition = pending;
     const targetId = messageId ?? (position && !position.pinned ? position.messageId : undefined);
     this.openingMessage = Boolean(targetId);
     window.clearTimeout(this.messageSearchTimer);
@@ -1157,26 +1625,23 @@ export class ChatsPage extends Page {
             ? { after: position.after }
             : { before: position.before }
           : undefined,
+        Boolean(position),
       )
       .then(async (found) => {
         if (!this.container || version !== this.chatNavigationVersion) return;
-        if (position?.pinned && this.model.activeChat.value?.type !== 'channel') {
+        if (
+          found &&
+          this.returningPosition?.position.pinned &&
+          this.model.messagePagination.state.value.previous &&
+          this.model.activeChat.value?.type !== 'channel'
+        ) {
           await this.model.loadLatestMessages();
           if (!this.container || version !== this.chatNavigationVersion) return;
         }
         this.openingMessage = false;
         const history = this.container.querySelector<HTMLElement>('[data-message-history]');
-        if (position?.pinned && history) {
-          this.chatArea.scrollToLatest(this.container, chatId);
-        } else if (position && history) {
-          const row = history.querySelector<HTMLElement>(
-            `[data-message-id="${CSS.escape(position.messageId)}"]`,
-          );
-          if (row) {
-            history.scrollTop +=
-              row.getBoundingClientRect().top - history.getBoundingClientRect().top - position.top;
-          }
-        }
+        this.restoreChatPosition(history);
+        if (this.returningPosition === pending) this.returningPosition = undefined;
         if (!messageId) {
           if (!found && channelResult) {
             eventBus.emit('snackbar:show', { text: 'Не удалось открыть канал', type: 'error' });
@@ -1304,6 +1769,71 @@ export class ChatsPage extends Page {
       this.searchQuery = '';
       this.sidebarSearch = null;
       this.update();
+      return;
+    }
+
+    if (handleAttachmentAction(event, target)) return;
+    const gallery = this.gallery;
+    const groupTab = target.closest<HTMLElement>('[data-group-info-tab]')?.dataset.groupInfoTab;
+    if (groupTab === 'members' || groupTab === 'media' || groupTab === 'file') {
+      const chatId = this.model.activeChat.value?.id;
+      if (
+        !chatId ||
+        this.view !== 'group-info' ||
+        !this.canReadGallery(chatId, 'group') ||
+        groupTab === this.groupInfoTab
+      )
+        return;
+      this.groupInfoTab = groupTab;
+      this.openMemberMenuId = null;
+      if (groupTab === 'members') {
+        if (gallery?.surface === 'group') this.pauseGalleryPane(gallery);
+        this.update();
+      } else if (gallery?.surface === 'group' && gallery.kind === groupTab && gallery.request) {
+        this.update();
+      } else {
+        void this.loadAttachmentGallery(chatId, groupTab, 'refresh', false, 'group');
+      }
+      this.container
+        ?.querySelector<HTMLButtonElement>(`[data-group-info-tab="${groupTab}"]`)
+        ?.focus({ preventScroll: true });
+      return;
+    }
+    const galleryKind = target.closest<HTMLElement>('[data-gallery-kind]')?.dataset.galleryKind;
+    if (gallery?.surface === 'profile' && (galleryKind === 'media' || galleryKind === 'file')) {
+      if (gallery.kind !== galleryKind) {
+        void this.loadAttachmentGallery(
+          gallery.chat,
+          galleryKind,
+          'refresh',
+          false,
+          'profile',
+          galleryKind,
+        );
+      }
+      return;
+    }
+    const galleryButton = target.closest('[data-gallery-more], [data-gallery-retry]');
+    if (gallery && galleryButton?.closest(`#${gallery.surface}-attachment-${gallery.kind}`)) {
+      const request = galleryButton.matches('[data-gallery-more]') ? 'append' : gallery.retry;
+      void this.loadAttachmentGallery(gallery.chat, gallery.kind, request, false, gallery.surface);
+      return;
+    }
+    const attach = target.closest<HTMLButtonElement>('[data-message-attach]');
+    const chat = this.model.activeChat.value;
+    if (attach && chat?.id) {
+      const chatId = chat.id;
+      const draft = this.messageDraft;
+      const reply =
+        chat.type === 'channel' ? undefined : (this.messageActions.getReplyTargetId() ?? undefined);
+      this.attachmentComposer.open(attach, chatId, draft, reply, (message) => {
+        if (this.messageDrafts.get(chatId) === draft) this.messageDrafts.delete(chatId);
+        if (this.model.activeChat.value?.id === chatId) this.messageActions.clearReplyTarget();
+        this.model.acceptMessage(message);
+        this.update();
+        if (this.model.activeChat.value?.id === chatId && this.container)
+          this.chatArea.scrollToLatest(this.container, chatId);
+      });
       return;
     }
 
@@ -1626,6 +2156,7 @@ export class ChatsPage extends Page {
     }
 
     if (target.closest('[data-group-back]')) {
+      if (this.view === 'group-info' && this.gallery?.surface === 'group') this.resetGallery();
       switch (this.view) {
         case 'group-details':
           this.view = 'group-members';
@@ -1646,6 +2177,8 @@ export class ChatsPage extends Page {
 
     if (target.closest('[data-open-group-info]')) {
       if (this.model.activeChat.value?.type !== 'group') return;
+      this.groupInfoTab = 'members';
+      if (this.gallery?.surface === 'group') this.resetGallery();
       this.view = 'group-info';
       this.dialogMenuOpen = false;
       this.update();
@@ -1781,11 +2314,16 @@ export class ChatsPage extends Page {
       }
       this.actionPending = true;
 
+      const leavingGroupId = this.model.activeChat.value?.id;
       void this.model.leaveGroup().then((result) => {
         this.actionPending = false;
         if (result instanceof ApiError) {
           eventBus.emit('snackbar:show', { text: result.message, type: 'error' });
         } else {
+          if (leavingGroupId) {
+            forgetChatAttachmentCache(leavingGroupId, true);
+            this.invalidateGallery(leavingGroupId, true, false);
+          }
           this.leaveConfirmOpen = false;
           this.view = 'chat';
         }
@@ -1799,6 +2337,8 @@ export class ChatsPage extends Page {
       this.actionPending = true;
 
       const deletingChannel = this.model.activeChat.value?.type === 'channel';
+      const deletingGroupId =
+        this.model.activeChat.value?.type === 'group' ? this.model.activeChat.value.id : undefined;
       void (
         deletingChannel
           ? ChannelsApi.deleteChannel(this.model.activeChat.value?.id ?? '')
@@ -1808,6 +2348,10 @@ export class ChatsPage extends Page {
         if (result instanceof ApiError) {
           this.deleteError = result.message;
         } else {
+          if (deletingGroupId) {
+            forgetChatAttachmentCache(deletingGroupId, true);
+            this.invalidateGallery(deletingGroupId, true, false);
+          }
           this.deleteConfirmOpen = false;
           this.view = 'chat';
           if (deletingChannel) {
@@ -1990,7 +2534,9 @@ export class ChatsPage extends Page {
   private updateSearchMessage(message: ChatMessage): void {
     if (this.messageSearch?.chatId !== message.chat_id) return;
     this.messageSearch.items = this.messageSearch.items.map((item) =>
-      item.id === message.id ? message : item,
+      item.id === message.id
+        ? { ...message, reply_to: message.reply_to ?? item.reply_to }
+        : updateReplyPreview(item, message),
     );
   }
 
@@ -2025,7 +2571,9 @@ export class ChatsPage extends Page {
     const id = this.model.activeChat.value?.id;
     this.chatNavigationVersion += 1;
     this.openingMessage = false;
+    this.returningPosition = undefined;
     if (!this.model.closeChat()) return false;
+    this.resetPublicProfile();
     if (ROUTES.CHANNEL_PATTERN.test(window.location.pathname)) router.replaceState(ROUTES.HOME);
     this.view = 'list';
     this.messageDraft = '';
@@ -2041,6 +2589,7 @@ export class ChatsPage extends Page {
 
   private readonly handleEscape = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+    if (document.querySelector('.attachment-dialog[open], .attachment-image-viewer[open]')) return;
     if (this.avatarCrop) {
       this.closeAvatarCrop();
     } else if (this.publicProfile) {
@@ -2237,10 +2786,7 @@ export class ChatsPage extends Page {
   };
 
   /** Открывает модалку кадрирования для выбранного файла. */
-  private openAvatarCrop(
-    file: File,
-    target: 'group-create' | 'group-edit' | 'channel-create' | 'channel-edit',
-  ): void {
+  private openAvatarCrop(file: File, target: AvatarCropTarget): void {
     this.avatarCrop = {
       src: URL.createObjectURL(file),
       fileName: file.name,
@@ -2656,7 +3202,13 @@ export class ChatsPage extends Page {
 
   async afterMount(): Promise<void> {
     this.container?.addEventListener('click', this.handleContainerClick);
+    this.container?.addEventListener('load', handleAttachmentMediaEvent, true);
+    this.container?.addEventListener('error', handleAttachmentMediaEvent, true);
     this.container?.addEventListener('contextmenu', this.handleContainerContextMenu);
+    if (this.container) {
+      this.messageActions.bindAttachmentGestures(this.container);
+      hydrateAttachmentMedia(this.container);
+    }
     this.container?.addEventListener('keydown', this.handleContainerKeydown);
     document.addEventListener('keydown', this.handleEscape);
     this.container?.addEventListener('wheel', this.handleFilterWheel, { passive: false });
@@ -2664,12 +3216,62 @@ export class ChatsPage extends Page {
     this.container?.addEventListener('change', this.handleContainerChange);
     this.container?.addEventListener('submit', this.handleContainerSubmit);
     this.offSelect = eventBus.on('chats:select', ({ id }) => this.openChat(id));
+    const clearGallery = () => {
+      this.chatPositions.clear();
+      this.returningPosition = undefined;
+      this.forgetGalleryCache();
+      const hadProfile = this.publicProfile !== null;
+      this.resetPublicProfile();
+      if (this.gallery?.surface === 'group') {
+        this.resetGallery();
+        this.groupInfoTab = 'members';
+        this.update();
+      } else if (hadProfile) this.update();
+    };
+    this.galleryEventUnsubscribers = [
+      eventBus.on('user:login', clearGallery),
+      eventBus.on('user:logout', clearGallery),
+      eventBus.on('auth:unauthorized', clearGallery),
+      eventBus.on('ws:event', ({ type, payload }) => {
+        if (
+          !payload ||
+          typeof payload !== 'object' ||
+          !('chat_id' in payload) ||
+          typeof payload.chat_id !== 'string'
+        )
+          return;
+        const member =
+          'member' in payload && payload.member && typeof payload.member === 'object'
+            ? payload.member
+            : payload;
+        if (
+          type === 'chat.deleted' ||
+          (type === 'member.deleted' && 'user_id' in member && member.user_id === user.getId())
+        ) {
+          this.chatPositions.delete(payload.chat_id);
+          if (this.returningPosition?.chatId === payload.chat_id)
+            this.returningPosition = undefined;
+          this.invalidateGallery(payload.chat_id, true, false);
+        } else if (type === 'message.deleted') {
+          this.forgetGalleryCache(payload.chat_id);
+        }
+      }),
+    ];
     this.model.start();
     window.addEventListener('popstate', this.openChannelFromLocation);
     this.openChannelFromLocation();
   }
 
   unmount(): void {
+    this.attachmentComposer.close();
+    closeAttachmentViewer();
+    this.messageActions.unbindAttachmentGestures();
+    if (this.container) releaseAttachmentBranch(this.container);
+    this.resetPublicProfile();
+    this.resetGallery();
+    this.forgetGalleryCache();
+    for (const unsubscribe of this.galleryEventUnsubscribers) unsubscribe();
+    this.galleryEventUnsubscribers = [];
     this.replyScroll?.abort();
     window.removeEventListener('popstate', this.openChannelFromLocation);
     this.offSelect?.();
@@ -2682,6 +3284,8 @@ export class ChatsPage extends Page {
     this.highlightedMessage = null;
     this.messageSearchVersion += 1;
     this.container?.removeEventListener('click', this.handleContainerClick);
+    this.container?.removeEventListener('load', handleAttachmentMediaEvent, true);
+    this.container?.removeEventListener('error', handleAttachmentMediaEvent, true);
     this.container?.removeEventListener('contextmenu', this.handleContainerContextMenu);
     this.container?.removeEventListener('keydown', this.handleContainerKeydown);
     document.removeEventListener('keydown', this.handleEscape);

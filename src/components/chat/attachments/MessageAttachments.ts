@@ -2,8 +2,8 @@ import './MessageAttachments.scss';
 import type { Attachment } from '@/api/chats/attachments/AttachmentsApi.ts';
 import { BYTES_IN_MIB } from '@/constants/Bytes.ts';
 import { Button } from '@/components/core/Button.ts';
-import type { MediaGeometry } from '@/components/chat/attachments/AttachmentMediaLayout.ts';
-import { attachmentIcon } from '@/components/chat/attachments/AttachmentIcons.ts';
+import type { MediaGeometry } from './AttachmentMediaLayout.ts';
+import { attachmentIcon } from './AttachmentIcons.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
 import { formatDurationFromMilliseconds } from '@/helpers/Time.ts';
@@ -14,7 +14,7 @@ import {
   attachmentRowGeometry,
   layoutAttachmentAlbum,
   mediaGeometry,
-} from '@/components/chat/attachments/AttachmentMediaLayout.ts';
+} from './AttachmentMediaLayout.ts';
 import {
   attachmentCacheGeneration,
   attachmentSource,
@@ -24,12 +24,9 @@ import {
   onAttachmentChatInvalidated,
   releaseAttachmentObjectUrl,
   retainAttachmentImageUrl,
-} from '@/components/chat/attachments/AttachmentMediaCache.ts';
+} from './AttachmentMediaCache.ts';
 
-import {
-  closeAttachmentViewer,
-  openAttachmentImage,
-} from '@/components/chat/attachments/AttachmentImageViewer.ts';
+import { closeAttachmentViewer, openAttachmentImage } from './AttachmentImageViewer.ts';
 
 type MediaAttachment = Extract<Attachment, { kind: 'image' | 'video' }>;
 type MediaTile = { item: MediaAttachment; dimensions?: MediaGeometry };

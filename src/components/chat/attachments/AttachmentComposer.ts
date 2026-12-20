@@ -3,7 +3,7 @@ import { AttachmentsApi } from '@/api/chats/attachments/AttachmentsApi.ts';
 import { BYTES_IN_MIB } from '@/constants/Bytes.ts';
 import { Button } from '@/components/core/Button.ts';
 import type { ChatMessage } from '@/api/chats/chats.types.ts';
-import { attachmentIcon } from '@/components/chat/attachments/AttachmentIcons.ts';
+import { attachmentIcon } from './AttachmentIcons.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { formatFileSize } from '@/helpers/FileSize.ts';
 
