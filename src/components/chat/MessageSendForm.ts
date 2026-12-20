@@ -52,7 +52,7 @@ export function MessageSendForm({
   return `
     <form class="chat-area__composer${replyingTo ? ' chat-area__composer_reply' : ''}" data-message-form>
       ${replyingTo ? MessageReplyPreview({ replyingTo }) : ''}
-      ${Button({ text: `<img src="${asset('f4e99.svg')}" alt="" width="19" height="19">`, mode: 'unstyled', className: 'chat-area__attach', ariaLabel: 'Прикрепить файл', title: 'Вложения скоро появятся', disabled: true, attrs: { 'data-message-attach': '' } })}
+      ${Button({ text: '<span class="chat-area__attach-icon" aria-hidden="true"></span>', mode: 'unstyled', className: 'chat-area__attach', ariaLabel: 'Прикрепить файл', title: 'Прикрепить файл', attrs: { 'data-message-attach': '' } })}
       <div class="chat-area__input-wrap">
         <textarea name="message" rows="1" spellcheck="false" maxlength="4096" placeholder="${escapeHtml(placeholder)}" aria-label="Сообщение" data-message-input>
 ${escapeHtml(draft)}</textarea>
