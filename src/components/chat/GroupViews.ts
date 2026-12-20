@@ -4,6 +4,7 @@ import { Button } from '@/components/core/Button.ts';
 import type { DisplayChat } from '@/api/chats/chats.types.ts';
 import { GROUP_INFO_TABS } from './GroupViews.constants.ts';
 import { GROUP_MAX_MEMBERS } from '@/pages/ChatsPage/chats.constants.ts';
+import type { GroupInfoTab } from './GroupViews.types.ts';
 import { Input } from '@/components/core/Input.ts';
 import { PanelSearch } from '@/components/core/PanelSearch.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
@@ -265,7 +266,6 @@ export function renderMemberRemoveConfirm(
   `;
 }
 
-type GroupInfoTab = (typeof GROUP_INFO_TABS)[number][0];
 type GroupInfoView = GroupMembersView & {
   tab?: GroupInfoTab;
   attachmentPanes?: string;
