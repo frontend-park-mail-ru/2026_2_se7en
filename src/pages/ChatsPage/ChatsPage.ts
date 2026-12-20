@@ -123,7 +123,6 @@ function toGroupMemberView(member: ChatMember): GroupMemberView {
 const galleryCacheDuration = 60_000;
 const maxGalleryCacheEntries = 12;
 const maxGalleryCachePages = 4;
-const galleryLoaderDelay = 300;
 
 /**
  * Страница чатов и связанных с ней экранов группы.

@@ -1,11 +1,9 @@
 import { Button } from '@/components/core/Button.ts';
-import { EMOJI_OPTIONS } from '@/constants/Picker.ts';
-import { KAOMOJI_OPTIONS } from './kaomoji.ts';
 import { MessageReplyPreview } from './MessageReplyPreview.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
+import { EMOJI_OPTIONS, KAOMOJI_OPTIONS, STICKER_OPTIONS } from '@/constants/Picker.ts';
 import type { MessagePickerTab, MessageReplyView } from './chat.types.ts';
-import { STICKER_OPTIONS, renderStickerImage } from './stickers.ts';
-export { STICKER_OPTIONS, stickerEmoji } from './stickers.ts';
+export { stickerEmoji } from './stickers.ts';
 
 interface MessageSendFormOptions {
   draft?: string;
