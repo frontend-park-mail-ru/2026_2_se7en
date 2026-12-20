@@ -5,6 +5,7 @@ import type { ChannelPublishPolicy, Message, MessageDeleteScope } from '@/api/ch
 export type ChannelRole = 'creator' | 'subscriber' | 'guest';
 
 export interface MessageEditView {
+  allowEmpty?: boolean;
   draft?: string;
   error?: string;
 }
@@ -19,6 +20,7 @@ export interface MessageDeleteView {
 }
 
 export interface MessageReplyView {
+  thumbnail?: string;
   id: string;
   authorName: string;
   text: string;

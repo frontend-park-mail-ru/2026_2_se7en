@@ -2,6 +2,7 @@ import { Button } from '@/components/core/Button.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 
 interface MessageEditFormOptions {
+  allowEmpty?: boolean;
   draft?: string;
   error?: string;
   pending?: boolean;
@@ -10,6 +11,7 @@ interface MessageEditFormOptions {
 /** Формирует HTML-разметку формы редактирования сообщения. */
 export function MessageEditForm({
   draft = '',
+  allowEmpty = false,
   error,
   pending = false,
 }: MessageEditFormOptions): string {
@@ -22,7 +24,7 @@ export function MessageEditForm({
       <textarea name="message-edit" rows="1" maxlength="4096" placeholder="Текст сообщения…" aria-label="Редактируемое сообщение" ${pending ? 'disabled' : ''} data-message-edit-input>
 ${escapeHtml(draft)}</textarea>
       ${error ? `<span class="chat-area__edit-error" role="alert">${escapeHtml(error)}</span>` : '<span class="chat-area__edit-hint">Изменения появятся после сохранения.</span>'}
-      ${Button({ text: pending ? 'Сохранение…' : error ? 'Повторить' : 'Сохранить', type: 'submit', mode: 'unstyled', className: 'chat-area__edit-save', disabled: !draft.trim() || pending, attrs: { 'data-save-message-edit': '' } })}
+      ${Button({ text: pending ? 'Сохранение…' : error ? 'Повторить' : 'Сохранить', type: 'submit', mode: 'unstyled', className: 'chat-area__edit-save', disabled: (!allowEmpty && !draft.trim()) || pending, attrs: { 'data-save-message-edit': '' } })}
     </form>
   `;
 }
