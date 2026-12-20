@@ -1,11 +1,17 @@
 .profile-security {
-  @include flex-column;
-  gap: 1.5rem;
+  &__title {
+    margin-bottom: 0.5rem;
+    color: $gray-900;
+    font-size: 1rem;
+    font-weight: 700;
+  }
 
   &__row {
     @include flex-align-center;
+    flex-wrap: wrap;
     justify-content: space-between;
-    padding-bottom: 1rem;
+    gap: 0 0.75rem;
+    padding: 0.75rem 0;
     border-bottom: 1px solid $gray-100;
 
     &:last-child {
@@ -16,30 +22,38 @@
 
   &__info {
     @include flex-column;
-    gap: 0.25rem;
+    flex: 1 1 7rem;
     min-width: 0;
-  }
-
-  &__label {
+    gap: 0.25rem;
     font-size: 0.875rem;
-    color: $gray-500;
+    color: $gray-600;
   }
 
   &__value {
-    @include truncate;
-    font-size: 1rem;
     color: $gray-900;
+    font-size: 1rem;
     font-weight: 500;
+    @include wrap-long-words;
   }
 
-  &__btn {
+  &__btn.button {
+    min-height: 44px;
+    padding: 0.5rem;
     font-size: 0.875rem;
     font-weight: 600;
-    color: $gray-900;
-    padding: 0.5rem;
+  }
+}
 
-    &:hover {
-      color: $gray-600;
-    }
+@media (max-width: 480px) {
+  .profile-security__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.125rem;
+    padding-block: 0.5rem;
+  }
+
+  .profile-security__btn.button {
+    justify-self: start;
+    margin-inline-start: -0.5rem;
   }
 }

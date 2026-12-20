@@ -29,7 +29,6 @@ export const VALID_TABS: ProfileTab[] = [
   'email',
   'phone',
   'password',
-  'menu',
 ];
 
 /**
@@ -165,6 +164,25 @@ export class ProfilePageModel {
     return this.changedPublicFields().length > 0;
   }
 
+  hasUnsavedChanges(): boolean {
+    switch (this.activeTab.value) {
+      case 'public':
+        return this.isPublicFormDirty();
+      case 'email':
+        return this.formValues.email.trim() !== (this.profile.value?.email ?? '');
+      case 'phone':
+        return this.formValues.phone.trim() !== (this.profile.value?.phone_number ?? '');
+      case 'password':
+        return Boolean(
+          this.formValues.old_password ||
+          this.formValues.new_password ||
+          this.formValues.confirm_password,
+        );
+      default:
+        return false;
+    }
+  }
+
   private changedPublicFields(): Array<'first_name' | 'last_name' | 'nickname' | 'bio'> {
     const data = this.profile.value;
     return (['first_name', 'last_name', 'nickname', 'bio'] as const).filter(
@@ -204,7 +222,7 @@ export class ProfilePageModel {
 
   private async submit(): Promise<void> {
     const tab = this.activeTab.value;
-    if (this.isSubmitting.value || tab === 'security' || tab === 'overview' || tab === 'menu') {
+    if (this.isSubmitting.value || tab === 'security' || tab === 'overview') {
       return;
     }
 

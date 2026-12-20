@@ -1,7 +1,9 @@
 import './ProfileOverview.scss';
 import { Button } from '@/components/core/Button';
 import { PROFILE_TEXTS } from '@/constants/Profile';
+import { ROUTES } from '@/constants/Routes';
 import { escapeHtml } from '@/helpers/EscapeHtml';
+import { CheckIcon, CopyIcon } from '@/components/core/Icons';
 import type { ProfileData, PublicProfileData } from '@/api/profile/profile.types';
 
 export function ProfileOverview(profile: ProfileData, isOwnProfile?: true): string;
@@ -42,47 +44,62 @@ export function ProfileOverview(
       )
       .join('');
 
+  const heading = `<h2 class="profile-overview__name">${escapeHtml(displayName)}</h2>`;
+  const nickname = profile.nickname
+    ? `
+      <div class="profile-overview__nickname-row">
+        <p class="profile-overview__nickname">@${escapeHtml(profile.nickname)}</p>
+        ${
+          isOwnProfile
+            ? `${Button({
+                text: `<span data-copy-glyph>${CopyIcon}</span><span data-copy-success>${CheckIcon}</span>`,
+                mode: 'ghost',
+                className: 'profile-overview__copy',
+                ariaLabel: 'Скопировать никнейм',
+                title: 'Скопировать никнейм',
+                attrs: { 'data-copy-value': profile.nickname, 'data-copy-feedback': 'icon' },
+              })}
+              <span class="profile-overview__copy-status" role="status" data-copy-status></span>`
+            : Button({
+                text: 'Скопировать',
+                mode: 'secondary',
+                className: 'profile-overview__copy',
+                attrs: { 'data-copy-value': profile.nickname },
+              })
+        }
+      </div>
+    `
+    : '';
+
   return `
-    <article class="profile-overview" aria-label="Данные профиля">
+    <article class="profile-overview${isOwnProfile ? ' profile-overview_own' : ''}" aria-label="Данные профиля">
       <div class="profile-overview__cover" aria-hidden="true"></div>
       <div class="profile-overview__body">
         <div class="profile-overview__avatar" role="img" aria-label="Аватар ${escapeHtml(displayName)}">
           <span aria-hidden="true">${escapeHtml(initial)}</span>
           ${avatarUrl ? `<img src="${escapeHtml(avatarUrl)}" alt="" data-profile-avatar>` : ''}
         </div>
-        <h2 class="profile-overview__name">${escapeHtml(displayName)}</h2>
         ${
-          profile.nickname
-            ? `
-        <div class="profile-overview__nickname-row">
-          <p class="profile-overview__nickname">@${escapeHtml(profile.nickname)}</p>
-          ${Button({ text: 'Скопировать', mode: 'secondary', className: 'profile-overview__copy', attrs: { 'data-copy-value': profile.nickname } })}
-        </div>
-      `
-            : ''
+          isOwnProfile
+            ? `<div class="profile-overview__identity">
+                <div class="profile-overview__identity-text">${heading}${nickname}</div>
+                <a href="${ROUTES.PROFILE_PUBLIC}" class="button button_secondary profile-overview__edit">Редактировать</a>
+              </div>`
+            : `${heading}${nickname}`
         }
         ${isOwnProfile ? '' : '<div class="profile-overview__actions" data-profile-contact-actions></div>'}
         <section class="profile-overview__section" aria-labelledby="profile-public-title">
-          <h3 id="profile-public-title" class="profile-overview__heading">Публичная информация</h3>
-          ${isOwnProfile ? '<p class="profile-overview__description">Эти данные видят другие пользователи</p>' : ''}
-          <dl class="profile-overview__details">${renderRows(rows)}</dl>
-          <h4 class="profile-overview__heading profile-overview__about-title">О себе</h4>
+          ${
+            isOwnProfile
+              ? '<h3 id="profile-public-title" class="profile-overview__heading profile-overview__about-title">О себе</h3>'
+              : `
+                <h3 id="profile-public-title" class="profile-overview__heading">Публичная информация</h3>
+                <dl class="profile-overview__details">${renderRows(rows)}</dl>
+                <h4 class="profile-overview__heading profile-overview__about-title">О себе</h4>
+              `
+          }
           <p class="profile-overview__bio${profile.bio?.trim() ? '' : ' profile-overview__muted'}">${escapeHtml(profile.bio?.trim() || 'Описание пока не добавлено')}</p>
         </section>
-        ${
-          isOwnProfile && 'email' in profile
-            ? `
-          <section class="profile-overview__section" aria-labelledby="profile-private-title">
-            <h3 id="profile-private-title" class="profile-overview__heading">Личная информация</h3>
-            <p class="profile-overview__description">Видна только вам</p>
-            <dl class="profile-overview__details">${renderRows([
-              { label: 'Почта', value: profile.email },
-              { label: 'Телефон', value: profile.phone_number },
-            ])}</dl>
-          </section>
-        `
-            : ''
-        }
       </div>
     </article>
   `;

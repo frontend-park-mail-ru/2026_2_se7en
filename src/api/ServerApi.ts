@@ -1,4 +1,3 @@
-import { BASE_URL } from '@/api/api.constants.ts';
 import { PUBLIC_AUTH_URLS } from '@/api/auth/auth.constants.ts';
 import { STATUSES } from '@/constants/Statuses';
 import { eventBus } from '@/helpers/EventBus';
