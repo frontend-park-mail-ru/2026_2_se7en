@@ -33,6 +33,7 @@ import type {
   ContactPreview,
   GroupFormView,
   GroupMemberView,
+  MessagePickerTab,
   MessageReplyView,
 } from '@/components/chat/chat.types.ts';
 import { type ChatFilter, ChatList } from '@/components/chat/ChatList.ts';
@@ -76,6 +77,9 @@ function toGroupMemberView(member: ChatMember): GroupMemberView {
     role: member.role,
   };
 }
+
+/** Владение открытым пикером эмодзи и стикеров. */
+export type MessagePickerOwner = 'composer' | 'comments' | 'edit' | null;
 
 /**
  * Страница чатов и связанных с ней экранов группы.
@@ -200,8 +204,8 @@ export class ChatsPage extends Page {
   private channelCommentsExtra: ChatMessage[] = [];
   private previousBodyOverflow = '';
   private messagePickerOpen = false;
-  private messagePickerTab: 'emoji' | 'stickers' = 'emoji';
-  private messagePickerOwner: 'composer' | 'comments' | 'edit' | null = null;
+  private messagePickerTab: MessagePickerTab = 'emoji';
+  private messagePickerOwner: MessagePickerOwner | null = null;
 
   constructor() {
     super();
@@ -1315,7 +1319,7 @@ export class ChatsPage extends Page {
     }
 
     const pickerTab = target.closest<HTMLElement>('[data-picker-tab]')?.dataset.pickerTab as
-      'emoji' | 'stickers' | undefined;
+      MessagePickerTab | undefined;
     if (pickerTab) {
       this.messagePickerTab = pickerTab;
       this.update();

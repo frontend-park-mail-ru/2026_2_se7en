@@ -25,6 +25,9 @@ export interface MessageReplyView {
   stickerId?: string;
 }
 
+/** Вкладка пикера эмодзи и стикеров. */
+export type MessagePickerTab = 'emoji' | 'stickers';
+
 /** Настройки отображения области диалога. */
 export interface ChatAreaOptions {
   searchQuery?: string;
@@ -55,7 +58,7 @@ export interface ChatAreaOptions {
   replyTargetId?: string;
   channelRole?: ChannelRole;
   messagePickerOpen?: boolean;
-  messagePickerTab?: 'emoji' | 'stickers';
+  messagePickerTab?: MessagePickerTab;
   messageEditPickerOpen?: boolean;
 }
 

@@ -1,4 +1,5 @@
 import { Button } from '@/components/core/Button.ts';
+import type { MessagePickerTab } from './chat.types.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { MessagePickerButton, renderMessagePicker } from './MessageSendForm.ts';
 
@@ -7,7 +8,7 @@ interface MessageEditFormOptions {
   error?: string;
   pending?: boolean;
   pickerOpen?: boolean;
-  pickerTab?: 'emoji' | 'stickers';
+  pickerTab?: MessagePickerTab;
   showStickerTab?: boolean;
 }
 

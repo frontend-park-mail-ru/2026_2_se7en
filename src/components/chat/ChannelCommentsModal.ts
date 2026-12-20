@@ -3,6 +3,7 @@ import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
 import type { ChatAreaOptions } from './chat.types.ts';
 import { MessageEditForm } from './MessageEditForm.ts';
+import type { MessagePickerTab } from './chat.types.ts';
 import type { MessageReplyView } from './chat.types.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { MessagePickerButton, MessageSendButton, renderMessagePicker } from './MessageSendForm.ts';
@@ -47,7 +48,7 @@ export interface ChannelCommentsModalOptions extends Pick<
   draft?: string;
   sending?: boolean;
   messagePickerOpen?: boolean;
-  messagePickerTab?: 'emoji' | 'stickers';
+  messagePickerTab?: MessagePickerTab;
 }
 
 /** Обсуждение публикации канала. */

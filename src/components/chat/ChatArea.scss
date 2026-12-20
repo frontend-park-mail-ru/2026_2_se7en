@@ -1,6 +1,15 @@
 $chat-area-author-avatar-size: 43px;
 $chat-area-author-avatar-size-mobile: 37px;
 
+// Цвета пикера эмодзи и стикеров.
+$picker-bg: #fff;
+$picker-color: #9aa8ba;
+$picker-tab-border: #edf2f7;
+$picker-tab-hover-color: #142033;
+$picker-tab-hover-bg: #eaf5ff;
+$picker-tab-active-color: #2389f5;
+$picker-item-hover-bg: #edf4fb;
+
 .chat-area {
   position: relative;
   @include flex;
@@ -1278,7 +1287,7 @@ $chat-area-author-avatar-size-mobile: 37px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background: #fff;
+    background: $picker-bg;
     border-radius: 18px;
     box-shadow: 0 14px 35px rgba(20, 32, 51, 0.2);
     &-tabs {
@@ -1287,7 +1296,7 @@ $chat-area-author-avatar-size-mobile: 37px;
       grid-template-columns: 1fr 1fr;
       height: 44px;
       min-height: 44px;
-      border-bottom: 1px solid #edf2f7;
+      border-bottom: 1px solid $picker-tab-border;
       box-sizing: border-box;
     }
     &-tabs_single {
@@ -1297,28 +1306,28 @@ $chat-area-author-avatar-size-mobile: 37px;
       position: relative;
       min-width: 0;
       height: 44px;
-      color: #9aa8ba;
+      color: $picker-color;
       font-size: 12px;
-      background: #fff;
+      background: $picker-bg;
       box-sizing: border-box;
       transition:
         background 0.15s ease,
         color 0.15s ease;
       &:hover,
       &:focus-visible {
-        color: #142033;
-        background: #eaf5ff;
+        color: $picker-tab-hover-color;
+        background: $picker-tab-hover-bg;
       }
     }
     &-tab_active {
-      color: #2389f5;
+      color: $picker-tab-active-color;
       &:after {
         position: absolute;
         right: 0;
         bottom: -1px;
         left: 0;
         height: 2px;
-        background: #2389f5;
+        background: $picker-tab-active-color;
         content: '';
       }
     }
@@ -1349,7 +1358,7 @@ $chat-area-author-avatar-size-mobile: 37px;
       border-radius: 8px;
       box-sizing: border-box;
       &:hover {
-        background: #edf4fb;
+        background: $picker-item-hover-bg;
       }
     }
     &-grid_stickers &-item {

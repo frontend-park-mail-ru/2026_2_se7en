@@ -1,9 +1,10 @@
 import { Button } from '@/components/core/Button.ts';
+import { EMOJI_OPTIONS } from '@/constants/Picker.ts';
 import { MessageReplyPreview } from './MessageReplyPreview.ts';
-import type { MessageReplyView } from './chat.types.ts';
+import { STICKER_OPTIONS } from '@/constants/Picker.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
-import { STICKER_OPTIONS, renderStickerImage } from './stickers.ts';
-export { STICKER_OPTIONS, stickerEmoji } from './stickers.ts';
+import { renderStickerImage } from './stickers.ts';
+import type { MessagePickerTab, MessageReplyView } from './chat.types.ts';
 
 interface MessageSendFormOptions {
   draft?: string;
@@ -11,60 +12,15 @@ interface MessageSendFormOptions {
   replyingTo?: MessageReplyView;
   placeholder?: string;
   pickerOpen?: boolean;
-  pickerTab?: 'emoji' | 'stickers';
+  pickerTab?: MessagePickerTab;
 }
 
 const asset = (name: string): string => `/design-assets/${name}`;
 
-export const EMOJI_OPTIONS = [
-  '😀',
-  '😊',
-  '😂',
-  '🥰',
-  '😍',
-  '😘',
-  '😜',
-  '😇',
-  '😢',
-  '😁',
-  '🤩',
-  '😃',
-  '😎',
-  '😉',
-  '👍',
-  '🖤',
-  '💥',
-  '😈',
-  '😻',
-  '🙏',
-  '🤣',
-  '😡',
-  '😋',
-  '🙈',
-  '😅',
-  '😏',
-  '🤗',
-  '😱',
-  '🤓',
-  '✨',
-  '🎉',
-  '😄',
-  '😐',
-  '😮',
-  '😴',
-  '🤭',
-  '🤠',
-  '💯',
-  '🔥',
-  '💔',
-  '✅',
-  '👋',
-];
-
 /** Формирует пикер эмодзи и стикеров для формы отправки. */
 export function renderMessagePicker(
   open: boolean,
-  tab: 'emoji' | 'stickers',
+  tab: MessagePickerTab,
   { showStickerTab = true }: { showStickerTab?: boolean } = {},
 ): string {
   if (!open) return '';
