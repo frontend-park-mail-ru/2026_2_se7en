@@ -17,6 +17,10 @@ import {
   MessageSentIcon,
   SearchIcon,
 } from '@/components/core/Icons.ts';
+import {
+  MessageAttachments,
+  attachmentMessageWidth,
+} from '@/components/chat/attachments/MessageAttachments.ts';
 import { renderStickerImage, renderStickerReplyPreview } from './stickers.ts';
 
 const asset = (name: string): string => `/design-assets/${name}`;
@@ -183,13 +187,18 @@ export class ChatArea {
     pattern?: RegExp,
     current = false,
     menuOpen = false,
+    isGroup = false,
   ): string {
     const canEdit = message.canEdit ?? message.isOutgoing;
     const canDelete = message.canDelete ?? message.isOutgoing;
     const canCopy = message.canCopy ?? true;
-    const author = message.author;
-    const hasGroupAuthor = Boolean(author?.id && author.name);
+    const hasGroupAuthor = isGroup && !message.isOutgoing;
+    const author =
+      message.author ?? (hasGroupAuthor ? { name: 'Участник', initials: '?' } : undefined);
+    const authorId = hasGroupAuthor ? author?.id : undefined;
     const canReply = !message.isDeleted && !message.isChannel;
+    const hasMessageActions = canEdit || canDelete || canCopy || canReply;
+    const attachments = message.attachments ?? [];
     if (message.isDeleted) {
       return `
         <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}">
@@ -201,7 +210,8 @@ export class ChatArea {
       `;
     }
 
-    const emojiOnly = !message.stickerId && !pattern && isLargeEmojiMessage(message.text);
+    const emojiOnly =
+      !attachments.length && !message.stickerId && !pattern && isLargeEmojiMessage(message.text);
     const compactChannelMessage = Boolean(message.isChannel && (emojiOnly || message.stickerId));
     const messageHtml = message.stickerId
       ? `<span class="chat-area__sticker-message">${renderStickerImage(message.stickerId)}</span>`
@@ -236,7 +246,7 @@ export class ChatArea {
       ? Button({
           text: message.replyTo.stickerId
             ? renderStickerReplyPreview(message.replyTo.stickerId, message.replyTo.authorName)
-            : `<span class="chat-area__reply-quote-author">${escapeHtml(message.replyTo.authorName)}</span><span class="chat-area__reply-quote-text">${escapeHtml(message.replyTo.text)}</span>`,
+            : `${message.replyTo.thumbnail ? `<img class="chat-area__reply-thumbnail" data-attachment-source="${escapeHtml(message.replyTo.thumbnail)}" data-attachment-render-key="reply:${escapeHtml(message.replyTo.thumbnail)}" alt="">` : ''}<span class="chat-area__reply-quote-copy"><span class="chat-area__reply-quote-author">${escapeHtml(message.replyTo.authorName)}</span><span class="chat-area__reply-quote-text">${escapeHtml(message.replyTo.text)}</span></span>`,
           mode: 'unstyled',
           className: 'chat-area__reply-quote',
           attrs: { 'data-message-jump': escapeHtml(message.replyTo.id) },
@@ -264,9 +274,9 @@ export class ChatArea {
           })
         : '';
     return `
-      <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}${hasGroupAuthor ? ' chat-area__message-row_group' : ''}${message.isChannel ? ' chat-area__message-row_channel' : ''}${menuOpen ? ' chat-area__message-row_context-open' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="-1" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}" ${!message.isChannel && !message.isOutgoing && !message.isRead ? 'data-unread-message' : ''} ${message.trackView ? 'data-track-view' : ''}>
+      <div class="chat-area__message-row${message.isOutgoing ? ' chat-area__message-row_outgoing' : ''}${hasGroupAuthor ? ' chat-area__message-row_group' : ''}${message.isChannel ? ' chat-area__message-row_channel' : ''}${menuOpen ? ' chat-area__message-row_context-open' : ''}" ${current ? 'aria-current="true"' : ''} tabindex="${attachments.length && hasMessageActions ? 0 : -1}" data-scroll-row="${escapeHtml(String(message.id))}" data-message-id="${escapeHtml(String(message.id))}" ${!message.isChannel && !message.isOutgoing && !message.isRead ? 'data-unread-message' : ''} ${message.trackView ? 'data-track-view' : ''}>
         ${
-          (canEdit || canDelete || canCopy || canReply) && !menuOpen
+          hasMessageActions && !menuOpen
             ? `
           <div class="chat-area__message-actions" data-message-actions>
             ${canReply ? Button({ text: 'Ответить', mode: 'unstyled', attrs: { 'data-message-reply': escapeHtml(String(message.id)) } }) : ''}
@@ -279,26 +289,28 @@ export class ChatArea {
         }
         ${
           hasGroupAuthor
-            ? Button({
-                text: AvatarImage(author?.avatarUrl, author?.initials ?? ''),
-                mode: 'unstyled',
-                className: 'chat-area__message-author-avatar',
-                ariaLabel: `Открыть профиль ${author?.name ?? ''}`,
-                attrs: { 'data-open-user-profile': author?.id ?? '' },
-              })
+            ? authorId
+              ? Button({
+                  text: AvatarImage(author?.avatarUrl, author?.initials ?? '?'),
+                  mode: 'unstyled',
+                  className: 'chat-area__message-author-avatar',
+                  ariaLabel: `Открыть профиль ${author?.name ?? ''}`,
+                  attrs: { 'data-open-user-profile': authorId },
+                })
+              : `<span class="chat-area__message-author-avatar" aria-hidden="true">${AvatarImage(author?.avatarUrl, author?.initials ?? '?')}</span>`
             : ''
         }
         ${message.isChannel ? `<div class="chat-area__channel-thread${channelCommentsHtml ? ' chat-area__channel-thread_has-comments' : ''}${compactChannelMessage ? ' chat-area__channel-thread_compact' : ''}${compactChannelMessage && channelCommentsHtml ? ' chat-area__channel-thread_compact-comments' : ''}">` : ''}
-        <div class="chat-area__message${message.isOutgoing ? ' chat-area__message_outgoing' : ''}${author?.name ? ' chat-area__message_group' : ''}${message.replyTo ? ' chat-area__message_reply' : ''}${emojiOnly ? ' chat-area__message_emoji-only' : ''}${message.stickerId ? ' chat-area__message_sticker-only' : ''}${compactChannelMessage && channelCommentsHtml ? ' chat-area__message_channel-compact' : ''}">
+        <div class="chat-area__message${attachments.length ? ' chat-area__message_attachments' : ''}${message.isOutgoing ? ' chat-area__message_outgoing' : ''}${author?.name ? ' chat-area__message_group' : ''}${message.replyTo ? ' chat-area__message_reply' : ''}${emojiOnly ? ' chat-area__message_emoji-only' : ''}${message.stickerId ? ' chat-area__message_sticker-only' : ''}${compactChannelMessage && channelCommentsHtml ? ' chat-area__message_channel-compact' : ''}"${attachments.length ? ` style="--attachment-width:${attachmentMessageWidth(attachments)}px"` : ''}>
           ${
             author?.name
-              ? hasGroupAuthor
+              ? authorId
                 ? Button({
                     text: escapeHtml(author.name),
                     mode: 'unstyled',
                     className: 'chat-area__message-author',
                     attrs: {
-                      'data-open-user-profile': author.id ?? '',
+                      'data-open-user-profile': authorId,
                       'data-tooltip': author.name,
                     },
                   })
@@ -306,7 +318,8 @@ export class ChatArea {
               : ''
           }
           ${replyHtml}
-          <span class="chat-area__message-text">${messageHtml}</span>
+          ${attachments.length ? MessageAttachments(attachments) : ''}
+          ${messageHtml ? `<span class="chat-area__message-text">${messageHtml}</span>` : ''}
           ${compactChannelMessage && channelCommentsHtml ? '' : messageMetaHtml}
         </div>
         ${compactChannelMessage && channelCommentsHtml ? `<div class="chat-area__channel-compact-footer">${messageMetaHtml}${channelCommentsHtml}</div>` : channelCommentsHtml}
@@ -582,6 +595,7 @@ export class ChatArea {
                       pattern,
                       Boolean(query) && index === currentIndex,
                       String(options.messageMenuId) === String(message.id),
+                      isGroup,
                     )}
                   `;
                 })
@@ -614,6 +628,7 @@ export class ChatArea {
           editing
             ? MessageEditForm({
                 draft: options.messageEdit?.draft,
+                allowEmpty: options.messageEdit?.allowEmpty,
                 error: options.messageEdit?.error,
                 pending: options.messageActionPending,
                 pickerOpen: options.messageEditPickerOpen,

@@ -8,3 +8,6 @@ export const REMOTE_TYPING_TIMEOUT_MS = 6 * MS_IN_SECOND;
 
 /** Максимальное количество участников в группе, включая создателя. */
 export const GROUP_MAX_MEMBERS = 100;
+
+/** Максимум сессионных позиций и границ истории для возврата в чаты. */
+export const CHAT_HISTORY_LIMIT = 12;

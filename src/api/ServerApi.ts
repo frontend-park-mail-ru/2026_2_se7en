@@ -1,16 +1,23 @@
 import { PUBLIC_AUTH_URLS } from '@/api/auth/auth.constants.ts';
-import { STATUSES } from '@/constants/Statuses';
 import { eventBus } from '@/helpers/EventBus';
 import { ApiError, type ApiResult, ApiSuccess, type ErrorData } from '@/api/ApiResponse.ts';
 import { BASE_URL, REQUEST_TIMEOUT_MS } from '@/api/api.constants.ts';
-import { CSRF_HEADER, CSRF_TOKEN_REFRESH_MS, CSRF_URL, SAFE_METHODS } from '@/api/csrf.constants.ts';
+import {
+  CSRF_HEADER,
+  CSRF_TOKEN_REFRESH_MS,
+  CSRF_URL,
+  SAFE_METHODS,
+} from '@/api/csrf.constants.ts';
 import { ERROR_CODES, ERROR_MESSAGES } from '@/api/error.constants.ts';
+import { STATUSES, isSuccessfulHttpStatus } from '@/constants/Statuses.ts';
 
 interface ApiRequestOptions extends Omit<RequestInit, 'body' | 'headers' | 'credentials'> {
   body?: unknown;
   headers?: HeadersInit;
   contentType?: string;
   skipAuthRedirect?: boolean;
+  timeoutMs?: number;
+  onUploadProgress?: (loaded: number, total: number) => void;
 }
 
 /** Формат ответа GET /csrf. */
@@ -37,9 +44,10 @@ export class ServerApi {
   private static async withRequestTimeout<T>(
     request: (signal: AbortSignal) => Promise<T>,
     externalSignal?: AbortSignal | null,
+    timeoutMs = REQUEST_TIMEOUT_MS,
   ): Promise<T> {
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
     const abortFromExternalSignal = (): void => controller.abort();
 
     if (externalSignal?.aborted) {
@@ -93,6 +101,56 @@ export class ServerApi {
     }
   }
 
+  private static sendUpload(
+    url: string,
+    method: string,
+    headers: Headers,
+    body: FormData,
+    signal: AbortSignal,
+    onProgress: (loaded: number, total: number) => void,
+  ): Promise<{ response: Pick<Response, 'ok' | 'status'>; data: unknown }> {
+    if (signal.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'));
+
+    const xhr = new XMLHttpRequest();
+    const abort = (): void => xhr.abort();
+    return new Promise<{ response: Pick<Response, 'ok' | 'status'>; data: unknown }>(
+      (resolve, reject) => {
+        xhr.upload.onprogress = (event): void =>
+          onProgress(event.loaded, event.lengthComputable ? event.total : 0);
+        xhr.onload = (): void => {
+          let data: unknown = null;
+          if (
+            xhr.status !== STATUSES.NO_CONTENT &&
+            xhr.getResponseHeader('content-type')?.includes('application/json')
+          ) {
+            try {
+              data = JSON.parse(xhr.responseText);
+            } catch {
+              data = null;
+            }
+          }
+          resolve({
+            response: { ok: isSuccessfulHttpStatus(xhr.status), status: xhr.status },
+            data,
+          });
+        };
+        xhr.onerror = (): void => reject(new TypeError('Network error'));
+        xhr.onabort = (): void => reject(new DOMException('Aborted', 'AbortError'));
+
+        xhr.open(method, url);
+        xhr.withCredentials = true;
+        headers.forEach((value, name) => xhr.setRequestHeader(name, value));
+        signal.addEventListener('abort', abort, { once: true });
+        onProgress(0, 0);
+        if (signal.aborted) {
+          reject(new DOMException('Aborted', 'AbortError'));
+          return;
+        }
+        xhr.send(body);
+      },
+    ).finally(() => signal.removeEventListener('abort', abort));
+  }
+
   /**
    * Выполняет запрос и возвращает успешный результат
    * либо объект ошибки.
@@ -111,7 +169,7 @@ export class ServerApi {
       headers.set('Content-Type', options.contentType ?? 'application/json');
     }
 
-    const { body, skipAuthRedirect, ...restOptions } = options;
+    const { body, skipAuthRedirect, timeoutMs, onUploadProgress, ...restOptions } = options;
 
     const config: RequestInit = {
       ...restOptions,
@@ -141,21 +199,35 @@ export class ServerApi {
         headers.set(CSRF_HEADER, csrf);
       }
 
-      const send = (): Promise<{ response: Response; data: unknown }> =>
-        ServerApi.withRequestTimeout(async (signal) => {
-          const response = await fetch(url, { ...config, signal });
-          const data =
-            response.headers.get('content-type')?.includes('application/json') &&
-            response.status !== STATUSES.NO_CONTENT
-              ? await response.json().catch(() => null)
-              : null;
-          return { response, data };
-        }, config.signal);
+      const send = (): Promise<{ response: Pick<Response, 'ok' | 'status'>; data: unknown }> =>
+        ServerApi.withRequestTimeout(
+          async (signal) => {
+            if (isFormData && onUploadProgress) {
+              return ServerApi.sendUpload(
+                url,
+                method,
+                headers,
+                body as FormData,
+                signal,
+                onUploadProgress,
+              );
+            }
+            const response = await fetch(url, { ...config, signal });
+            const data =
+              response.headers.get('content-type')?.includes('application/json') &&
+              response.status !== STATUSES.NO_CONTENT
+                ? await response.json().catch(() => null)
+                : null;
+            return { response, data };
+          },
+          config.signal,
+          timeoutMs,
+        );
 
       let { response, data: responseData } = await send();
       if (
         requiresCsrf &&
-        response.status === 403 &&
+        response.status === STATUSES.FORBIDDEN &&
         (responseData as ErrorData | null)?.message === 'Invalid CSRF token' &&
         sessionGeneration === ServerApi.csrfGeneration
       ) {

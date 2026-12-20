@@ -106,12 +106,13 @@ export class ChatsApi extends ServerApi {
     chatId: string,
     messageId: string,
     content: string,
+    attachmentCaption = false,
   ): Promise<ApiResult<ChatMessage>> {
     return this._request<ChatMessage>(
       `${chatMessagesUrl(chatId)}/${encodeURIComponent(messageId)}`,
       {
         method: 'PATCH',
-        body: { content },
+        body: { content, ...(attachmentCaption ? { attachment_caption: true } : {}) },
       },
     );
   }

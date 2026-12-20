@@ -1,6 +1,6 @@
 import { Page } from '@/pages/Page.ts';
-import { ROUTES } from '@/constants/Routes.ts';
 import { PageEnter } from '@/helpers/EnterAnimation.ts';
+import { ROUTES } from '@/constants/Routes.ts';
 
 export type PageConstructor = typeof Page;
 
@@ -152,7 +152,18 @@ export class Router {
 
     document.addEventListener('click', (event: MouseEvent) => {
       const link = (event.target as HTMLElement | null)?.closest('a');
-      if (!link) return;
+      if (
+        !link ||
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        link.hasAttribute('download') ||
+        (link.target && link.target !== '_self')
+      )
+        return;
 
       const href = link.getAttribute('href');
       const ignoredPrefixes = ['http', '//', '#'];

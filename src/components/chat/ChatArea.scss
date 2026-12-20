@@ -1221,6 +1221,36 @@ $picker-item-hover-bg: #edf4fb;
     place-items: center;
     width: 42px;
     height: 42px;
+    padding: 0;
+    color: #6c7b91;
+    border-radius: 50%;
+
+    &:hover {
+      color: #142033;
+      background: #f5faff;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #78b8f1;
+      outline-offset: 2px;
+    }
+
+    html[data-theme='dark'] & {
+      color: var(--dark-text);
+      background: transparent;
+      border: 0;
+
+      &:hover {
+        color: var(--dark-white);
+        background: var(--dark-hover-bg);
+      }
+    }
+
+    &-icon {
+      @include size(19px);
+      background-color: currentColor;
+      mask: url('/design-assets/f4e99.svg') center / contain no-repeat;
+    }
   }
 
   &__input-wrap {

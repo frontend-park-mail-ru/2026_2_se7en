@@ -4,6 +4,7 @@ import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { MessagePickerButton, renderMessagePicker } from './MessageSendForm.ts';
 
 interface MessageEditFormOptions {
+  allowEmpty?: boolean;
   draft?: string;
   error?: string;
   pending?: boolean;
@@ -15,6 +16,7 @@ interface MessageEditFormOptions {
 /** Формирует HTML-разметку формы редактирования сообщения. */
 export function MessageEditForm({
   draft = '',
+  allowEmpty = false,
   error,
   pending = false,
   pickerOpen = false,
@@ -31,7 +33,7 @@ export function MessageEditForm({
 ${escapeHtml(draft)}</textarea>
       <div class="chat-area__edit-tools">${MessagePickerButton(pickerOpen)}</div>
       ${error ? `<span class="chat-area__edit-error" role="alert">${escapeHtml(error)}</span>` : '<span class="chat-area__edit-hint">Изменения появятся после сохранения.</span>'}
-      ${Button({ text: pending ? 'Сохранение…' : error ? 'Повторить' : 'Сохранить', type: 'submit', mode: 'unstyled', className: 'chat-area__edit-save', disabled: !draft.trim() || pending, attrs: { 'data-save-message-edit': '' } })}
+      ${Button({ text: pending ? 'Сохранение…' : error ? 'Повторить' : 'Сохранить', type: 'submit', mode: 'unstyled', className: 'chat-area__edit-save', disabled: (!allowEmpty && !draft.trim()) || pending, attrs: { 'data-save-message-edit': '' } })}
       ${renderMessagePicker(pickerOpen, pickerTab, { showStickerTab })}
     </form>
   `;
