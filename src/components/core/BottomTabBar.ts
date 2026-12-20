@@ -46,7 +46,7 @@ export class BottomTabBar {
           attrs: { 'aria-haspopup': 'menu', 'aria-expanded': 'false' },
         })}
         <div class="bottom-bar__menu" role="menu" aria-label="Меню профиля">
-          <a href="${ROUTES.PROFILE_MENU}" class="bottom-bar__menu-item" role="menuitem" data-menu-close>
+          <a href="${ROUTES.PROFILE}" class="bottom-bar__menu-item" role="menuitem" data-menu-close>
             Профиль
           </a>
           ${Button({

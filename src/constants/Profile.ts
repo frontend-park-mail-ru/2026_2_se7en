@@ -5,17 +5,10 @@ export const PROFILE_FORM_ID = 'profile-form';
 export const PROFILE_SUBMIT_ID = 'profile-submit';
 
 export const PROFILE_TEXTS = {
-  TITLE_SECURITY: 'Аккаунт и безопасность',
   TITLE_PUBLIC: 'Редактировать профиль',
   TITLE_PHONE: 'Новый телефон',
   TITLE_PASSWORD: 'Новый пароль',
   TITLE_EMAIL: 'Новая почта',
-
-  SUBTITLE_SECURITY: 'Аккаунт и безопасность',
-  SUBTITLE_PUBLIC: 'Публичный профиль',
-
-  MENU_PUBLIC: 'Редактировать профиль',
-  MENU_SECURITY: 'Аккаунт и безопасность',
 
   LABEL_EMAIL: 'Почта',
   LABEL_PHONE: 'Телефон',
@@ -28,12 +21,10 @@ export const PROFILE_TEXTS = {
   LABEL_NEW_PASSWORD: 'Новый пароль',
   LABEL_CONFIRM_PASSWORD: 'Подтвердите новый пароль',
 
-  BTN_CHANGE: 'Изменить',
   BTN_CANCEL: 'Отмена',
   BTN_SAVE: 'Сохранить',
   BTN_SAVING: 'Сохранение...',
 
-  PASSWORD_MASK: '•••••••••••',
   HINT_OPTIONAL: 'Необязательно',
   HINT_BIO: 'Необязательно, до 1000 символов',
   HINT_PASSWORD_LENGTH: '8–16 символов',
@@ -86,7 +77,7 @@ export const PROFILE_REGEXES = {
 
 /** Поля, относящиеся к каждой вкладке профиля. */
 export const PROFILE_TAB_FIELDS: Record<
-  Exclude<ProfileTab, 'security' | 'overview' | 'menu'>,
+  Exclude<ProfileTab, 'security' | 'overview'>,
   ProfileField[]
 > = {
   public: ['first_name', 'last_name', 'nickname', 'bio'],

@@ -61,12 +61,6 @@ html[data-theme='dark'] {
     background: var(--dark-hover-bg);
   }
 
-  .profile-menu__item_active,
-  .profile-menu__item_active:hover {
-    color: var(--dark-strong-text);
-    background: var(--dark-surface);
-  }
-
   .chat-notifications {
     --notification-bg: var(--dark-surface);
     --notification-color: var(--dark-text);
