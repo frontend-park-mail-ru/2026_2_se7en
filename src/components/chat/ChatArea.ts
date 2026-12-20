@@ -20,7 +20,7 @@ import {
 import {
   MessageAttachments,
   attachmentMessageWidth,
-} from '@/components/chat/MessageAttachments.ts';
+} from '@/components/chat/attachments/MessageAttachments.ts';
 
 const asset = (name: string): string => `/design-assets/${name}`;
 const READ_SCROLL_IDLE_MS = 200;

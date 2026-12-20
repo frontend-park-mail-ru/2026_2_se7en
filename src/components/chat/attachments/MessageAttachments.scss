@@ -306,3 +306,186 @@ $attachment-gallery-active-border: #338ce3;
     border-bottom: 2px solid $attachment-gallery-active-border;
   }
 }
+
+.chat-area {
+  .chat-area__message-row:has(.chat-area__message_attachments) > .chat-area__message-actions {
+    display: none;
+  }
+
+  .chat-area__message_attachments {
+    --attachment-padding: 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    width: max(94px, calc(var(--attachment-width, 240px) + 2 * var(--attachment-padding)));
+    min-width: 0;
+    padding: var(--attachment-padding) var(--attachment-padding) 8px;
+
+    .chat-area__message-text {
+      flex: 0 0 auto;
+      width: 100%;
+      overflow-wrap: anywhere;
+    }
+
+    .chat-area__message-meta {
+      align-self: stretch;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 2px 6px;
+      min-width: 0;
+    }
+
+    .chat-area__message-meta > svg,
+    .chat-area__message-meta > img {
+      flex-shrink: 0;
+    }
+
+    &.chat-area__message_outgoing {
+      --attachment-file-surface: #26282d;
+      --attachment-file-icon: #e7eef8;
+      --attachment-file-hover: #383d46;
+    }
+  }
+
+  .chat-area__message-row_channel
+    .chat-area__channel-thread:has(> .chat-area__message_attachments) {
+    min-width: 0;
+    max-width: min(520px, 78%);
+
+    &:has(> .chat-area__channel-comments) {
+      min-width: min(155px, 78%);
+    }
+
+    > .chat-area__message_attachments {
+      contain: inline-size;
+      contain-intrinsic-inline-size: max(
+        calc(94px - 2 * var(--attachment-padding)),
+        var(--attachment-width, 240px)
+      );
+    }
+
+    > .chat-area__message_attachments:has(> .message-attachments.files) {
+      contain-intrinsic-inline-size: 300px;
+
+      > .message-attachments.files {
+        width: 100%;
+      }
+
+      .attachment-file-copy strong {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+    }
+  }
+
+  .chat-area__reply-thumbnail {
+    display: block;
+    @include size(34px);
+    flex: none;
+    border-radius: 5px;
+    object-fit: contain;
+  }
+
+  .chat-area__reply-quote {
+    flex-direction: row;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .chat-area__reply-quote-copy {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+  }
+}
+
+@media (max-width: 767px) {
+  .chat-area .chat-area__message_attachments {
+    --attachment-padding: 10px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .attachment-tile:not(:hover):not(:focus-within) .attachment-download:not(.is-transferring) {
+    opacity: 0;
+  }
+}
+
+html[data-theme='dark'] .chat-area__message .attachment-file {
+  --attachment-file-surface: #344356;
+  --attachment-file-icon: #edf5ff;
+  --attachment-file-hover: #425975;
+  --attachment-file-ring: #91b2d53d;
+  --attachment-file-secondary: #becde0;
+
+  color: #f3f7fd;
+
+  &:focus-visible {
+    outline-color: #bfddff;
+  }
+
+  .attachment-file-icon,
+  .attachment-file-download {
+    box-shadow: inset 0 0 0 1px var(--attachment-file-ring);
+  }
+
+  .attachment-file-copy small {
+    color: var(--attachment-file-secondary);
+    opacity: 1;
+  }
+}
+
+html[data-theme='dark'] .chat-area__message_outgoing .attachment-file {
+  --attachment-file-surface: #213d59;
+  --attachment-file-hover: #193550;
+  --attachment-file-ring: #9dc9f04d;
+  --attachment-file-secondary: #dceafa;
+}
+
+.attachment-tile {
+  outline: 1px solid #6f839127;
+  outline-offset: -1px;
+
+  &.is-preview-loading:not(.is-playing) {
+    background: transparent;
+    outline-color: transparent;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: #91a6be26;
+      pointer-events: none;
+      animation: attachment-preview-reveal 0s 200ms both;
+    }
+  }
+
+  img:not([src]) {
+    visibility: hidden;
+  }
+
+  &:is(:hover, :focus-within):not(.is-playing) {
+    outline-color: #9db8d9;
+  }
+}
+
+.attachment-play,
+.attachment-download,
+.attachment-file-download {
+  transition:
+    background-color 140ms ease,
+    opacity 140ms ease;
+}
+
+.attachment-play:is(:hover, :focus-visible) .attachment-play-icon,
+.attachment-download:is(:hover, :focus-visible) {
+  background: #152334ed;
+}
+
+.attachment-file:hover .attachment-file-copy strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
