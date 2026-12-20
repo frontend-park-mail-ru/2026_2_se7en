@@ -10,6 +10,7 @@ import { WebSocketApi } from '@/api/ws/WebSocketApi.ts';
 import type { WsServerEvent } from '@/api/ws/ws.types.ts';
 import { debugError } from '@/helpers/DebugError.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
+import { showMessageNotification } from '@/helpers/Notifications.ts';
 import { user } from '@/store/User.ts';
 import { ApiError, type ApiResult } from '@/api/ApiResponse.ts';
 import type {
@@ -982,6 +983,9 @@ export class ChatsPageModel {
       }
     }
     if (isChannelComment) return;
+    if (document.hidden && message.user_id !== user.getId() && chat && !chat.isMuted) {
+      showMessageNotification(chat, message);
+    }
     this.chatPreviewVersions.set(id, (this.chatPreviewVersions.get(id) ?? 0) + 1);
     this.chatPagination.updateItems((chat) => {
       if (chat.id !== id) {
