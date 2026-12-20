@@ -2,8 +2,6 @@ import { ChannelsApi } from '@/api/channels/ChannelsApi.ts';
 import type { ChatFilter } from '@/components/chat/chat.types.ts';
 import { ChatsApi } from '@/api/chats/ChatsApi.ts';
 import { ERROR_CODES } from '@/api/error.constants.ts';
-import type { PageDirection } from '@/helpers/PagedWindow.ts';
-import { PagedWindow } from '@/helpers/PagedWindow.ts';
 import { STATUSES } from '@/constants/Statuses.ts';
 import { Signal } from '@/reactive/Signal.ts';
 import type { WsServerEvent } from '@/api/ws/ws.types.ts';
@@ -12,6 +10,7 @@ import { debugError } from '@/helpers/DebugError.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
 import { user } from '@/store/User.ts';
 import { ApiError, type ApiResult } from '@/api/ApiResponse.ts';
+import { CHAT_HISTORY_LIMIT, REMOTE_TYPING_TIMEOUT_MS, TYPING_IDLE_MS } from './chats.constants.ts';
 import type {
   ChatDetailResponse,
   ChatMember,
@@ -20,8 +19,18 @@ import type {
   MessageCursor,
   MessageDeleteScope,
 } from '@/api/chats/chats.types.ts';
-import { REMOTE_TYPING_TIMEOUT_MS, TYPING_IDLE_MS } from './chats.constants.ts';
-import { sortChatsByLastMessage, toDisplayChat } from '@/helpers/chat.ts';
+import {
+  type PageDirection,
+  PagedWindow,
+  type WindowPosition,
+  type WindowReplay,
+} from '@/helpers/PagedWindow.ts';
+import {
+  attachmentCaption,
+  sortChatsByLastMessage,
+  toDisplayChat,
+  updateReplyPreview,
+} from '@/helpers/chat.ts';
 const CHATS_PAGE_SIZE = 20;
 const MESSAGES_PAGE_SIZE = 50;
 type ChatCursor = { after_time: string; after_id: string };
@@ -36,6 +45,48 @@ interface MemberChangePayload {
   user_id?: string;
   member?: ChatMember;
   role?: string;
+}
+
+function shouldForgetChatHistory(status: number): boolean {
+  return (
+    status === STATUSES.UNAUTHORIZED ||
+    status === STATUSES.FORBIDDEN ||
+    status === STATUSES.NOT_FOUND
+  );
+}
+
+function updatedAttachments(
+  message: ChatMessage,
+  current?: ChatMessage,
+): ChatMessage['attachments'] {
+  if (
+    message.type !== 'attachment' ||
+    current?.type !== 'attachment' ||
+    message.is_deleted ||
+    message.deleted_for_me
+  )
+    return message.attachments;
+
+  const previous = current.attachments ?? [];
+  return (
+    message.attachments?.map((attachment) => {
+      if (attachment.kind === 'document') return attachment;
+      const existing = previous.find(
+        ({ id, url }) => id === attachment.id && url === attachment.url,
+      );
+      if (!existing || existing.kind === 'document' || existing.kind !== attachment.kind)
+        return attachment;
+      const media = {
+        ...attachment,
+        preview_url: attachment.preview_url ?? existing.preview_url,
+        width: attachment.width ?? existing.width,
+        height: attachment.height ?? existing.height,
+      };
+      return media.kind === 'video' && existing.kind === 'video'
+        ? { ...media, duration_ms: media.duration_ms ?? existing.duration_ms }
+        : media;
+    }) ?? current.attachments
+  );
 }
 
 export class ChatsPageModel {
@@ -74,6 +125,10 @@ export class ChatsPageModel {
   private refreshAfterMessageLoad = false;
   private pendingMessages: ChatMessage[] = [];
   private channelPostsRequest: ChannelPostsRequest | null = null;
+  private readonly historyWindows = new Map<string, WindowPosition<MessageCursor>>();
+  private historyAccount = '';
+  private replayUpdates?: Map<string, ChatMessage>;
+  private readonly offHistoryAuth: Array<() => void>;
   private readonly receivedChannelCommentIds = new Set<string>();
   private readonly deletedChannelCommentIds = new Set<string>();
   readonly chatPagination = new PagedWindow<DisplayChat & { id: string }, ChatCursor>((cursor) =>
@@ -110,6 +165,17 @@ export class ChatsPageModel {
     this.offSocketReconnect = eventBus.on('ws:reconnected', () => {
       void this.reconcileAfterReconnect();
     });
+    const clearHistory = () => {
+      this.historyWindows.clear();
+      this.deletedMessageIds.clear();
+      this.historyAccount = user.getId();
+      this.closeChat(false);
+    };
+    this.offHistoryAuth = [
+      eventBus.on('user:login', clearHistory),
+      eventBus.on('user:logout', clearHistory),
+      eventBus.on('auth:unauthorized', clearHistory),
+    ];
   }
   start(loadInitially = true): void {
     if (loadInitially) void this.loadChats(true);
@@ -134,6 +200,8 @@ export class ChatsPageModel {
     this.offLoad();
     this.offSocketEvent();
     this.offSocketReconnect();
+    this.offHistoryAuth.forEach((unsubscribe) => unsubscribe());
+    this.historyWindows.clear();
     chatSocket.unsubscribeAll();
   }
   searchMessages(chatId: string, query: string, before?: string) {
@@ -287,12 +355,51 @@ export class ChatsPageModel {
     this.pendingChatsRefresh = false;
     await this.loadChats();
   }
+  private rememberHistoryWindow(): void {
+    const id = this.selectedChatId;
+    const account = user.getId();
+    if (account !== this.historyAccount) {
+      this.historyWindows.clear();
+      this.historyAccount = account;
+    }
+    if (
+      !id ||
+      !account ||
+      this.activeChat.value?.id !== id ||
+      this.activeChat.value.type === 'channel'
+    )
+      return;
+    const position = this.messagePagination.windowPosition();
+    if (!position) return;
+    this.historyWindows.delete(id);
+    this.historyWindows.set(id, position);
+    while (this.historyWindows.size > CHAT_HISTORY_LIMIT) {
+      const oldest = this.historyWindows.keys().next().value;
+      if (oldest === undefined) break;
+      this.historyWindows.delete(oldest);
+    }
+  }
+
   async selectChat(
     id: string,
     messageId?: string,
     channelSource?: 'link' | 'search',
     cursor?: MessageCursor,
+    returning = false,
   ): Promise<boolean> {
+    this.rememberHistoryWindow();
+    const remembered = returning ? this.historyWindows.get(id) : undefined;
+    const start = remembered?.atLatest
+      ? undefined
+      : remembered?.cursor?.from_unread
+        ? cursor
+        : (remembered?.cursor ?? cursor);
+    const replay = remembered && {
+      cursor: start ?? null,
+      pageCount: remembered.pageCount,
+      anchor: messageId,
+      fallback: start === cursor ? undefined : cursor,
+    };
     if (this.selectedChatId !== id) {
       this.stopTyping();
       this.clearRemoteTyping();
@@ -301,6 +408,10 @@ export class ChatsPageModel {
     }
     this.selectedChatId = id;
     const version = ++this.selectionVersion;
+    this.resetMessages(!messageId && !returning, cursor);
+    this.messagesError.value = '';
+    this.sendError.value = '';
+    this.messagesLoading.value = true;
     this.members.value = [];
     this.membersLoading.value = false;
     this.membersError.value = '';
@@ -322,14 +433,14 @@ export class ChatsPageModel {
         this.role.value = detail.data.role;
       }
     }
-    this.resetMessages(!messageId, cursor);
-    this.messagesError.value = '';
-    this.sendError.value = '';
-    this.messagesLoading.value = true;
     if (channelSource || this.activeChat.value?.type === 'channel') {
       let detail = await ChannelsApi.getChannelDetail(id, channelSource === 'link');
       if (version !== this.selectionVersion) return false;
-      if (channelSource === 'search' && detail instanceof ApiError && detail.status === 404) {
+      if (
+        channelSource === 'search' &&
+        detail instanceof ApiError &&
+        detail.status === STATUSES.NOT_FOUND
+      ) {
         detail = await ChannelsApi.getChannelDetail(id, true);
         if (version !== this.selectionVersion) return false;
       }
@@ -367,6 +478,7 @@ export class ChatsPageModel {
       return false;
     }
     if (detail instanceof ApiError) {
+      if (shouldForgetChatHistory(detail.status)) this.historyWindows.delete(id);
       this.messagesError.value = detail.message;
       this.messagesLoading.value = false;
       return false;
@@ -380,8 +492,8 @@ export class ChatsPageModel {
       this.role.value = detail.data.role;
     }
     chatSocket.subscribe(id);
-    await Promise.all([this.loadMessages(id, version), this.loadMembers(id, version)]);
-    if (messageId && version === this.selectionVersion) {
+    await Promise.all([this.loadMessages(id, version, replay), this.loadMembers(id, version)]);
+    if (messageId && !returning && version === this.selectionVersion) {
       while (
         !this.messages.value.some((message) => message.id === messageId) &&
         this.messagePagination.state.value.next &&
@@ -431,6 +543,7 @@ export class ChatsPageModel {
   }
   private resetMessages(fromUnread = false, cursor?: MessageCursor): void {
     this.channelPostsRequest = null;
+    this.replayUpdates = undefined;
     this.pendingMessages = [];
     this.refreshAfterMessageLoad = false;
     this.firstUnreadId.value = undefined;
@@ -456,7 +569,11 @@ export class ChatsPageModel {
     this.finishMessageLoad();
     return true;
   }
-  async loadMessages(id = this.selectedChatId, version = this.selectionVersion): Promise<void> {
+  async loadMessages(
+    id = this.selectedChatId,
+    version = this.selectionVersion,
+    replay?: WindowReplay<ChatMessage, MessageCursor>,
+  ): Promise<void> {
     if (this.activeChat.value?.id === id && this.activeChat.value?.type === 'channel') {
       if (!this.activeChat.value.isSubscribed) return;
       chatSocket.subscribe(id);
@@ -467,9 +584,30 @@ export class ChatsPageModel {
     if (!id || this.messagePagination.state.value.pending) return;
     this.messagesLoading.value = true;
     this.messagesError.value = '';
-    const result = await this.messagePagination.load('refresh');
+    const updates = replay ? new Map<string, ChatMessage>() : undefined;
+    if (updates) this.replayUpdates = updates;
+    const result = await this.messagePagination.load(
+      'refresh',
+      replay && {
+        ...replay,
+        reconcile: (item) => {
+          const update = updates?.get(item.id);
+          return update
+            ? {
+                ...update,
+                attachments: updatedAttachments(update, item),
+                reply_to: update.reply_to ?? item.reply_to,
+              }
+            : item;
+        },
+      },
+    );
+    if (this.replayUpdates === updates) this.replayUpdates = undefined;
     if (version !== this.selectionVersion) return;
-    if (result instanceof ApiError) this.messagesError.value = result.message;
+    if (result instanceof ApiError) {
+      if (shouldForgetChatHistory(result.status)) this.historyWindows.delete(id);
+      this.messagesError.value = result.message;
+    }
     this.messagesLoading.value = false;
     this.finishMessageLoad();
   }
@@ -669,7 +807,12 @@ export class ChatsPageModel {
     if (!chatId) return null;
     const current = this.messages.value.find((message) => message.id === messageId);
     if (current?.content === content) return null;
-    const result = await ChatsApi.updateMessage(chatId, messageId, content);
+    const result = await ChatsApi.updateMessage(
+      chatId,
+      messageId,
+      content,
+      current?.type === 'attachment',
+    );
     if (!(result instanceof ApiError) && result.data) {
       this.applyMessageUpdate(result.data);
       this.scheduleActivityRefresh();
@@ -850,9 +993,11 @@ export class ChatsPageModel {
     }
     return result;
   }
-  closeChat(): boolean {
+  closeChat(keepHistory = true): boolean {
     const id = this.selectedChatId;
     if (!id) return false;
+    if (keepHistory) this.rememberHistoryWindow();
+    else this.historyWindows.delete(id);
 
     this.stopTyping();
     this.clearRemoteTyping();
@@ -867,7 +1012,7 @@ export class ChatsPageModel {
   }
   private removeCurrentChat(): void {
     const id = this.selectedChatId;
-    if (this.closeChat()) {
+    if (this.closeChat(false)) {
       this.chatPagination.updateItems((chat) => (chat.id === id ? null : chat));
     }
   }
@@ -933,7 +1078,10 @@ export class ChatsPageModel {
     const result = await ChatsApi.getChat(chatId);
     if (this.destroyed || this.chatEventVersions.get(chatId) !== version) return;
     if (result instanceof ApiError) {
-      if (this.selectedChatId === chatId && (result.status === 403 || result.status === 404)) {
+      if (
+        this.selectedChatId === chatId &&
+        (result.status === STATUSES.FORBIDDEN || result.status === STATUSES.NOT_FOUND)
+      ) {
         this.removeCurrentChat();
       }
       void this.loadChats(false);
@@ -958,8 +1106,9 @@ export class ChatsPageModel {
       this.role.value = result.data.role;
     }
   }
-  private acceptMessage(message: ChatMessage): void {
+  acceptMessage(message: ChatMessage): void {
     if (this.deletedMessageIds.has(message.id)) return;
+    if (message.type === 'attachment') this.messageMutation.value = message;
     const id = message.chat_id;
     const chat =
       this.activeChat.value?.id === id
@@ -1005,7 +1154,7 @@ export class ChatsPageModel {
           unread_count: chat.unreadCount,
           last_message: {
             id: message.id,
-            content: message.content,
+            content: attachmentCaption(message),
             type: message.type,
             created_at: message.created_at,
             user_id: message.user_id,
@@ -1035,8 +1184,11 @@ export class ChatsPageModel {
         : undefined;
     const updatedMessage = {
       ...message,
+      attachments: updatedAttachments(message, currentMessage),
       reply_to: message.reply_to ?? currentMessage?.reply_to,
     };
+    if (this.selectedChatId === message.chat_id)
+      this.replayUpdates?.set(message.id, updatedMessage);
     this.messageMutation.value = updatedMessage;
     if (updatedMessage.reply_to?.id && this.activeChat.value?.type === 'channel') {
       if (updatedMessage.is_deleted || updatedMessage.deleted_for_me)
@@ -1058,14 +1210,14 @@ export class ChatsPageModel {
           request.pendingUpdates.set(message.id, updatedMessage);
         }
         this.messages.value = this.messages.value.map((current) =>
-          current.id === message.id ? updatedMessage : this.updateReplyPreview(current, message),
+          current.id === message.id ? updatedMessage : updateReplyPreview(current, updatedMessage),
         );
       } else {
         this.messagePagination.updateItems((current) =>
-          current.id === message.id ? updatedMessage : this.updateReplyPreview(current, message),
+          current.id === message.id ? updatedMessage : updateReplyPreview(current, updatedMessage),
         );
         this.pendingMessages = this.pendingMessages.map((current) =>
-          current.id === message.id ? updatedMessage : this.updateReplyPreview(current, message),
+          current.id === message.id ? updatedMessage : updateReplyPreview(current, updatedMessage),
         );
       }
     }
@@ -1081,7 +1233,7 @@ export class ChatsPageModel {
             ? undefined
             : {
                 ...chat.last_message,
-                content: message.content,
+                content: attachmentCaption(updatedMessage),
                 type: message.type,
                 created_at: message.created_at,
                 user_id: message.user_id,
@@ -1091,17 +1243,6 @@ export class ChatsPageModel {
         id: chat.id,
       };
     });
-  }
-  private updateReplyPreview(current: ChatMessage, updated: ChatMessage): ChatMessage {
-    if (current.reply_to?.id !== updated.id) return current;
-    return {
-      ...current,
-      reply_to: {
-        ...current.reply_to,
-        content: updated.is_deleted ? null : updated.content,
-        is_deleted: updated.is_deleted,
-      },
-    };
   }
   private handleSocketEvent(event: WsServerEvent): void {
     if (event.type === 'typing.started' || event.type === 'typing.stopped') {
@@ -1230,6 +1371,7 @@ export class ChatsPageModel {
     if (event.type === 'chat.deleted') {
       const payload = event.payload as { chat_id?: string } | undefined;
       if (payload?.chat_id) {
+        this.historyWindows.delete(payload.chat_id);
         this.chatEventVersions.set(
           payload.chat_id,
           (this.chatEventVersions.get(payload.chat_id) ?? 0) + 1,
@@ -1279,6 +1421,7 @@ export class ChatsPageModel {
       const memberId = payload?.member?.user_id ?? payload?.user_id;
       if (!payload || !chatId) return;
       if (event.type === 'member.deleted' && memberId === user.getId()) {
+        this.historyWindows.delete(chatId);
         this.chatEventVersions.set(chatId, (this.chatEventVersions.get(chatId) ?? 0) + 1);
         if (chatId === this.selectedChatId) this.removeCurrentChat();
         else this.chatPagination.updateItems((chat) => (chat.id === chatId ? null : chat));
