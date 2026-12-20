@@ -157,6 +157,17 @@ export class ChatsApi extends ServerApi {
     });
   }
 
+  static changeGroupCreator(
+    chatId: string,
+    userId: string,
+    leave: boolean,
+  ): Promise<ApiResult<void>> {
+    return this._request<void>(`${chatUrl(chatId)}/transfer-creator`, {
+      method: 'POST',
+      body: { user_id: userId, leave },
+    });
+  }
+
   static removeMember(chatId: string, userId: string): Promise<ApiResult<void>> {
     return this._request<void>(`${chatMembersUrl(chatId)}/${encodeURIComponent(userId)}`, {
       method: 'DELETE',
