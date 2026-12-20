@@ -1,3 +1,4 @@
+import { stickerEmoji } from '@/components/chat/stickers.ts';
 import type { Chat, DisplayChat } from '@/api/chats/chats.types.ts';
 
 /**
@@ -135,7 +136,10 @@ export function toDisplayChat(chat: Chat): DisplayChat {
     isOnline: chat.is_online ?? false,
     isMuted: chat.is_muted,
     time: formatMessageTime(messageDate),
-    lastMessage: chat.last_message?.content ?? '',
+    lastMessage:
+      chat.last_message?.type === 'sticker'
+        ? 'Стикер ' + stickerEmoji(chat.last_message.sticker_id ?? undefined)
+        : (chat.last_message?.content ?? ''),
     unreadCount: chat.unread_count ?? 0,
   };
 }

@@ -34,6 +34,7 @@ import type {
   ContactPreview,
   GroupFormView,
   GroupMemberView,
+  MessagePickerTab,
   MessageReplyView,
 } from '@/components/chat/chat.types.ts';
 import { type ChatFilter, ChatList } from '@/components/chat/ChatList.ts';
@@ -77,6 +78,9 @@ function toGroupMemberView(member: ChatMember): GroupMemberView {
     role: member.role,
   };
 }
+
+/** Владение открытым пикером эмодзи и стикеров. */
+export type MessagePickerOwner = 'composer' | 'comments' | 'edit' | null;
 
 /**
  * Страница чатов и связанных с ней экранов группы.
@@ -201,6 +205,9 @@ export class ChatsPage extends Page {
   private channelCommentReply: MessageReplyView | null = null;
   private channelCommentsExtra: ChatMessage[] = [];
   private previousBodyOverflow = '';
+  private messagePickerOpen = false;
+  private messagePickerTab: MessagePickerTab = 'emoji';
+  private messagePickerOwner: MessagePickerOwner | null = null;
 
   constructor() {
     super();
@@ -309,6 +316,7 @@ export class ChatsPage extends Page {
       return {
         id: message.id,
         text: message.content ?? '',
+        stickerId: message.sticker_id ?? undefined,
         isOutgoing,
         isRead: message.is_read,
         isChannel: chat?.type === 'channel',
@@ -324,6 +332,9 @@ export class ChatsPage extends Page {
               text: message.reply_to.is_deleted
                 ? 'Сообщение удалено'
                 : (message.reply_to.content ?? ''),
+              stickerId: message.reply_to.is_deleted
+                ? undefined
+                : (message.reply_to.sticker_id ?? undefined),
             }
           : replySource
             ? {
@@ -334,6 +345,9 @@ export class ChatsPage extends Page {
                     : (groupMembers.find((member) => member.id === replySource.user_id)?.nickname ??
                       'Пользователь'),
                 text: replySource.is_deleted ? 'Сообщение удалено' : (replySource.content ?? ''),
+                stickerId: replySource.is_deleted
+                  ? undefined
+                  : (replySource.sticker_id ?? undefined),
               }
             : undefined,
         dateLabel: formatMessageDate(new Date(message.created_at)),
@@ -366,6 +380,7 @@ export class ChatsPage extends Page {
               : (groupMembers.find((member) => member.id === replyTarget.user_id)?.nickname ??
                 'Пользователь'),
           text: replyTarget.is_deleted ? 'Сообщение удалено' : (replyTarget.content ?? ''),
+          stickerId: replyTarget.is_deleted ? undefined : (replyTarget.sticker_id ?? undefined),
         }
       : undefined;
     const chatContent = this.chatArea.render(chat, chats, loading, networkError, {
@@ -390,6 +405,9 @@ export class ChatsPage extends Page {
       draft: this.messageDraft,
       replyingTo,
       typingLabel,
+      messagePickerOpen: this.messagePickerOpen && this.messagePickerOwner === 'composer',
+      messagePickerTab: this.messagePickerTab,
+      messageEditPickerOpen: this.messagePickerOpen && this.messagePickerOwner === 'edit',
       peerUserId,
       canEditGroup: role === 'creator' || role === 'admin',
       canDeleteGroup: role === 'creator',
@@ -549,6 +567,7 @@ export class ChatsPage extends Page {
     return ChannelCommentsModal({
       channelName: chat.name ?? 'Канал',
       postText: post.content ?? '',
+      postStickerId: post.sticker_id ?? undefined,
       postTime: formatMessageTime(new Date(post.created_at)),
       comments,
       commentsCount: post.comments_count ?? comments.length,
@@ -559,6 +578,9 @@ export class ChatsPage extends Page {
       error: this.channelCommentsError,
       draft: this.channelCommentDraft,
       sending: this.channelCommentSending,
+      messagePickerOpen: this.messagePickerOpen && this.messagePickerOwner === 'comments',
+      messagePickerTab: this.messagePickerTab,
+      messageEditPickerOpen: this.messagePickerOpen && this.messagePickerOwner === 'edit',
       replyingTo: this.channelCommentReply ?? undefined,
       ...this.messageActions.getOptions(user.getId()),
     });
@@ -582,6 +604,9 @@ export class ChatsPage extends Page {
         text: replyTarget.is_deleted
           ? 'Комментарий удалён'
           : (replyTarget.content ?? source?.content ?? ''),
+        stickerId: replyTarget.is_deleted
+          ? undefined
+          : (replyTarget.sticker_id ?? source?.sticker_id ?? undefined),
       };
     }
     return {
@@ -595,6 +620,7 @@ export class ChatsPage extends Page {
       isOwn: comment.user_id === currentUserId,
       isEdited: comment.is_edited,
       isDeleted: comment.is_deleted,
+      stickerId: comment.sticker_id ?? undefined,
       replyTo,
     };
   }
@@ -620,6 +646,7 @@ export class ChatsPage extends Page {
       id: comment.id,
       authorName: this.channelCommentAuthorName(comment),
       text: comment.content ?? '',
+      stickerId: comment.sticker_id ?? undefined,
     };
     this.update();
     this.container?.querySelector<HTMLTextAreaElement>('[data-channel-comment-input]')?.focus();
@@ -639,6 +666,8 @@ export class ChatsPage extends Page {
     this.channelCommentsError = '';
     this.channelCommentDraft = '';
     this.channelCommentReply = null;
+    this.messagePickerOpen = false;
+    this.messagePickerOwner = null;
     this.previousBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     this.update();
@@ -659,6 +688,8 @@ export class ChatsPage extends Page {
     this.channelCommentDraft = '';
     this.channelCommentSending = false;
     this.channelCommentReply = null;
+    this.messagePickerOpen = false;
+    this.messagePickerOwner = null;
     document.body.style.overflow = this.previousBodyOverflow;
     this.update();
   }
@@ -699,6 +730,38 @@ export class ChatsPage extends Page {
       const list = this.container?.querySelector<HTMLElement>('[data-channel-comments-list]');
       if (list) list.scrollTop = list.scrollHeight;
     }
+  }
+
+  private sendChannelCommentSticker(stickerId: string): void {
+    const chat = this.model.activeChat.value;
+    const postId = this.channelCommentsPostId;
+    if (
+      chat?.type !== 'channel' ||
+      !chat.id ||
+      !postId ||
+      !chat.commentsEnabled ||
+      this.channelCommentSending
+    )
+      return;
+    this.channelCommentSending = true;
+    this.channelCommentsError = '';
+    this.update();
+    void ChannelsApi.commentWithStickerOnPost(
+      chat.id,
+      postId,
+      stickerId,
+      this.channelCommentReply?.id,
+    ).then((result) => {
+      this.channelCommentSending = false;
+      if (result instanceof ApiError) {
+        this.channelCommentsError = result.message;
+        this.update();
+        return;
+      }
+      this.channelCommentReply = null;
+      this.model.recordChannelComment(result.data);
+      this.update();
+    });
   }
 
   private submitChannelComment(): void {
@@ -1145,6 +1208,8 @@ export class ChatsPage extends Page {
     this.removeMemberId = null;
     this.createMenuOpen = false;
     this.dialogMenuOpen = false;
+    this.messagePickerOpen = false;
+    this.messagePickerOwner = null;
     this.messageActions.reset();
 
     void this.model
@@ -1288,6 +1353,74 @@ export class ChatsPage extends Page {
   private readonly handleContainerClick = (event: MouseEvent): void => {
     const target = event.target as HTMLElement | null;
     if (!target) {
+      return;
+    }
+
+    const pickerTab = target.closest<HTMLElement>('[data-picker-tab]')?.dataset.pickerTab as
+      MessagePickerTab | undefined;
+    if (pickerTab) {
+      this.messagePickerTab = pickerTab;
+      this.update();
+      return;
+    }
+
+    const emoji = target.closest<HTMLElement>('[data-picker-emoji]')?.dataset.pickerEmoji;
+    if (emoji) {
+      const editInput = this.messageActions.insertTextAtSelection(emoji);
+      if (editInput !== null) return;
+      const owner = this.messagePickerOwner;
+      const inputSelector =
+        owner === 'comments' ? '[data-channel-comment-input]' : '[data-message-input]';
+      const input = this.container?.querySelector<HTMLTextAreaElement>(inputSelector);
+      if (input) {
+        const start = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? start;
+        const nextValue = input.value.slice(0, start) + emoji + input.value.slice(end);
+        const cursor = start + emoji.length;
+        if (input.matches('[data-channel-comment-input]')) this.channelCommentDraft = nextValue;
+        else this.messageDraft = nextValue;
+        input.value = nextValue;
+        input.focus({ preventScroll: true });
+        input.setSelectionRange(cursor, cursor);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return;
+    }
+
+    const stickerId = target.closest<HTMLElement>('[data-picker-sticker]')?.dataset.pickerSticker;
+    if (stickerId) {
+      const owner = this.messagePickerOwner;
+      this.messagePickerOpen = false;
+      this.messagePickerOwner = null;
+      if (owner === 'comments') {
+        this.sendChannelCommentSticker(stickerId);
+        return;
+      }
+      if (owner !== 'composer') return;
+      void this.model
+        .sendSticker(stickerId, this.messageActions.getReplyTargetId() ?? undefined)
+        .then((message) => {
+          if (!message) return;
+          this.messageActions.clearReplyTarget();
+          this.update();
+        });
+      return;
+    }
+
+    if (target.closest('[data-message-emoji]')) {
+      const owner = target.closest('[data-channel-comment-form]')
+        ? 'comments'
+        : target.closest('[data-message-edit-form]')
+          ? 'edit'
+          : 'composer';
+      if (this.messagePickerOpen && this.messagePickerOwner === owner) {
+        this.messagePickerOpen = false;
+        this.messagePickerOwner = null;
+      } else {
+        this.messagePickerOpen = true;
+        this.messagePickerOwner = owner;
+      }
+      this.update();
       return;
     }
 
@@ -2108,7 +2241,7 @@ export class ChatsPage extends Page {
     if (input.name === 'channel-comment') {
       this.channelCommentDraft = input.value;
       const send = this.container?.querySelector<HTMLButtonElement>(
-        '.channel-comments__composer button',
+        '.channel-comments__composer .chat-area__send',
       );
       if (send) send.disabled = !input.value.trim() || this.channelCommentSending;
       return;
@@ -2306,12 +2439,16 @@ export class ChatsPage extends Page {
 
     if (form.matches('[data-channel-comment-form]')) {
       event.preventDefault();
+      this.messagePickerOpen = false;
+      this.messagePickerOwner = null;
       this.submitChannelComment();
       return;
     }
 
     if (form.matches('[data-message-form]')) {
       event.preventDefault();
+      this.messagePickerOpen = false;
+      this.messagePickerOwner = null;
 
       const text = this.messageDraft;
       if (!text.trim()) {
