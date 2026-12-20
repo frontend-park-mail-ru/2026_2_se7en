@@ -9,6 +9,7 @@ import { ROUTES } from '@/constants/Routes';
 import { USING_MOCK } from '@/api/api.constants';
 import { UserProfilePageModel } from './UserProfilePage.model';
 import { bindCopyValue } from '@/helpers/CopyValue';
+import { chatMuteRow } from '@/components/chat/ChatMuteRow';
 import { escapeHtml } from '@/helpers/EscapeHtml';
 import { router } from '@/helpers/Router';
 import { user } from '@/store/User';
@@ -66,20 +67,36 @@ export class UserProfilePage extends Page {
     avatar?.addEventListener('error', () => avatar.remove(), { once: true });
     if (avatar?.complete && !avatar.naturalWidth) avatar.remove();
 
+    const muteSlot = this.container?.querySelector<HTMLElement>('[data-profile-mute-row]');
+    const { profile: currentProfile, dialog } = this.model.state.value;
+    if (muteSlot && currentProfile && dialog) {
+      muteSlot.innerHTML = chatMuteRow({ entity: 'этого диалога', isMuted: dialog.isMuted });
+      muteSlot
+        .querySelector('[data-chat-mute-toggle]')
+        ?.addEventListener('click', () => void this.toggleDialogMute());
+    }
+
     const slot = this.container?.querySelector<HTMLElement>('[data-profile-contact-actions]');
-    const { profile, isContact, pseudonym, contactsError } = this.model.state.value;
-    if (!slot || !profile || contactsError) return;
+    const { isContact, pseudonym, contactsError } = this.model.state.value;
+    if (!slot || !currentProfile || contactsError) return;
     this.contactActions = new ProfileContactActions({
-      isOwnProfile: profile.id === user.getId(),
+      isOwnProfile: currentProfile.id === user.getId(),
       isContact,
       pseudonym,
       displayName:
-        [profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.nickname,
+        [currentProfile.first_name, currentProfile.last_name].filter(Boolean).join(' ') ||
+        currentProfile.nickname,
       addContact: (pseudonym) =>
-        ContactsApi.createContact({ nickname: profile.nickname, pseudonym }),
-      removeContact: () => ContactsApi.deleteContact({ contact_user_id: profile.id }),
+        ContactsApi.createContact({ nickname: currentProfile.nickname, pseudonym }),
+      removeContact: () => ContactsApi.deleteContact({ contact_user_id: currentProfile.id }),
     });
     this.contactActions.mount(slot);
+  }
+
+  private async toggleDialogMute(): Promise<void> {
+    const { dialog } = this.model.state.value;
+    if (!dialog) return;
+    await this.model.setDialogMuted(!dialog.isMuted);
   }
 
   async afterMount(): Promise<void> {

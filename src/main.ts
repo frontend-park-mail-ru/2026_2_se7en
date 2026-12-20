@@ -13,6 +13,7 @@ import { bindTooltips } from '@/components/core/Tooltip.ts';
 import { chatSocket } from '@/api/ws/WebSocketApi.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
 import { initChatNotifications } from '@/components/chat/ChatNotifications.ts';
+import { initNotificationSettings } from '@/helpers/NotificationSettings.ts';
 import { initTheme } from '@/helpers/Theme.ts';
 import { router } from '@/helpers/Router.ts';
 import { user } from '@/store/User';
@@ -37,6 +38,7 @@ function initChats(): void {
 
 async function initApp() {
   initTheme();
+  initNotificationSettings();
   bindAvatarFallbacks();
   initChats();
   await user.updateCurrentUser();
