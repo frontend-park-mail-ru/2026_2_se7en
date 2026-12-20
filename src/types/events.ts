@@ -57,6 +57,7 @@ type LoginEvents = {
 type ChatsEvents = {
   /** View: загрузить или перезагрузить список чатов (initial load + retry). */
   'chats:load': void;
+  'chats:access-lost': { id: string };
 
   /** View: пользователь выбрал чат. */
   'chats:select': { id: string };

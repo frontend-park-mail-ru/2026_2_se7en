@@ -35,3 +35,26 @@
     pointer-events: none;
   }
 }
+
+:where(.group-view_info, .channel-view_info) .chat-mute-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  flex: none;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 16px;
+
+  .chat-mute-row__icon {
+    @include size(24px);
+  }
+
+  .chat-mute-row__title {
+    font-size: 15px;
+    line-height: 20px;
+  }
+
+  .chat-mute-row__hint {
+    margin-top: 4px;
+    line-height: 16px;
+  }
+}

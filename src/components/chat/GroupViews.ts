@@ -4,15 +4,14 @@ import { Button } from '@/components/core/Button.ts';
 import type { DisplayChat } from '@/api/chats/chats.types.ts';
 import { GROUP_INFO_TABS } from './GroupViews.constants.ts';
 import { GROUP_MAX_MEMBERS } from '@/pages/ChatsPage/chats.constants.ts';
-import type { GroupInfoTab } from './GroupViews.types.ts';
+import type { GroupInfoView } from './GroupViews.types.ts';
 import { Input } from '@/components/core/Input.ts';
 import { PanelSearch } from '@/components/core/PanelSearch.ts';
 import { chatMuteRow } from '@/components/chat/ChatMuteRow.ts';
+import { designAsset } from '@/helpers/PublicArt.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { user } from '@/store/User.ts';
 import type { GroupFormView, GroupMemberView, GroupMembersView } from './chat.types.ts';
-
-const asset = (name: string): string => `/design-assets/${name}`;
 
 function avatar(initials: string, small = false, online = true, imageUrl?: string): string {
   return `
@@ -25,7 +24,7 @@ function avatar(initials: string, small = false, online = true, imageUrl?: strin
 
 function backButton(): string {
   return Button({
-    text: `<img src="${asset('63b18.svg')}" alt="" width="20" height="20">`,
+    text: `<img src="${designAsset('63b18.svg')}" alt="" width="20" height="20">`,
     mode: 'unstyled',
     className: 'group-view__back',
     ariaLabel: 'Назад',
@@ -89,17 +88,14 @@ function memberRow(
     menuOpen?: boolean;
   } = {},
 ): string {
-  const memberAvatar = avatar(
-    member.initials,
-    options.selectable,
-    member.status === 'в сети',
-    member.avatarUrl,
-  );
+  const isOnline = member.status === 'в сети';
+  const caption = !options.selectable && member.role && !isOnline ? 'не в сети' : member.status;
+  const memberAvatar = avatar(member.initials, options.selectable, isOnline, member.avatarUrl);
   const memberText = `
     <span class="group-view__member-text">
       <strong data-tooltip="${escapeHtml(member.name)}">${escapeHtml(member.name)}</strong>
       ${!options.selectable && member.nickname ? `<small title="${escapeHtml('@' + member.nickname)}">${escapeHtml('@' + member.nickname)}</small>` : ''}
-      <small>${escapeHtml(member.status)}</small>
+      <small>${escapeHtml(caption)}</small>
     </span>
   `;
   const memberIdentity = options.selectable
@@ -393,7 +389,7 @@ export function renderGroupInfo(
         </div>
       </div>
       <footer class="group-view__footer group-view__footer_info">
-        ${Button({ text: `<img src="${asset('1df05.svg')}" alt="" width="19" height="19"> Выйти из группы`, mode: 'unstyled', attrs: { 'data-group-leave': '' } })}
+        ${Button({ text: `<img src="${designAsset('1df05.svg')}" alt="" width="19" height="19"> Выйти из группы`, mode: 'unstyled', attrs: { 'data-group-leave': '' } })}
       </footer>
       ${renderMemberRemoveConfirm(members.find((member) => member.id === options.removeMemberId))}
       ${renderGroupAction(members, options)}

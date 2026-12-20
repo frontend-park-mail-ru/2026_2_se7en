@@ -34,6 +34,7 @@ export interface ChannelCommentsModalOptions extends Pick<
   | 'messageEditPickerOpen'
 > {
   channelName: string;
+  inert?: boolean;
   postText: string;
   postStickerId?: string;
   postTime: string;
@@ -71,16 +72,19 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
           })
         : '';
       const message = comment.isDeleted ? 'Комментарий удалён' : comment.text;
+      const avatarContent = AvatarImage(comment.avatarUrl, comment.initials);
       const avatar =
         comment.isDeleted || comment.isOwn
           ? ''
-          : Button({
-              text: AvatarImage(comment.avatarUrl, comment.initials),
-              mode: 'unstyled',
-              className: 'chat-area__message-author-avatar',
-              ariaLabel: `Открыть профиль ${comment.authorName}`,
-              attrs: { 'data-open-user-profile': escapeHtml(comment.authorId ?? '') },
-            });
+          : comment.authorId
+            ? Button({
+                text: avatarContent,
+                mode: 'unstyled',
+                className: 'chat-area__message-author-avatar',
+                ariaLabel: `Открыть профиль ${comment.authorName}`,
+                attrs: { 'data-open-user-profile': comment.authorId },
+              })
+            : `<span class="chat-area__message-author-avatar" aria-hidden="true">${avatarContent}</span>`;
       const content = comment.isDeleted
         ? `<div class="chat-area__deleted-message">
             <span>Сообщение удалено у всех</span>
@@ -158,7 +162,7 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
     : '';
 
   return `
-    <div class="channel-comments" data-channel-comments-backdrop>
+    <div class="channel-comments" data-channel-comments-backdrop${options.inert ? ' inert' : ''}>
       <section class="channel-comments__dialog" role="dialog" aria-modal="true" aria-labelledby="channel-comments-title" tabindex="-1">
         <header class="channel-comments__header">
           <div>

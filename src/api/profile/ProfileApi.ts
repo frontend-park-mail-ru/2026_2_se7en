@@ -43,12 +43,12 @@ export class ProfileApi extends ServerApi {
   /**
    * Получение данных профиля пользователя (GET /api/v1/profile).
    */
-  static async getProfile(): Promise<ApiResult<ProfileData>> {
+  static async getProfile(signal?: AbortSignal): Promise<ApiResult<ProfileData>> {
     if (USING_MOCK.PROFILE) {
       return mockGetProfile();
     }
 
-    return this._request<ProfileData>(PROFILE_URL);
+    return this._request<ProfileData>(PROFILE_URL, { signal, cache: 'no-store' });
   }
 
   /**

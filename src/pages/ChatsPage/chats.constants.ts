@@ -11,3 +11,5 @@ export const GROUP_MAX_MEMBERS = 100;
 
 /** Максимум сессионных позиций и границ истории для возврата в чаты. */
 export const CHAT_HISTORY_LIMIT = 12;
+
+export const GALLERY_LOADER_DELAY_MS = 300;

@@ -13,6 +13,7 @@ import { renderFieldError } from '@/helpers/FieldError';
 import { renderProfileFormError } from '@/components/profile/ProfileForm';
 import { router } from '@/helpers/Router';
 import { updateProfileMenu } from '@/components/profile/ProfileMenu';
+import { user } from '@/store/User.ts';
 import { AvatarCropModal, bindAvatarCrop } from '@/components/profile/AvatarCropModal';
 import { PROFILE_FORM_ID, PROFILE_SUBMIT_ID, PROFILE_TEXTS } from '@/constants/Profile';
 import { ProfilePageModel, VALID_TABS } from './ProfilePage.model';
@@ -71,6 +72,7 @@ export class ProfilePage extends Page {
     return this.layout.render(
       `${ProfileContent({
         profile: this.model.profile.value,
+        overview: user.getProfileOverview(),
         activeTab: this.model.activeTab.value,
         formValues: this.model.formValues,
         fieldErrors: this.model.fieldErrors.value,
@@ -94,7 +96,9 @@ export class ProfilePage extends Page {
       this.model.syncTabWithUrl();
     }
 
-    await this.model.loadProfile();
+    if (this.model.activeTab.value !== 'overview' || !user.getProfileOverview(true)) {
+      await this.model.loadProfile();
+    }
   }
 
   bindEvents(): void {
@@ -226,6 +230,9 @@ export class ProfilePage extends Page {
         this.avatarCrop = null;
       }
       this.model.syncTabWithUrl();
+      if (this.model.activeTab.value !== 'overview' && !this.model.profile.value) {
+        void this.model.loadProfile();
+      }
     }
   };
 

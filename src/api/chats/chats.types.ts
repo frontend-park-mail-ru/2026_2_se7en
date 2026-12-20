@@ -67,6 +67,12 @@ export interface ChatDetailResponse {
   comments_enabled?: boolean;
 }
 
+export interface MessageNotificationPreview {
+  title: string;
+  body: string;
+  avatar_url?: string;
+}
+
 export interface ChatMuteResponse {
   chat_id: string;
   is_muted: boolean;

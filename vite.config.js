@@ -3,20 +3,20 @@ import { babel } from '@rollup/plugin-babel';
 import { compression } from 'vite-plugin-compression2';
 import { fileURLToPath } from 'node:url';
 import { imagetools } from 'vite-imagetools';
-import { readFileSync } from 'node:fs';
+import { publicArt } from './build/publicArt.js';
 import { defineConfig, loadEnv } from 'vite';
 import { dirname, resolve } from 'node:path';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-const previewCertDir = '/home/ubuntu/.local/share/se7en-certbot/config/live/161.104.106.93';
 
-export default defineConfig(({ isPreview, mode }) => {
+export default defineConfig(({ mode }) => {
   const { VITE_BACKEND_URL: backendUrl } = loadEnv(mode, process.cwd(), 'VITE_');
   const gatewayProxy = { target: backendUrl, changeOrigin: true };
 
   return {
     plugins: [
+      publicArt(),
       {
         ...babel({
           babelHelpers: 'bundled',
@@ -40,6 +40,7 @@ export default defineConfig(({ isPreview, mode }) => {
       // Сжатие изображений при сборке.
       ViteImageOptimizer({
         includePublic: true,
+        exclude: /^assets\/art\//,
         test: /\.(jpe?g|png|gif|tiff|webp|svg|avif)$/i,
         png: { quality: 80, palette: true },
         jpeg: { quality: 80 },
@@ -150,12 +151,6 @@ export default defineConfig(({ isPreview, mode }) => {
     preview: {
       port: 4173,
       open: true,
-      https: isPreview
-        ? {
-            cert: readFileSync(resolve(previewCertDir, 'fullchain.pem')),
-            key: readFileSync(resolve(previewCertDir, 'privkey.pem')),
-          }
-        : undefined,
     },
   };
 });

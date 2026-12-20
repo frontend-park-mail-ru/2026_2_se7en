@@ -857,6 +857,10 @@
   .group-view__content {
     padding: var(--group-info-step) var(--group-info-inset);
     scrollbar-gutter: stable;
+
+    @include mobile {
+      scrollbar-gutter: auto;
+    }
   }
 
   .group-view__footer_info {
@@ -875,11 +879,15 @@
     margin-top: var(--group-info-step);
   }
 
+  .chat-mute-row {
+    margin-top: var(--group-info-step);
+  }
+
   .group-view__info-tabs {
     flex-wrap: wrap;
     gap: 0 var(--group-info-step);
     min-width: 0;
-    margin: var(--group-info-step) 0 0;
+    margin: 8px 0 0;
 
     button {
       min-width: 44px;

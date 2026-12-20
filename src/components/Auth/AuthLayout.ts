@@ -1,4 +1,5 @@
 import './AuthLayout.scss';
+import { APP_LOGO_URL } from '@/helpers/PublicArt.ts';
 
 export interface AuthLayoutParams {
   title: string;
@@ -15,7 +16,7 @@ export function AuthLayout({ title, subtitle, topBar = '', children }: AuthLayou
   <div class="auth">
     <div class="auth__aside">
       <div class="auth__brand">
-        <img src="/pictures/icon.png" alt="Логотип" class="auth__brand-logo" />
+        <img src="${APP_LOGO_URL}" alt="Логотип" class="auth__brand-logo" />
         <span class="auth__brand-name">Связь</span>
       </div>
 

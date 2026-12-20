@@ -15,6 +15,7 @@ import type {
   ListMessagesResponse,
   MessageCursor,
   MessageDeleteScope,
+  MessageNotificationPreview,
   UpdateGroupRequest,
 } from '@/api/chats/chats.types.ts';
 import {
@@ -48,6 +49,13 @@ export class ChatsApi extends ServerApi {
       method: 'PATCH',
       body: { is_muted: muted },
     });
+  }
+
+  static getNotificationPreview(chatId: string, messageId: string, signal: AbortSignal) {
+    return this._request<MessageNotificationPreview>(
+      `${chatMessagesUrl(chatId)}/${encodeURIComponent(messageId)}/notification-preview`,
+      { cache: 'no-store', signal },
+    );
   }
 
   static getMessages(

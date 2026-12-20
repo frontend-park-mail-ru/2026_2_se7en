@@ -2,6 +2,7 @@ import type {
   ProfileData,
   ProfileFieldErrors,
   ProfileFormValues,
+  PublicProfileData,
 } from '@/api/profile/profile.types';
 
 export type ProfileTab = 'overview' | 'public' | 'security' | 'email' | 'phone' | 'password';
@@ -52,6 +53,7 @@ export interface ProfileFormParams {
 }
 
 export interface ProfileContentParams {
+  overview?: PublicProfileData | null;
   profile: ProfileData | null;
   activeTab: ProfileTab;
   formValues: ProfileFormValues;

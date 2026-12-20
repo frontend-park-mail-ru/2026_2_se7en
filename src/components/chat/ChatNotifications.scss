@@ -10,10 +10,27 @@
   z-index: 1100;
   display: grid;
   gap: 0.5rem;
-  width: min(22rem, calc(100vw - 2rem));
+  width: min(380px, calc(100vw - 40px));
   pointer-events: none;
 
+  &__message {
+    width: 100%;
+    padding: 0;
+    border-radius: $radius-md;
+    background: none;
+    box-shadow: $shadow-lg;
+    pointer-events: auto;
+
+    &:focus-visible {
+      outline: 2px solid var(--dark-focus-border, #{$blue-500});
+      outline-offset: 2px;
+    }
+  }
+
   &__card {
+    width: 100%;
+    max-width: 22rem;
+    justify-self: end;
     position: relative;
     display: flex;
     align-items: stretch;

@@ -535,8 +535,22 @@ $picker-item-hover-bg: #edf4fb;
       gap: 8px;
     }
 
-    &_reply-target :is(.chat-area__message, .chat-area__deleted-message) {
-      animation: message-reply-highlight 1.5s ease-out;
+    &_reply-target {
+      --reply-highlight: #d9efff;
+
+      &.chat-area__message-row_outgoing {
+        --reply-highlight: #3a566b;
+      }
+
+      :is(.chat-area__message, .chat-area__deleted-message) {
+        animation: message-reply-highlight 1.5s ease-out;
+
+        @media (prefers-reduced-motion: reduce) {
+          animation: none;
+          transition: none;
+          background-color: var(--reply-highlight) !important;
+        }
+      }
     }
   }
 
@@ -1450,16 +1464,14 @@ $picker-item-hover-bg: #edf4fb;
 
   &__message_emoji-only {
     padding: 0;
-    background: transparent !important;
+    background: transparent;
     box-shadow: none;
-    border-radius: 0;
   }
 
   &__message_sticker-only {
     padding: 0;
-    background: transparent !important;
+    background: transparent;
     box-shadow: none !important;
-    border-radius: 0;
   }
 
   &__message_sticker-only &__message-meta {
@@ -1772,13 +1784,7 @@ $picker-item-hover-bg: #edf4fb;
 
 @keyframes message-reply-highlight {
   0%,
-  55% {
-    outline: 2px solid #4388d5;
-    outline-offset: 3px;
-  }
-
-  100% {
-    outline: 2px solid transparent;
-    outline-offset: 3px;
+  65% {
+    background-color: var(--reply-highlight);
   }
 }

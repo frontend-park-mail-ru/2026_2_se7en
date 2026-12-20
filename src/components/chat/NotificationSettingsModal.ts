@@ -1,4 +1,5 @@
 import './NotificationSettingsModal.scss';
+import { MessageNotificationCard } from './MessageNotificationCard.ts';
 import { ToggleSwitch } from '@/components/core/ToggleSwitch.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
 import { BellIcon, MessageTextIcon, SoundIcon } from '@/components/core/Icons.ts';
@@ -10,8 +11,7 @@ import {
   setSoundEnabled,
 } from '@/helpers/NotificationSettings.ts';
 
-const BROWSER_HINT =
-  'Разрешите уведомления в настройках браузера — иначе переключатель не включится.';
+const BROWSER_HINT = 'Разрешите уведомления в настройках браузера';
 
 /**
  * Центр настроек уведомлений: три тумблера
@@ -26,14 +26,35 @@ export function openNotificationSettings(): void {
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-labelledby', 'notification-settings-title');
-  root.innerHTML = renderDialog(getNotificationSettings());
+  root.innerHTML = renderDialog();
   document.body.append(root);
 
-  const refresh = () => {
-    const dialog = root.querySelector('[data-settings-dialog]');
-    if (dialog) dialog.innerHTML = renderDialog(getNotificationSettings()).trim();
+  const browser = root.querySelector<HTMLButtonElement>('[data-settings-browser]')!;
+  const hint = root.querySelector<HTMLElement>('[data-browser-hint]')!;
+  const sound = root.querySelector<HTMLButtonElement>('[data-settings-sound]')!;
+  const text = root.querySelector<HTMLButtonElement>('[data-settings-text]')!;
+  const preview = root.querySelector<HTMLElement>('[data-notification-preview]')!;
+  let previewShowsText: boolean | undefined;
+  const onSettings = (settings: NotificationSettings) => {
+    browser.setAttribute('aria-checked', String(browserEnabled(settings)));
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      hint.classList.remove('notification-settings__hint_visible');
+    }
+    sound.setAttribute('aria-checked', String(settings.sound));
+    text.setAttribute('aria-checked', String(settings.showText));
+    if (settings.showText !== previewShowsText) {
+      preview.innerHTML = MessageNotificationCard(
+        settings.showText
+          ? {
+              title: 'Анна Смирнова',
+              body: 'Отправила фотографии ✨',
+            }
+          : undefined,
+      );
+      previewShowsText = settings.showText;
+    }
   };
-  const onSettings = () => refresh();
+  onSettings(getNotificationSettings());
   const onKeydown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') close();
   };
@@ -64,8 +85,14 @@ export function openNotificationSettings(): void {
   document.addEventListener('keydown', onKeydown);
 }
 
+function browserEnabled(settings: NotificationSettings): boolean {
+  return (
+    settings.browser && typeof Notification !== 'undefined' && Notification.permission === 'granted'
+  );
+}
+
 function handleBrowserToggle(root: HTMLElement): void {
-  const turningOn = !getNotificationSettings().browser;
+  const turningOn = !browserEnabled(getNotificationSettings());
   if (!turningOn) {
     setBrowserNotifications(false);
     return;
@@ -82,29 +109,27 @@ function handleBrowserToggle(root: HTMLElement): void {
     showBrowserHint(root);
     return;
   }
-  void Notification.requestPermission().then((permission) => {
-    if (permission === 'granted') {
-      setBrowserNotifications(true);
-    } else {
-      setBrowserNotifications(false);
-      showBrowserHint(root);
-    }
-  });
+  void Notification.requestPermission()
+    .then((permission) => {
+      if (permission === 'granted') {
+        setBrowserNotifications(true);
+      } else {
+        setBrowserNotifications(false);
+        showBrowserHint(root);
+      }
+    })
+    .catch(() => showBrowserHint(root));
 }
 
 /** Показывает подсказку под первой строкой, когда браузер запретил уведомления. */
 function showBrowserHint(root: HTMLElement): void {
   const hint = root.querySelector('[data-browser-hint]');
-  if (hint) {
-    hint.textContent = BROWSER_HINT;
-    hint.classList.add('notification-settings__hint_visible');
-  }
+  hint?.classList.add('notification-settings__hint_visible');
 }
 
-function renderDialog(settings: NotificationSettings): string {
+function renderDialog(): string {
   const browserBlocked =
-    typeof Notification !== 'undefined' && Notification.permission === 'denied';
-  const previewText = settings.showText ? 'Отправила фотографии ✨' : 'У вас новое сообщение';
+    typeof Notification === 'undefined' || Notification.permission === 'denied';
 
   return `
     <div class="notification-settings__dialog" data-settings-dialog>
@@ -118,10 +143,10 @@ function renderDialog(settings: NotificationSettings): string {
         <div class="notification-settings__text">
           <p class="notification-settings__title">Уведомления в браузере</p>
           <p class="notification-settings__hint${browserBlocked ? ' notification-settings__hint_visible' : ''}"
-            data-browser-hint>${browserBlocked ? BROWSER_HINT : 'Личные сообщения, группы и каналы'}</p>
+            data-browser-hint><span>Личные сообщения, группы и каналы</span><span>${typeof Notification === 'undefined' ? 'Браузер не поддерживает уведомления' : BROWSER_HINT}</span></p>
         </div>
         ${ToggleSwitch({
-          checked: settings.browser,
+          checked: false,
           ariaLabel: 'Уведомления в браузере',
           className: 'notification-settings__switch',
           attrs: { 'data-settings-browser': '' },
@@ -135,7 +160,7 @@ function renderDialog(settings: NotificationSettings): string {
           <p class="notification-settings__hint">Тихий сигнал при новом сообщении</p>
         </div>
         ${ToggleSwitch({
-          checked: settings.sound,
+          checked: false,
           ariaLabel: 'Звук сообщений',
           className: 'notification-settings__switch',
           attrs: { 'data-settings-sound': '' },
@@ -149,20 +174,14 @@ function renderDialog(settings: NotificationSettings): string {
           <p class="notification-settings__hint">Имя отправителя и начало сообщения</p>
         </div>
         ${ToggleSwitch({
-          checked: settings.showText,
+          checked: false,
           ariaLabel: 'Показывать текст сообщения',
           className: 'notification-settings__switch',
           attrs: { 'data-settings-text': '' },
         })}
       </div>
 
-      <div class="notification-settings__preview">
-        <span class="notification-settings__preview-avatar" aria-hidden="true">А</span>
-        <div class="notification-settings__preview-text">
-          <p class="notification-settings__preview-name">Анна Смирнова <span>сейчас</span></p>
-          <p class="notification-settings__preview-message">${previewText}</p>
-        </div>
-      </div>
+      <div data-notification-preview aria-live="polite" aria-atomic="true"></div>
     </div>
   `;
 }

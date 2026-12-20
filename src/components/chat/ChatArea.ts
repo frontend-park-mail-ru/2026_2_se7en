@@ -5,6 +5,7 @@ import type { ChatAreaOptions } from './chat.types.ts';
 import { MessageEditForm } from './MessageEditForm.ts';
 import { MessageSendForm } from './MessageSendForm.ts';
 import { PanelSearch } from '@/components/core/PanelSearch.ts';
+import { designAsset } from '@/helpers/PublicArt.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { formatSubscriberCount } from '@/helpers/chat.ts';
 import { formatViewsCount } from '@/helpers/chat.ts';
@@ -23,7 +24,6 @@ import {
 } from '@/components/chat/attachments/MessageAttachments.ts';
 import { renderStickerImage, renderStickerReplyPreview } from './stickers.ts';
 
-const asset = (name: string): string => `/design-assets/${name}`;
 const READ_SCROLL_IDLE_MS = 200;
 
 /** Формирует подпись с количеством комментариев к публикации. */
@@ -510,7 +510,7 @@ export class ChatArea {
               ${
                 isChannel && channelRole === 'creator'
                   ? Button({
-                      text: `<img src="${asset('59372.svg')}" alt="" width="18" height="19"> Удалить канал`,
+                      text: `<img src="${designAsset('59372.svg')}" alt="" width="18" height="19"> Удалить канал`,
                       mode: 'unstyled',
                       className: 'chat-area__menu-danger',
                       attrs: { role: 'menuitem', 'data-dialog-delete': '' },
@@ -530,7 +530,7 @@ export class ChatArea {
               ${
                 !isChannel && (!isGroup || options.canDeleteGroup)
                   ? Button({
-                      text: `<img src="${asset('59372.svg')}" alt="" width="18" height="19"> ${isGroup ? 'Удалить группу' : 'Удалить диалог'}`,
+                      text: `<img src="${designAsset('59372.svg')}" alt="" width="18" height="19"> ${isGroup ? 'Удалить группу' : 'Удалить диалог'}`,
                       mode: 'unstyled',
                       className: 'chat-area__menu-danger',
                       attrs: { role: 'menuitem', 'data-dialog-delete': '' },

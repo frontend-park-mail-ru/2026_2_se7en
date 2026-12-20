@@ -185,15 +185,8 @@
     }
   }
 
-  &__chevron {
-    position: absolute;
-    right: 16px;
-    top: 50%;
-    width: 8px;
-    height: 8px;
-    border-right: 2px solid #6c7b91;
-    border-bottom: 2px solid #6c7b91;
-    transform: translateY(-50%) rotate(-45deg);
+  [data-channel-setting='type'] {
+    padding-inline: 16px;
   }
 
   &__footer {
@@ -558,6 +551,44 @@
       max-width: none;
       width: calc(100% - 48px);
       margin: 0 auto 16px;
+    }
+  }
+}
+
+.channel-view_info {
+  .channel-view__body {
+    gap: 16px;
+    scrollbar-gutter: stable;
+
+    @include mobile {
+      padding-block-start: 16px;
+      scrollbar-gutter: auto;
+    }
+  }
+
+  .channel-view__body > * {
+    flex: none;
+    min-width: 0;
+    margin-block: 0;
+  }
+
+  .channel-view__description:has(.channel-view__link) {
+    gap: 8px;
+  }
+
+  .channel-view__link {
+    margin-top: 0;
+  }
+
+  .channel-view__subscriber {
+    padding-inline: 0;
+  }
+
+  .channel-view__subscribers-heading {
+    gap: 8px;
+
+    span:last-child {
+      flex: none;
     }
   }
 }

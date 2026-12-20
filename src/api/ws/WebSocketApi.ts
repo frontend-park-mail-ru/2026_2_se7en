@@ -28,6 +28,10 @@ export class WebSocketApi {
     private readonly onConnected?: WsConnectedHandler,
   ) {}
 
+  isConnected(): boolean {
+    return this.socket?.readyState === WebSocket.OPEN;
+  }
+
   /** Открывает соединение, если оно ещё не открыто и не открывается. */
   connect(): void {
     this.stopped = false;

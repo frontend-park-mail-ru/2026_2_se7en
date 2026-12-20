@@ -1,4 +1,5 @@
 import './ProfileSecurity.scss';
+import { EditGroupIcon } from '@/components/core/Icons';
 import { PROFILE_TEXTS } from '@/constants/Profile';
 import type { ProfileSecurityParams } from './profile.types';
 import { ROUTES } from '@/constants/Routes';
@@ -34,10 +35,13 @@ export function ProfileSecurity({ email, phone }: ProfileSecurityParams): string
           .map(
             ({ label, value, href, action }) => `
           <li class="profile-security__row">
-            <div class="profile-security__info">${label}
+            <div class="profile-security__info"><span class="profile-security__label">${label}</span>
               ${value ? `<span class="profile-security__value">${escapeHtml(value)}</span>` : ''}
             </div>
-            <a href="${href}" class="button button_ghost profile-security__btn">${action}</a>
+            <a href="${href}" class="profile-security__btn" aria-label="${action}">
+              <span class="button button_secondary profile-security__btn-text">${action}</span>
+              <span class="profile-security__edit-icon" aria-hidden="true">${EditGroupIcon}</span>
+            </a>
           </li>
         `,
           )

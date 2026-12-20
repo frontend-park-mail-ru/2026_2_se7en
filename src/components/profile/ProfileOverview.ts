@@ -1,17 +1,12 @@
 import './ProfileOverview.scss';
 import { Button } from '@/components/core/Button';
 import { PROFILE_TEXTS } from '@/constants/Profile';
+import type { PublicProfileData } from '@/api/profile/profile.types';
 import { ROUTES } from '@/constants/Routes';
 import { escapeHtml } from '@/helpers/EscapeHtml';
 import { CheckIcon, CopyIcon } from '@/components/core/Icons';
-import type { ProfileData, PublicProfileData } from '@/api/profile/profile.types';
 
-export function ProfileOverview(profile: ProfileData, isOwnProfile?: true): string;
-export function ProfileOverview(profile: PublicProfileData, isOwnProfile: false): string;
-export function ProfileOverview(
-  profile: ProfileData | PublicProfileData,
-  isOwnProfile = true,
-): string {
+export function ProfileOverview(profile: PublicProfileData, isOwnProfile = true): string {
   const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ').trim();
   const displayName = name || PROFILE_TEXTS.FALLBACK_NAME;
   const initial = Array.from(displayName)[0].toLocaleUpperCase('ru-RU');
