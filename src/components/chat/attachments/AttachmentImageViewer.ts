@@ -1,12 +1,12 @@
 import './AttachmentImageViewer.scss';
-import { attachmentIcon } from '@/components/chat/attachments/AttachmentIcons.ts';
+import { attachmentIcon } from './AttachmentIcons.ts';
 import {
   attachmentCacheGeneration,
   cachedAttachmentBlob,
   getAttachmentBlob,
   releaseAttachmentObjectUrl,
   retainAttachmentImageUrl,
-} from '@/components/chat/attachments/AttachmentMediaCache.ts';
+} from './AttachmentMediaCache.ts';
 
 let activeViewer: HTMLDialogElement | undefined;
 
