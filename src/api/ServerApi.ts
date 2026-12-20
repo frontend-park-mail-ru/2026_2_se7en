@@ -1,17 +1,17 @@
 import { BASE_URL } from '@/api/api.constants.ts';
+import { PUBLIC_AUTH_URLS } from '@/api/auth/auth.constants.ts';
 import { STATUSES } from '@/constants/Statuses';
 import { eventBus } from '@/helpers/EventBus';
 import { ApiError, type ApiResult, ApiSuccess, type ErrorData } from '@/api/ApiResponse.ts';
-import { CSRF_HEADER, CSRF_URL, SAFE_METHODS } from '@/api/csrf.constants.ts';
+import { BASE_URL, REQUEST_TIMEOUT_MS } from '@/api/api.constants.ts';
+import { CSRF_HEADER, CSRF_TOKEN_REFRESH_MS, CSRF_URL, SAFE_METHODS } from '@/api/csrf.constants.ts';
 import { ERROR_CODES, ERROR_MESSAGES } from '@/api/error.constants.ts';
-import { LOGIN_URL, REGISTER_URL } from '@/api/auth/auth.constants.ts';
 
 interface ApiRequestOptions extends Omit<RequestInit, 'body' | 'headers' | 'credentials'> {
   body?: unknown;
   headers?: HeadersInit;
   contentType?: string;
   skipAuthRedirect?: boolean;
-  skipCsrf?: boolean;
 }
 
 /** Формат ответа GET /csrf. */
@@ -35,6 +35,28 @@ export class ServerApi {
     this.csrfTokenRequest = null;
   }
 
+  private static async withRequestTimeout<T>(
+    request: (signal: AbortSignal) => Promise<T>,
+    externalSignal?: AbortSignal | null,
+  ): Promise<T> {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const abortFromExternalSignal = (): void => controller.abort();
+
+    if (externalSignal?.aborted) {
+      controller.abort();
+    } else {
+      externalSignal?.addEventListener('abort', abortFromExternalSignal, { once: true });
+    }
+
+    try {
+      return await request(controller.signal);
+    } finally {
+      window.clearTimeout(timeoutId);
+      externalSignal?.removeEventListener('abort', abortFromExternalSignal);
+    }
+  }
+
   private static async getCsrfToken(): Promise<string | null> {
     if (this.csrfToken && Date.now() < this.csrfTokenExpiresAt) return this.csrfToken;
     if (this.csrfTokenRequest) return this.csrfTokenRequest;
@@ -42,20 +64,23 @@ export class ServerApi {
     const generation = this.csrfGeneration;
     const request = (async () => {
       try {
-        const response = await fetch(`${BASE_URL}${CSRF_URL}`, {
-          credentials: 'include',
-          cache: 'no-store',
+        return await this.withRequestTimeout(async (signal) => {
+          const response = await fetch(`${BASE_URL}${CSRF_URL}`, {
+            credentials: 'include',
+            cache: 'no-store',
+            signal,
+          });
+          if (!response.ok) return null;
+          const data = (await response.json()) as Partial<CSRFTokenResponse> | null;
+          if (!data || typeof data.csrf_token !== 'string') {
+            return null;
+          }
+          if (generation !== this.csrfGeneration) return null;
+          this.csrfToken = data.csrf_token;
+          // Токен backend действует 24 часа; обновляем его с запасом.
+          this.csrfTokenExpiresAt = Date.now() + CSRF_TOKEN_REFRESH_MS;
+          return this.csrfToken;
         });
-        if (!response.ok) return null;
-        const data = (await response.json()) as Partial<CSRFTokenResponse> | null;
-        if (!data || typeof data.csrf_token !== 'string') {
-          return null;
-        }
-        if (generation !== this.csrfGeneration) return null;
-        this.csrfToken = data.csrf_token;
-        // Токен backend действует 24 часа; обновляем его с запасом.
-        this.csrfTokenExpiresAt = Date.now() + 23 * 60 * 60 * 1000;
-        return this.csrfToken;
       } catch {
         return null;
       }
@@ -87,7 +112,7 @@ export class ServerApi {
       headers.set('Content-Type', options.contentType ?? 'application/json');
     }
 
-    const { body, skipAuthRedirect, skipCsrf, ...restOptions } = options;
+    const { body, skipAuthRedirect, ...restOptions } = options;
 
     const config: RequestInit = {
       ...restOptions,
@@ -102,8 +127,7 @@ export class ServerApi {
 
     try {
       const method = (options.method ?? 'GET').toUpperCase();
-      const isPublicAuthRequest =
-        method === 'POST' && (endpoint === LOGIN_URL || endpoint === REGISTER_URL);
+      const isPublicAuthRequest = method === 'POST' && PUBLIC_AUTH_URLS.includes(endpoint);
       const requiresCsrf = !SAFE_METHODS.includes(method) && !isPublicAuthRequest;
       const sessionGeneration = ServerApi.csrfGeneration;
       if (requiresCsrf) {
@@ -118,15 +142,16 @@ export class ServerApi {
         headers.set(CSRF_HEADER, csrf);
       }
 
-      const send = async (): Promise<{ response: Response; data: unknown }> => {
-        const response = await fetch(url, config);
-        const data =
-          response.headers.get('content-type')?.includes('application/json') &&
-          response.status !== STATUSES.NO_CONTENT
-            ? await response.json().catch(() => null)
-            : null;
-        return { response, data };
-      };
+      const send = (): Promise<{ response: Response; data: unknown }> =>
+        ServerApi.withRequestTimeout(async (signal) => {
+          const response = await fetch(url, { ...config, signal });
+          const data =
+            response.headers.get('content-type')?.includes('application/json') &&
+            response.status !== STATUSES.NO_CONTENT
+              ? await response.json().catch(() => null)
+              : null;
+          return { response, data };
+        }, config.signal);
 
       let { response, data: responseData } = await send();
       if (

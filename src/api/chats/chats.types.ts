@@ -27,6 +27,7 @@ export interface Chat {
   description?: string | null;
   icon_url?: string | null;
   is_online?: boolean;
+  is_muted?: boolean;
   unread_count?: number;
   members_count?: number;
   last_message?: MessagePreview | null;
@@ -59,7 +60,13 @@ export interface ChatDetailResponse {
   role: 'creator' | 'admin' | 'member';
   is_public?: boolean;
   is_subscribed?: boolean;
+  is_muted?: boolean;
   comments_enabled?: boolean;
+}
+
+export interface ChatMuteResponse {
+  chat_id: string;
+  is_muted: boolean;
 }
 
 export interface ChatMember {

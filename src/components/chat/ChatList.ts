@@ -12,6 +12,7 @@ import {
   ChatChannelIcon,
   ChatDialogIcon,
   ChatGroupIcon,
+  ChatMutedIcon,
   ChatsIcon,
   MessageReadIcon,
   MessageSentIcon,
@@ -61,7 +62,10 @@ export class ChatList {
           ${chat.isOnline ? '<span class="chat-item__online"></span>' : ''}
         </span>
         <span class="chat-item__body">
-          <span class="chat-item__name" data-tooltip="${escapeHtml(chat.name)}">${typeIcon} ${escapeHtml(chat.name)}</span>
+          <span class="chat-item__title">
+            <span class="chat-item__name" data-tooltip="${escapeHtml(chat.name)}">${typeIcon} ${escapeHtml(chat.name)}</span>
+            ${chat.isMuted ? ChatMutedIcon : ''}
+          </span>
           <span class="chat-item__message">${escapeHtml(chat.lastMessage)}</span>
         </span>
         <span class="chat-item__meta">

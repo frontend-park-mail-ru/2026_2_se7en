@@ -1,4 +1,5 @@
 import type { ProfileField } from '@/api/profile/profile.types.ts';
+import type { WsServerEvent } from '@/api/ws/ws.types.ts';
 import type { LoginField, RegisterField } from '@/api/auth/auth.types.ts';
 
 /** Тип уведомления для Snackbar. */
@@ -9,8 +10,11 @@ type BaseEvents = {
   /** Пользователь успешно вошёл в аккаунт. */
   'user:login': { id: string; name: string };
 
-  /** Пользователь нажал «Выйти». */
+  /** Сессия пользователя завершилась. */
   'user:logout': void;
+
+  'ws:event': WsServerEvent;
+  'ws:reconnected': void;
 
   /** Сервер вернул 401 — сессия истекла, нужен редирект на логин. */
   'auth:unauthorized': void;
