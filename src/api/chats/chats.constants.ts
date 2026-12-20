@@ -5,4 +5,6 @@ export const chatUrl = (id: string): string => `${GET_CHATS_URL}/${encodeURIComp
 
 export const chatMessagesUrl = (id: string): string => `${chatUrl(id)}/messages`;
 
+export const chatAttachmentsUrl = (id: string): string => `${chatUrl(id)}/attachments`;
+
 export const chatMembersUrl = (id: string): string => `${chatUrl(id)}/members`;

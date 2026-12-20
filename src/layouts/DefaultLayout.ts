@@ -1,7 +1,7 @@
 import './DefaultLayout.scss';
 import { BottomTabBar } from '@/components/core/BottomTabBar.ts';
-import { Sidebar } from '@/components/core/Sidebar.js';
 import { PageEnter } from '@/helpers/EnterAnimation.ts';
+import { Sidebar } from '@/components/core/Sidebar.js';
 
 /**
  * Базовый лейаут приложения с боковой панелью Sidebar
