@@ -2,6 +2,7 @@ import './PublicProfileModal.scss';
 import { Button } from '@/components/core/Button.ts';
 import { ProfileCard } from '@/components/profile/ProfileCard.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
+import { user } from '@/store/User';
 
 export interface PublicProfileView {
   userId: string;
@@ -13,6 +14,7 @@ export interface PublicProfileView {
   initials: string;
   isContact?: boolean;
   isAddingContact?: boolean;
+  isRemovingContact?: boolean;
 }
 
 /** Отображает публичные данные профиля поверх текущей страницы. */
@@ -64,19 +66,27 @@ export function PublicProfileModal(profile: PublicProfileView | null): string {
           </div>
         </dl>
         <div class="public-profile-modal__actions">
-          ${Button({
-            text: profile.isContact
-              ? 'Уже в контактах'
-              : profile.isAddingContact
-                ? 'Добавляем…'
-                : 'Добавить в контакты',
-            mode: profile.isContact ? 'secondary' : 'primary',
-            disabled: Boolean(profile.isContact || profile.isAddingContact),
-            attrs:
-              profile.isContact || profile.isAddingContact
-                ? {}
-                : { 'data-public-profile-add-contact': '' },
-          })}
+          ${
+            profile.userId === user.getId()
+              ? ''
+              : Button({
+                  text: profile.isRemovingContact
+                    ? 'Удаляем…'
+                    : profile.isContact
+                      ? 'Удалить из контактов'
+                      : profile.isAddingContact
+                        ? 'Добавляем…'
+                        : 'Добавить в контакты',
+                  mode: profile.isContact ? 'secondary' : 'primary',
+                  className: profile.isContact ? 'public-profile-modal__remove' : '',
+                  disabled: Boolean(profile.isAddingContact || profile.isRemovingContact),
+                  attrs: {
+                    [profile.isContact
+                      ? 'data-public-profile-remove-contact'
+                      : 'data-public-profile-add-contact']: '',
+                  },
+                })
+          }
         </div>
       </section>
     </div>

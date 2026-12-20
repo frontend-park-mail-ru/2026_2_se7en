@@ -121,3 +121,44 @@
     }
   }
 }
+
+.public-profile-modal__actions .button {
+  min-height: 44px;
+  min-width: min(100%, 12rem);
+}
+
+.public-profile-modal__actions .public-profile-modal__remove {
+  --remove-ink: #ab2935;
+  color: var(--remove-ink);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--remove-ink) 45%, transparent);
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+
+  &:hover:not(:disabled),
+  &:active:not(:disabled) {
+    background: color-mix(in srgb, var(--remove-ink) 12%, transparent);
+    border-color: var(--remove-ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+  &:disabled {
+    cursor: wait;
+    opacity: 0.65;
+  }
+}
+
+html[data-theme='dark'] .public-profile-modal__actions .public-profile-modal__remove {
+  --remove-ink: #ff9aa1;
+  color: var(--remove-ink);
+}
+
+@media (max-width: 480px) {
+  .public-profile-modal__actions .button {
+    width: 100%;
+  }
+}

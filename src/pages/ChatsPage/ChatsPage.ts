@@ -791,6 +791,41 @@ export class ChatsPage extends Page {
     this.container?.querySelector<HTMLButtonElement>('[data-public-profile-close]')?.focus();
   }
 
+  private async removePublicContact(): Promise<void> {
+    const profile = this.publicProfile;
+    if (!profile?.isContact || profile.isRemovingContact) return;
+    profile.isRemovingContact = true;
+    this.update();
+    const result = await ContactsApi.deleteContact({ contact_user_id: profile.userId });
+    profile.isRemovingContact = false;
+    if (result.success) {
+      profile.isContact = false;
+      if (this.publicProfile?.userId === profile.userId) this.publicProfile.isContact = false;
+      this.contacts = this.contacts.filter((item) => item.id !== profile.userId);
+      const found = this.sidebarSearch?.results.users.items.find(
+        (item) => item.id === profile.userId,
+      );
+      if (found?.profile) found.profile.isContact = false;
+    }
+    this.update();
+    if (this.publicProfile === profile) {
+      this.container
+        ?.querySelector<HTMLButtonElement>(
+          '[data-public-profile-remove-contact], [data-public-profile-add-contact]',
+        )
+        ?.focus({ preventScroll: true });
+    }
+    eventBus.emit(
+      'snackbar:show',
+      result.success
+        ? { text: 'Контакт удалён', type: 'success' }
+        : {
+            text: result instanceof ApiError ? result.message : 'Не удалось удалить контакт',
+            type: 'error',
+          },
+    );
+  }
+
   private async addPublicProfileToContacts(profile = this.publicProfile): Promise<void> {
     if (!profile || profile.isContact || profile.isAddingContact) return;
 
@@ -1341,6 +1376,10 @@ export class ChatsPage extends Page {
       return;
     }
 
+    if (target.closest('[data-public-profile-remove-contact]')) {
+      void this.removePublicContact();
+      return;
+    }
     if (target.closest('[data-public-profile-add-contact]')) {
       void this.addPublicProfileToContacts();
       return;
