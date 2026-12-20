@@ -2,6 +2,11 @@ import { ApiError } from '@/api/ApiResponse.ts';
 import type { ChatAreaOptions } from './chat.types.ts';
 import { debugError } from '@/helpers/DebugError.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
+import {
+  ATTACHMENT_CLICK_SUPPRESSION_MS,
+  ATTACHMENT_LONG_PRESS_MOVE_LIMIT_PX,
+  ATTACHMENT_LONG_PRESS_MS,
+} from './ChatMessageActions.constants.ts';
 import type { ChatMessage, MessageDeleteScope } from '@/api/chats/chats.types.ts';
 
 interface MessageEditState {
@@ -57,6 +62,10 @@ export class ChatMessageActions {
     error: '',
   };
   private pending = false;
+  private gestureListeners?: AbortController;
+  private attachmentPress?: { id: string; pointer: number; x: number; y: number; timer: number };
+  private suppressTouchClickUntil = 0;
+  private longPressPointer?: number;
 
   constructor(
     private readonly model: MessageActionsModel,
@@ -74,6 +83,7 @@ export class ChatMessageActions {
       editingMessageId: this.editState.messageId ?? undefined,
       messageEdit: {
         draft: this.editState.draft,
+        allowEmpty: this.findMessage(this.editState.messageId ?? '')?.type === 'attachment',
         error: this.editState.error,
       },
       messageDelete: {
@@ -89,6 +99,9 @@ export class ChatMessageActions {
   }
 
   reset(): void {
+    this.cancelAttachmentPress();
+    this.suppressTouchClickUntil = 0;
+    this.longPressPointer = undefined;
     this.messageMenuId = null;
     this.replyTargetId = null;
     this.editState = { messageId: null, draft: '', original: '', error: '' };
@@ -103,6 +116,20 @@ export class ChatMessageActions {
 
   getReplyTargetId(): string | null {
     return this.replyTargetId;
+  }
+
+  insertTextAtSelection(text: string): number | null {
+    const input = document.querySelector<HTMLTextAreaElement>('[data-message-edit-input]');
+    if (!input || this.editState.messageId === null) return null;
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    input.value = input.value.slice(0, start) + text + input.value.slice(end);
+    this.editState.draft = input.value;
+    const cursor = start + text.length;
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(cursor, cursor);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    return cursor;
   }
 
   closeMenu(): void {
@@ -139,14 +166,21 @@ export class ChatMessageActions {
     const editMessageId = target.closest<HTMLElement>('[data-message-edit]')?.dataset.messageEdit;
     if (editMessageId) {
       const message = this.findMessage(editMessageId);
-      if (!message || message.is_deleted || message.type !== 'text') return true;
+      if (
+        !message ||
+        message.is_deleted ||
+        (message.type !== 'text' && message.type !== 'attachment')
+      )
+        return true;
       this.messageMenuId = null;
       this.editState.messageId = editMessageId;
       this.editState.draft = message.content ?? '';
       this.editState.original = this.editState.draft;
       this.editState.error = '';
       this.update();
-      document.querySelector<HTMLTextAreaElement>('[data-message-edit-input]')?.focus();
+      const editInput = document.querySelector<HTMLTextAreaElement>('[data-message-edit-input]');
+      editInput?.focus();
+      if (editInput) editInput.setSelectionRange(editInput.value.length, editInput.value.length);
       return true;
     }
 
@@ -195,24 +229,163 @@ export class ChatMessageActions {
   }
 
   handleContextMenu(event: MouseEvent): boolean {
-    const target = event.target as HTMLElement | null;
+    const target = event.target instanceof Element ? event.target : null;
     const bubble = target?.closest<HTMLElement>('.chat-area__message');
-    const row = bubble?.closest<HTMLElement>('[data-message-id]');
-    const messageId = row?.dataset.messageId;
-    if (!row || !messageId || !row.querySelector('[data-message-actions]')) return false;
-    if (target?.closest('button, input, textarea, a')) return false;
+    const attachment = Boolean(bubble?.classList.contains('chat-area__message_attachments'));
+    const messageId = this.getActionRow(bubble)?.dataset.messageId;
+    if (!messageId) return false;
+    if (!attachment && target?.closest('button, input, textarea, a')) return false;
     event.preventDefault();
-    this.messageMenuId = messageId;
-    this.update();
+    if (attachment && this.attachmentPress?.id === messageId) {
+      this.longPressPointer = this.attachmentPress.pointer;
+      this.cancelAttachmentPress();
+      this.suppressTouchClickUntil = Date.now() + ATTACHMENT_CLICK_SUPPRESSION_MS;
+    }
+    this.openMessageMenu(messageId);
     return true;
   }
+
+  bindAttachmentGestures(container?: HTMLElement | null): void {
+    this.unbindAttachmentGestures();
+    if (!container) return;
+    this.gestureListeners = new AbortController();
+    const { signal } = this.gestureListeners;
+    container.addEventListener('pointerdown', this.beginAttachmentPress, { passive: true, signal });
+    window.addEventListener('pointermove', this.moveAttachmentPress, {
+      capture: true,
+      passive: true,
+      signal,
+    });
+    for (const type of ['pointerup', 'pointercancel'] as const) {
+      window.addEventListener(type, this.endAttachmentPress, {
+        capture: true,
+        passive: true,
+        signal,
+      });
+    }
+    window.addEventListener('scroll', this.cancelAttachmentPress, {
+      capture: true,
+      passive: true,
+      signal,
+    });
+    window.addEventListener('blur', this.cancelAttachmentPress, { signal });
+    container.addEventListener('click', this.ignoreLongPressClick, { capture: true, signal });
+    container.addEventListener('keydown', this.handleAttachmentMenuKey, { signal });
+  }
+
+  unbindAttachmentGestures(): void {
+    this.gestureListeners?.abort();
+    this.cancelAttachmentPress();
+    this.suppressTouchClickUntil = 0;
+    this.longPressPointer = undefined;
+  }
+
+  private getActionRow(target: Element | null | undefined): HTMLElement | null {
+    const row = target?.closest<HTMLElement>('[data-message-id]');
+    return row?.querySelector('[data-message-actions], [data-message-context]') ? row : null;
+  }
+
+  private openMessageMenu(messageId: string, focus = false): void {
+    if (this.messageMenuId !== messageId) {
+      this.messageMenuId = messageId;
+      this.update();
+    }
+    if (focus) {
+      document
+        .querySelector<HTMLElement>(
+          `[data-message-id="${CSS.escape(messageId)}"] [data-message-context] button`,
+        )
+        ?.focus({ preventScroll: true });
+    }
+  }
+
+  private readonly beginAttachmentPress = (event: PointerEvent): void => {
+    if (!event.isPrimary) {
+      this.cancelAttachmentPress();
+      return;
+    }
+    this.suppressTouchClickUntil = 0;
+    this.longPressPointer = undefined;
+    this.cancelAttachmentPress();
+    if (event.pointerType !== 'touch') return;
+    const target = event.target instanceof Element ? event.target : null;
+    const bubble = target?.closest('.chat-area__message_attachments');
+    const row = this.getActionRow(bubble);
+    const id = row?.dataset.messageId;
+    if (!row || !id) return;
+    const timer = window.setTimeout(() => {
+      this.attachmentPress = undefined;
+      if (!row.isConnected) return;
+      this.longPressPointer = event.pointerId;
+      this.suppressTouchClickUntil = Date.now() + ATTACHMENT_CLICK_SUPPRESSION_MS;
+      this.openMessageMenu(id);
+    }, ATTACHMENT_LONG_PRESS_MS);
+    this.attachmentPress = {
+      id,
+      pointer: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      timer,
+    };
+  };
+
+  private readonly moveAttachmentPress = (event: PointerEvent): void => {
+    const press = this.attachmentPress;
+    if (
+      press?.pointer === event.pointerId &&
+      Math.hypot(event.clientX - press.x, event.clientY - press.y) >
+        ATTACHMENT_LONG_PRESS_MOVE_LIMIT_PX
+    ) {
+      this.cancelAttachmentPress();
+    }
+  };
+
+  private readonly endAttachmentPress = (event: PointerEvent): void => {
+    if (this.attachmentPress?.pointer === event.pointerId) this.cancelAttachmentPress();
+    if (this.longPressPointer === event.pointerId) {
+      this.longPressPointer = undefined;
+      this.suppressTouchClickUntil = Date.now() + ATTACHMENT_CLICK_SUPPRESSION_MS;
+    }
+  };
+
+  private readonly cancelAttachmentPress = (): void => {
+    if (this.attachmentPress) window.clearTimeout(this.attachmentPress.timer);
+    this.attachmentPress = undefined;
+  };
+
+  private readonly ignoreLongPressClick = (event: MouseEvent): void => {
+    if (Date.now() > this.suppressTouchClickUntil || event.detail === 0) return;
+    this.suppressTouchClickUntil = 0;
+    this.longPressPointer = undefined;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+
+  private readonly handleAttachmentMenuKey = (event: KeyboardEvent): void => {
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10'))
+    )
+      return;
+    const target = event.target instanceof Element ? event.target : null;
+    const row = this.getActionRow(target);
+    const id = row?.dataset.messageId;
+    if (!id || !row?.querySelector('.chat-area__message_attachments')) return;
+    event.preventDefault();
+    this.openMessageMenu(id, true);
+  };
 
   handleInput(event: Event): boolean {
     const input = event.target as HTMLInputElement | HTMLTextAreaElement | null;
     if (!input?.matches('[data-message-edit-input]')) return false;
     this.editState.draft = input.value;
     const saveButton = document.querySelector<HTMLButtonElement>('[data-save-message-edit]');
-    if (saveButton) saveButton.disabled = !input.value.trim() || this.pending;
+    if (saveButton)
+      saveButton.disabled =
+        (!input.value.trim() &&
+          this.findMessage(this.editState.messageId ?? '')?.type !== 'attachment') ||
+        this.pending;
     return true;
   }
 
@@ -236,14 +409,18 @@ export class ChatMessageActions {
       this.closeEdit();
       return true;
     }
+    if (this.messageMenuId) {
+      const rowSelector = `[data-message-id="${CSS.escape(this.messageMenuId)}"]`;
+      const restoreFocus = document.activeElement?.closest(`${rowSelector} [data-message-context]`);
+      this.messageMenuId = null;
+      this.update();
+      if (restoreFocus)
+        document.querySelector<HTMLElement>(rowSelector)?.focus({ preventScroll: true });
+      return true;
+    }
     if (this.replyTargetId) {
       event.preventDefault();
       this.replyTargetId = null;
-      this.update();
-      return true;
-    }
-    if (this.messageMenuId) {
-      this.messageMenuId = null;
       this.update();
       return true;
     }
@@ -271,7 +448,7 @@ export class ChatMessageActions {
   private async saveEdit(): Promise<void> {
     const messageId = this.editState.messageId;
     if (!messageId || this.pending) return;
-    if (!this.editState.draft.trim()) {
+    if (!this.editState.draft.trim() && this.findMessage(messageId)?.type !== 'attachment') {
       this.editState.error = 'Сообщение не может быть пустым.';
       this.update();
       return;

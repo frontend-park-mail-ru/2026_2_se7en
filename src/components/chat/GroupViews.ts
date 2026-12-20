@@ -2,7 +2,9 @@ import './GroupViews.scss';
 import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
 import type { DisplayChat } from '@/api/chats/chats.types.ts';
+import { GROUP_INFO_TABS } from './GroupViews.constants.ts';
 import { GROUP_MAX_MEMBERS } from '@/pages/ChatsPage/chats.constants.ts';
+import type { GroupInfoTab } from './GroupViews.types.ts';
 import { Input } from '@/components/core/Input.ts';
 import { PanelSearch } from '@/components/core/PanelSearch.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
@@ -56,13 +58,7 @@ function avatarPicker(
 /** Иконка-галочка выбора участника: отмечена или нет. */
 function checkIcon(selected: boolean): string {
   return `
-    <img
-      class="group-view__check"
-      src="${asset(selected ? '22ee3.svg' : '44f03.svg')}"
-      alt="${selected ? 'Выбран' : 'Не выбран'}"
-      width="22"
-      height="22"
-    >
+    <span class="group-view__check${selected ? ' group-view__check_selected' : ''}" aria-hidden="true"></span>
   `;
 }
 
@@ -333,10 +329,15 @@ function renderGroupAction(members: GroupMemberView[], options: GroupMembersView
 export function renderGroupInfo(
   chat: DisplayChat,
   members: GroupMemberView[] = [],
-  options: GroupMembersView = {},
+  options: GroupInfoView = {},
 ): string {
+  const tab = options.tab ?? 'members';
+  const showMemberMenu = (member: GroupMemberView): boolean =>
+    member.role !== 'creator' &&
+    Boolean(options.canManageRoles || (options.canManage && member.role === 'member'));
+  const membersClass = `group-view__members${members.some(showMemberMenu) ? ' group-view__members_has-actions' : ''}`;
   return `
-    <section class="group-view group-view_info" aria-label="Информация о группе" ${options.inert ? 'inert' : ''}>
+    <section class="group-view group-view_info" aria-label="Информация о группе"${options.attachmentBranchKey ? ` data-attachment-branch-key="${escapeHtml(options.attachmentBranchKey)}"` : ''} ${options.inert ? 'inert' : ''}>
       <header class="group-view__header">
         ${backButton()}
         <h2>Информация о группе</h2>
@@ -355,14 +356,17 @@ export function renderGroupInfo(
           <p>${escapeHtml(chat.description || 'Описание группы не добавлено')}</p>
         </div>
         ${options.canManage ? Button({ text: 'Изменить', mode: 'unstyled', className: 'group-view__mobile-edit', attrs: { 'data-open-group-edit': '' } }) : ''}
-        <div class="group-view__section-heading">
-          <h3 class="group-view__section-title">Участники</h3>
-          ${options.canManage ? Button({ text: 'Добавить', mode: 'unstyled', attrs: { 'data-group-add': '' } }) : ''}
+        <div class="attachment-gallery-tabs group-view__info-tabs" role="group" aria-label="Разделы группы">
+          ${GROUP_INFO_TABS.map(([kind, label]) => `<button type="button" data-group-info-tab="${kind}" aria-pressed="${tab === kind}"${kind !== 'members' && !options.attachmentBranchKey ? ' disabled' : ''}>${label}</button>`).join('')}
         </div>
-        <div class="group-view__member-search">
-          ${PanelSearch({ label: 'Поиск участников', placeholder: 'Поиск участников', disabled: true })}
+        <div class="group-view__info-pane group-view__info-members"${tab === 'members' ? '' : ' hidden'}>
+        <div class="group-view__info-toolbar">
+          <div class="group-view__member-search">
+            ${PanelSearch({ label: 'Поиск участников', placeholder: 'Поиск участников', disabled: true })}
+          </div>
+          ${options.canManage ? Button({ text: 'Добавить', mode: 'unstyled', className: 'group-view__info-add', attrs: { 'data-group-add': '' } }) : ''}
         </div>
-        <div class="group-view__members" aria-busy="${Boolean(options.loading)}">
+        <div class="${membersClass}" aria-busy="${Boolean(options.loading)}">
           ${
             options.loading
               ? '<p class="group-view__empty" role="status">Загрузка участников…</p>'
@@ -372,10 +376,7 @@ export function renderGroupInfo(
                   ? members
                       .map((member) =>
                         memberRow(member, {
-                          showMenu: Boolean(
-                            options.canManageRoles ||
-                            (options.canManage && member.role === 'member'),
-                          ),
+                          showMenu: showMemberMenu(member),
                           canManageRoles: options.canManageRoles,
                           menuOpen: options.openMemberMenuId === member.id,
                         }),
@@ -383,6 +384,10 @@ export function renderGroupInfo(
                       .join('')
                   : '<p class="group-view__empty">В группе пока нет участников</p>'
           }
+        </div>
+        </div>
+        <div class="group-view__info-pane group-view__info-attachments"${tab === 'members' ? ' hidden' : ''}>
+          ${options.attachmentPanes ?? ''}
         </div>
       </div>
       <footer class="group-view__footer group-view__footer_info">

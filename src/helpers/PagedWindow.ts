@@ -10,6 +10,25 @@ interface Page<T, Cursor> {
   previous?: Cursor | null;
 }
 
+interface LoadedWindow<T, Cursor> {
+  pages: Page<T, Cursor>[];
+  cursors: (Cursor | null)[];
+}
+
+export interface WindowPosition<Cursor> {
+  cursor: Cursor | null;
+  pageCount: number;
+  atLatest: boolean;
+}
+
+export interface WindowReplay<T, Cursor> {
+  cursor: Cursor | null;
+  pageCount: number;
+  anchor?: string;
+  fallback?: Cursor;
+  reconcile?: (item: T) => T;
+}
+
 export interface PaginationState {
   previous: boolean;
   next: boolean;
@@ -30,6 +49,7 @@ export class PagedWindow<T extends { id: string }, Cursor> {
   });
 
   private pages: Page<T, Cursor>[] = [];
+  private readonly pageCursors = new WeakMap<Page<T, Cursor>, Cursor | null>();
   private cursors: (Cursor | null)[] = [null];
   private first = 0;
   private version = 0;
@@ -46,6 +66,16 @@ export class PagedWindow<T extends { id: string }, Cursor> {
     this.publish(null);
   }
 
+  windowPosition(): WindowPosition<Cursor> | undefined {
+    const first = this.pages[0];
+    if (!first) return;
+    return {
+      cursor: this.pageCursors.get(first) ?? null,
+      pageCount: this.pages.length,
+      atLatest: !this.state.value.previous,
+    };
+  }
+
   /** Заменяет окно первой страницей после успешной загрузки. */
   async loadLatest(): Promise<ApiError | void> {
     const state = this.state.value;
@@ -59,12 +89,13 @@ export class PagedWindow<T extends { id: string }, Cursor> {
     }
 
     this.pages = [page];
+    this.pageCursors.set(page, null);
     this.cursors = [null];
     this.first = 0;
     this.publish(null);
   }
 
-  async load(request: PageRequest): Promise<ApiError | void> {
+  async load(request: PageRequest, replay?: WindowReplay<T, Cursor>): Promise<ApiError | void> {
     const state = this.state.value;
     if (state.pending) return;
     if ((request === 'previous' && !state.previous) || (request === 'next' && !state.next)) return;
@@ -78,28 +109,42 @@ export class PagedWindow<T extends { id: string }, Cursor> {
     if (request === 'next' && !linked) index += this.pages.length;
 
     const rebuild = request === 'refresh' || (request === 'previous' && !linked && index === 0);
-    const count = rebuild ? this.pages.length || 1 : 1;
+    const count = rebuild
+      ? Math.min(WINDOW_SIZE, replay?.pageCount ?? (this.pages.length || 1))
+      : 1;
     let cursor = this.cursors[index];
     if (request === 'next') cursor = last.next;
     if (request === 'previous' && linked) cursor = first.previous!;
     if (request === 'refresh' && linked) cursor = null;
-    const pages: Page<T, Cursor>[] = [];
-    const cursors: (Cursor | null)[] = [];
+    if (replay) cursor = replay.cursor;
     this.state.value = { ...state, pending: request, error: null };
 
-    while (pages.length < count) {
-      const result = await this.fetchPage(cursor);
-      if (version !== this.version) return;
-      if (result instanceof ApiError) {
-        this.state.value = { ...state, error: request };
-        return result;
-      }
+    let loaded = await this.fetchWindow(cursor, count, version);
+    if (!loaded || version !== this.version) return;
 
-      cursors.push(cursor);
-      pages.push(result);
-      cursor = result.next;
-      if (cursor === null) break;
+    const fallback = replay?.fallback;
+    const anchor = replay?.anchor;
+    if (
+      !(loaded instanceof ApiError) &&
+      fallback &&
+      anchor &&
+      !loaded.pages.some((page) => page.items.some(({ id }) => id === anchor))
+    ) {
+      loaded = await this.fetchWindow(fallback, count, version);
+      if (!loaded || version !== this.version) return;
     }
+    if (loaded instanceof ApiError) {
+      this.state.value = { ...state, error: request };
+      return loaded;
+    }
+
+    const { cursors } = loaded;
+    const reconcile = replay?.reconcile;
+    const pages = reconcile
+      ? loaded.pages.map((page) => ({ ...page, items: page.items.map(reconcile) }))
+      : loaded.pages;
+    if (version !== this.version) return;
+    pages.forEach((page, offset) => this.pageCursors.set(page, cursors[offset]));
 
     if (!linked) this.cursors.splice(index, cursors.length, ...cursors);
     if (rebuild) {
@@ -157,7 +202,9 @@ export class PagedWindow<T extends { id: string }, Cursor> {
       const hasNext = offset + page.length < all.length || this.state.value.next;
       const next = hasNext ? olderCursor(page[page.length - 1]) : null;
       const previous = offset > 0 ? newerCursor(page[0]) : null;
-      this.pages.push({ items: page, next, previous });
+      const current = { items: page, next, previous };
+      this.pages.push(current);
+      this.pageCursors.set(current, offset > 0 ? olderCursor(all[offset - 1]) : null);
       this.cursors.push(next);
     }
     this.publish(this.state.value.error);
@@ -168,6 +215,27 @@ export class PagedWindow<T extends { id: string }, Cursor> {
       page.items = page.items.map(update).filter((item): item is T => item !== null);
     }
     this.publishItems();
+  }
+
+  private async fetchWindow(
+    start: Cursor | null,
+    count: number,
+    version: number,
+  ): Promise<LoadedWindow<T, Cursor> | ApiError | undefined> {
+    const pages: Page<T, Cursor>[] = [];
+    const cursors: (Cursor | null)[] = [];
+    let cursor = start;
+    for (let offset = 0; offset < count; offset += 1) {
+      if (version !== this.version) return;
+      const page = await this.fetchPage(cursor);
+      if (version !== this.version) return;
+      if (page instanceof ApiError) return page;
+      pages.push(page);
+      cursors.push(cursor);
+      if (page.next === null) break;
+      cursor = page.next;
+    }
+    return { pages, cursors };
   }
 
   private publishItems(): void {

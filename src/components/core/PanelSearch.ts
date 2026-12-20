@@ -12,7 +12,7 @@ export function PanelSearch(options: {
 }): string {
   return `
     <label class="panel-search">
-      <svg class="panel-search__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <svg class="panel-search__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/>
         <path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
       </svg>

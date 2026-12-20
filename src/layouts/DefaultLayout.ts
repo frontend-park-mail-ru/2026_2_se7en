@@ -1,6 +1,12 @@
 import './DefaultLayout.scss';
 import { BottomTabBar } from '@/components/core/BottomTabBar.ts';
+import { PageEnter } from '@/helpers/EnterAnimation.ts';
 import { Sidebar } from '@/components/core/Sidebar.js';
+
+interface LayoutUpdateOptions {
+  preserve?: (current: Element, next: Element) => Map<Element, Element>;
+  dispose?: (element: Element) => void;
+}
 
 /**
  * Базовый лейаут приложения с боковой панелью Sidebar
@@ -31,11 +37,13 @@ export class DefaultLayout {
     `;
   }
 
-  static update(container: HTMLElement, html: string): void {
-    const current = container.querySelector(':scope > .layout');
+  static update(container: HTMLElement, html: string, options: LayoutUpdateOptions = {}): void {
+    const current = container.querySelector<HTMLElement>(':scope > .layout');
     const sidebar = current?.querySelector(':scope > .sidebar');
     if (!current || !sidebar) {
+      options.dispose?.(container);
       container.innerHTML = html;
+      DefaultLayout.enterContent(container.querySelector(':scope > .layout'));
       return;
     }
 
@@ -44,6 +52,7 @@ export class DefaultLayout {
     const next = template.content.firstElementChild;
     const nextSidebar = next?.querySelector(':scope > .sidebar');
     if (!next || !nextSidebar) {
+      options.dispose?.(container);
       container.replaceChildren(template.content);
       return;
     }
@@ -78,11 +87,33 @@ export class DefaultLayout {
       nextChatPanel.remove();
     }
 
+    const preserved = options.preserve?.(current, next) ?? new Map<Element, Element>();
+    const keep = new Set<Node>([sidebar, ...preserved.values()]);
+    if (keepChatPanel) keep.add(chatPanel);
     for (const node of [...current.childNodes]) {
-      if (node !== sidebar && (!keepChatPanel || node !== chatPanel)) node.remove();
+      if (keep.has(node)) continue;
+      if (node instanceof Element) options.dispose?.(node);
+      node.remove();
     }
     nextSidebar.remove();
-    current.append(...next.childNodes);
+    let anchor = (keepChatPanel ? chatPanel : sidebar).nextSibling;
+    for (const incoming of [...next.childNodes]) {
+      const node = incoming instanceof Element ? (preserved.get(incoming) ?? incoming) : incoming;
+      if (node !== anchor) {
+        if (node.parentNode === current && typeof current.moveBefore === 'function')
+          current.moveBefore(node, anchor);
+        else current.insertBefore(node, anchor);
+      }
+      anchor = node.nextSibling;
+    }
+    DefaultLayout.enterContent(current);
+  }
+
+  /** Появление содержимого после перехода между экранами. */
+  private static enterContent(layout: HTMLElement | null): void {
+    layout
+      ?.querySelectorAll<HTMLElement>(':scope > :not(.sidebar):not(.bottom-bar)')
+      .forEach((node) => PageEnter.apply(node));
   }
 
   bindEvents(): void {

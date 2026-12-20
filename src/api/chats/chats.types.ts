@@ -1,5 +1,7 @@
+import type { Attachment } from '@/api/chats/attachments/AttachmentsApi.ts';
+
 export type ChatType = 'dialog' | 'group' | 'channel';
-export type MessageType = 'text' | 'sticker';
+export type MessageType = 'text' | 'sticker' | 'attachment';
 export type MessageDeleteScope = 'me' | 'everyone';
 
 /** Кто может публиковать записи в канале. */
@@ -15,6 +17,7 @@ export interface MessagePreview {
   created_at?: string;
   user_id?: string;
   is_read?: boolean;
+  sticker_id?: string | null;
 }
 
 /**
@@ -90,6 +93,7 @@ export interface ListMembersResponse {
 }
 
 export interface ChatMessage {
+  attachments?: Attachment[];
   id: string;
   user_id: string;
   chat_id: string;
@@ -120,6 +124,7 @@ export interface ChatMessageReply {
   user_id?: string;
   nickname?: string;
   content?: string | null;
+  sticker_id?: string | null;
   is_deleted?: boolean;
 }
 
@@ -170,8 +175,10 @@ export interface DisplayChat extends Chat {
  * Параметры одного сообщения.
  */
 export interface Message {
+  attachments?: Attachment[];
   id: string | number;
   text: string;
+  stickerId?: string;
   isOutgoing: boolean;
   isRead?: boolean;
   time: string;
@@ -182,9 +189,11 @@ export interface Message {
     initials?: string;
   };
   replyTo?: {
+    thumbnail?: string;
     id: string;
     authorName: string;
     text: string;
+    stickerId?: string;
   };
   dateLabel?: string;
   canEdit?: boolean;

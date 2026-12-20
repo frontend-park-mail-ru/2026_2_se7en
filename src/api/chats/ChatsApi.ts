@@ -87,16 +87,32 @@ export class ChatsApi extends ServerApi {
     });
   }
 
+  static sendSticker(
+    id: string,
+    stickerId: string,
+    replyToMessageId?: string,
+  ): Promise<ApiResult<ChatMessage>> {
+    return this._request<ChatMessage>(chatMessagesUrl(id), {
+      method: 'POST',
+      body: {
+        type: 'sticker',
+        sticker_id: stickerId,
+        ...(replyToMessageId ? { reply_to_message_id: replyToMessageId } : {}),
+      },
+    });
+  }
+
   static updateMessage(
     chatId: string,
     messageId: string,
     content: string,
+    attachmentCaption = false,
   ): Promise<ApiResult<ChatMessage>> {
     return this._request<ChatMessage>(
       `${chatMessagesUrl(chatId)}/${encodeURIComponent(messageId)}`,
       {
         method: 'PATCH',
-        body: { content },
+        body: { content, ...(attachmentCaption ? { attachment_caption: true } : {}) },
       },
     );
   }

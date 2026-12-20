@@ -29,12 +29,16 @@ router
   .use(ROUTES.USER_PROFILE_PATTERN, UserProfilePage, { requiresAuth: true })
   .use(ROUTES.PROFILE_PATTERN, ProfilePage, { requiresAuth: true });
 
-async function initApp() {
-  initTheme();
-  bindAvatarFallbacks();
+function initChats(): void {
   initChatNotifications();
   eventBus.on('user:login', () => chatSocket.connect());
   eventBus.on('user:logout', () => chatSocket.disconnect());
+}
+
+async function initApp() {
+  initTheme();
+  bindAvatarFallbacks();
+  initChats();
   await user.updateCurrentUser();
   bindTooltips();
   router.start();

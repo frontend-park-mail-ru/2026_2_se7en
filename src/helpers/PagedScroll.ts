@@ -1,4 +1,8 @@
 import { Button } from '@/components/core/Button.ts';
+import {
+  PAGINATION_EDGE_DISTANCE_PX,
+  PAGINATION_GESTURE_LIFETIME_MS,
+} from './PagedScroll.constants.ts';
 import type { PageDirection, PaginationState } from './PagedWindow.ts';
 
 export function renderPageControl(
@@ -27,6 +31,7 @@ export function renderPageControl(
 
 /** Следит за границами списка и сохраняет положение при обновлении разметки. */
 export class PagedScroll {
+  private gestureListeners: AbortController | null = null;
   private observer: IntersectionObserver | null = null;
   private key: string | undefined;
   private top = 0;
@@ -86,6 +91,13 @@ export class PagedScroll {
     for (const button of buttons) {
       button.onclick = () => this.load(button.dataset.pageDirection as PageDirection);
     }
+    if (!buttons.some((button) => !button.disabled && button.hasAttribute('data-page-observe')))
+      return;
+
+    if (this.startAtBottom) {
+      this.bindHistoryPagination(root, buttons);
+      return;
+    }
     if (!buttons.some((button) => !button.disabled) || typeof IntersectionObserver === 'undefined')
       return;
 
@@ -108,7 +120,148 @@ export class PagedScroll {
     }
   }
 
+  private bindHistoryPagination(root: HTMLElement, buttons: HTMLButtonElement[]): void {
+    this.gestureListeners = new AbortController();
+    const options = { passive: true, signal: this.gestureListeners.signal };
+    let lastTop = root.scrollTop;
+    let gesture: { direction: PageDirection | null; validUntil: number } | null = null;
+    let scrollbarPointer: number | null = null;
+    let touchY: number | null = null;
+    let requested = false;
+
+    const loadNearEdge = (direction: PageDirection): void => {
+      if (requested || !root.isConnected || !root.clientHeight) return;
+      const button = buttons.find(
+        (item) =>
+          item.dataset.pageDirection === direction &&
+          !item.disabled &&
+          item.hasAttribute('data-page-observe'),
+      );
+      if (!button) return;
+      const view = root.getBoundingClientRect();
+      const bounds = button.getBoundingClientRect();
+      const distance = direction === 'next' ? view.top - bounds.bottom : bounds.top - view.bottom;
+      if (distance > PAGINATION_EDGE_DISTANCE_PX) return;
+      requested = true;
+      this.load(direction);
+    };
+
+    const navigate = (direction: PageDirection): void => {
+      lastTop = root.scrollTop;
+      gesture = { direction, validUntil: performance.now() + PAGINATION_GESTURE_LIFETIME_MS };
+      loadNearEdge(direction);
+    };
+
+    root.addEventListener(
+      'wheel',
+      (event) => {
+        if (!event.isTrusted || event.ctrlKey || event.shiftKey || !event.deltaY) return;
+        navigate(event.deltaY < 0 ? 'next' : 'previous');
+      },
+      options,
+    );
+
+    root.addEventListener(
+      'keydown',
+      (event) => {
+        if (!event.isTrusted || event.defaultPrevented || event.altKey || event.metaKey) return;
+        if (
+          event.target instanceof Element &&
+          event.target.closest('input, textarea, select, [contenteditable="true"]')
+        )
+          return;
+        if (['ArrowUp', 'PageUp', 'Home'].includes(event.key)) navigate('next');
+        else if (['ArrowDown', 'PageDown', 'End'].includes(event.key)) navigate('previous');
+        else if (event.key === ' ' && event.target === root)
+          navigate(event.shiftKey ? 'next' : 'previous');
+      },
+      options,
+    );
+
+    root.addEventListener(
+      'touchstart',
+      (event) => {
+        touchY = event.isTrusted && event.touches.length === 1 ? event.touches[0].clientY : null;
+      },
+      options,
+    );
+    root.addEventListener(
+      'touchmove',
+      (event) => {
+        if (!event.isTrusted || event.touches.length !== 1 || touchY === null) return;
+        const y = event.touches[0].clientY;
+        if (Math.abs(y - touchY) < 6) return;
+        navigate(y > touchY ? 'next' : 'previous');
+        touchY = y;
+      },
+      options,
+    );
+    const clearTouch = (): void => {
+      touchY = null;
+    };
+    root.addEventListener('touchend', clearTouch, options);
+    root.addEventListener('touchcancel', clearTouch, options);
+
+    root.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (!event.isTrusted || event.button !== 0 || event.target !== root) return;
+        const bounds = root.getBoundingClientRect();
+        const clientLeft = bounds.left + root.clientLeft;
+        const clientRight = clientLeft + root.clientWidth;
+        if (event.clientX > clientLeft && event.clientX < clientRight) return;
+        scrollbarPointer = event.pointerId;
+        lastTop = root.scrollTop;
+        gesture = {
+          direction: null,
+          validUntil: performance.now() + PAGINATION_GESTURE_LIFETIME_MS,
+        };
+      },
+      options,
+    );
+    const releaseScrollbar = (event: PointerEvent): void => {
+      if (event.pointerId === scrollbarPointer) {
+        scrollbarPointer = null;
+        gesture = { direction: null, validUntil: performance.now() + 100 };
+      }
+    };
+    window.addEventListener('pointerup', releaseScrollbar, options);
+    window.addEventListener('pointercancel', releaseScrollbar, options);
+    window.addEventListener(
+      'blur',
+      () => {
+        scrollbarPointer = null;
+        gesture = null;
+      },
+      options,
+    );
+
+    root.addEventListener(
+      'scroll',
+      () => {
+        const currentTop = root.scrollTop;
+        const delta = currentTop - lastTop;
+        lastTop = currentTop;
+        if (
+          !delta ||
+          (scrollbarPointer === null && (!gesture || performance.now() > gesture.validUntil))
+        )
+          return;
+        const direction = delta < 0 ? 'next' : 'previous';
+        if (
+          scrollbarPointer !== null ||
+          gesture?.direction === null ||
+          gesture?.direction === direction
+        )
+          loadNearEdge(direction);
+      },
+      options,
+    );
+  }
+
   disconnect(): void {
+    this.gestureListeners?.abort();
+    this.gestureListeners = null;
     this.observer?.disconnect();
     this.observer = null;
   }

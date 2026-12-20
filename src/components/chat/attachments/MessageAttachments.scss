@@ -1,0 +1,552 @@
+$attachment-video-overlay: #151a22c9;
+$attachment-play-overlay: #101720bd;
+$attachment-tile-surface: #1b2532;
+$attachment-video-surface: #10141a;
+$attachment-focus-ring: #6fa7e7;
+$attachment-pale-blue: #dce8f4;
+$attachment-download-hover: #0e1621;
+$attachment-file-hover-fallback: #dcecfb;
+$attachment-file-surface-fallback: #eaf3fc;
+$attachment-file-icon-fallback: #547daa;
+$attachment-gallery-active-border: #338ce3;
+
+.message-attachments {
+  --attachment-gap: 6px;
+  display: grid;
+  gap: var(--attachment-gap);
+  width: min(100%, var(--attachment-width, 398px));
+  min-width: 0;
+  max-width: 100%;
+
+  &.gallery {
+    width: 100%;
+  }
+}
+
+.attachment-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--attachment-gap);
+  width: min(100%, var(--attachment-row-width, 100%));
+  min-width: 0;
+}
+
+.attachment-tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: var(--attachment-ratio, 4 / 3);
+  overflow: hidden;
+  border-radius: 12px;
+  background: $attachment-tile-surface;
+  color: $white;
+  container-type: inline-size;
+
+  img,
+  video,
+  .attachment-play {
+    position: absolute;
+    inset: 0;
+    display: block;
+    @include size(100%);
+    object-fit: contain;
+  }
+
+  video {
+    background: $attachment-video-surface;
+    z-index: 1;
+  }
+
+  &:focus-visible,
+  &:has(> .attachment-play:focus-visible) {
+    outline: 2px solid $attachment-focus-ring;
+    outline-offset: -2px;
+  }
+
+  .attachment-media-fallback {
+    display: none;
+  }
+
+  &.is-preview-missing {
+    img {
+      display: none;
+    }
+
+    .attachment-media-fallback {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      padding: 8px;
+      color: $attachment-pale-blue;
+      text-align: center;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+      pointer-events: none;
+    }
+  }
+
+  &[data-attachment-video] .attachment-media-fallback {
+    display: none;
+  }
+
+  &.is-playing {
+    .attachment-video-badge,
+    .attachment-download {
+      display: none;
+    }
+  }
+}
+
+.attachment-play {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.attachment-play-icon,
+.attachment-download,
+.attachment-file-download,
+.attachment-file-icon {
+  display: grid;
+  place-items: center;
+
+  svg {
+    display: block;
+    @include size(20px);
+    max-width: 100%;
+    max-height: 100%;
+  }
+}
+
+.attachment-play-icon {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: min(56px, max(24px, 22cqw), 100cqw, calc(100cqw / (var(--attachment-ratio, 1.333333))));
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: $attachment-play-overlay;
+
+  svg {
+    @include size(55%);
+  }
+}
+
+.attachment-video-badge,
+.attachment-download {
+  position: absolute;
+  bottom: 8px;
+  max-width: calc(100% - 16px);
+  background: $attachment-video-overlay;
+  color: $white;
+}
+
+.attachment-video-badge {
+  left: 8px;
+  border-radius: 6px;
+  padding: 4px 7px;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.attachment-download {
+  right: 8px;
+  @include size(34px);
+  border-radius: 50%;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    background: $attachment-download-hover;
+  }
+}
+
+@container (max-width: 175px) {
+  .attachment-video-badge {
+    max-width: calc(100% - 52px);
+  }
+}
+
+@container (max-width: 172px) {
+  .attachment-video-badge {
+    bottom: 4px;
+    left: 4px;
+    padding: 3px 4px;
+    font-size: 9px;
+  }
+
+  .attachment-video-size {
+    display: none;
+  }
+
+  .attachment-download {
+    right: 4px;
+    bottom: 4px;
+    @include size(26px);
+
+    svg {
+      @include size(16px);
+    }
+  }
+}
+
+@container (max-width: 95px) {
+  .attachment-video-badge {
+    display: none;
+  }
+
+  .attachment-download {
+    top: 4px;
+    bottom: auto;
+    @include size(min(20px, 24cqw));
+
+    svg {
+      @include size(70%);
+    }
+  }
+
+  .attachment-play-icon {
+    width: min(20px, 29cqw, calc(100cqw / (var(--attachment-ratio, 1.333333))));
+  }
+}
+
+@container (max-width: 38px) {
+  .attachment-download {
+    display: none;
+  }
+}
+
+.attachment-file {
+  display: grid;
+  grid-template-columns: minmax(0, 44px) minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: 2px solid $attachment-focus-ring;
+    outline-offset: 3px;
+    border-radius: 8px;
+  }
+
+  &:hover .attachment-file-download,
+  &:focus-visible .attachment-file-download {
+    background: var(--attachment-file-hover, $attachment-file-hover-fallback);
+  }
+}
+
+.attachment-file-icon,
+.attachment-file-download {
+  background: var(--attachment-file-surface, $attachment-file-surface-fallback);
+  color: var(--attachment-file-icon, $attachment-file-icon-fallback);
+}
+
+.attachment-file-icon {
+  min-height: 46px;
+  border-radius: 10px;
+}
+
+.attachment-file-download {
+  @include size(40px);
+  border-radius: 50%;
+}
+
+.attachment-file-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+
+  strong,
+  small {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  strong {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  small {
+    font-size: 11px;
+    line-height: 1.3;
+    opacity: 0.8;
+  }
+}
+
+.attachment-gallery-tabs {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--dark-border, $attachment-pale-blue);
+
+  button {
+    padding: 7px 4px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  [aria-pressed='true'] {
+    border-bottom: 2px solid $attachment-gallery-active-border;
+  }
+}
+
+.chat-area {
+  .chat-area__message-row:has(.chat-area__message_attachments) > .chat-area__message-actions {
+    display: none;
+  }
+
+  .chat-area__message_attachments {
+    --attachment-padding: 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    width: max(94px, calc(var(--attachment-width, 240px) + 2 * var(--attachment-padding)));
+    min-width: 0;
+    padding: var(--attachment-padding) var(--attachment-padding) 8px;
+
+    .chat-area__message-text {
+      flex: 0 0 auto;
+      width: 100%;
+      overflow-wrap: anywhere;
+    }
+
+    .chat-area__message-meta {
+      align-self: stretch;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 2px 6px;
+      min-width: 0;
+    }
+
+    .chat-area__message-meta > svg,
+    .chat-area__message-meta > img {
+      flex-shrink: 0;
+    }
+
+    &.chat-area__message_outgoing {
+      --attachment-file-surface: #26282d;
+      --attachment-file-icon: #e7eef8;
+      --attachment-file-hover: #383d46;
+    }
+  }
+
+  .chat-area__message-row_channel
+    .chat-area__channel-thread:has(> .chat-area__message_attachments) {
+    min-width: 0;
+    max-width: min(520px, 78%);
+
+    &:has(> .chat-area__channel-comments) {
+      min-width: min(155px, 78%);
+    }
+
+    > .chat-area__message_attachments {
+      contain: inline-size;
+      contain-intrinsic-inline-size: max(
+        calc(94px - 2 * var(--attachment-padding)),
+        var(--attachment-width, 240px)
+      );
+    }
+
+    > .chat-area__message_attachments:has(> .message-attachments.files) {
+      contain-intrinsic-inline-size: 300px;
+
+      > .message-attachments.files {
+        width: 100%;
+      }
+
+      .attachment-file-copy strong {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+    }
+  }
+
+  .chat-area__reply-thumbnail {
+    display: block;
+    @include size(34px);
+    flex: none;
+    border-radius: 5px;
+    object-fit: contain;
+  }
+
+  .chat-area__reply-quote {
+    flex-direction: row;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .chat-area__reply-quote-copy {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+  }
+}
+
+@media (max-width: 767px) {
+  .chat-area .chat-area__message_attachments {
+    --attachment-padding: 10px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .attachment-tile:not(:hover):not(:focus-within) .attachment-download:not(.is-transferring) {
+    opacity: 0;
+  }
+}
+
+html[data-theme='dark'] .chat-area__message .attachment-file {
+  --attachment-file-surface: #344356;
+  --attachment-file-icon: #edf5ff;
+  --attachment-file-hover: #425975;
+  --attachment-file-ring: #91b2d53d;
+  --attachment-file-secondary: #becde0;
+
+  color: #f3f7fd;
+
+  &:focus-visible {
+    outline-color: #bfddff;
+  }
+
+  .attachment-file-icon,
+  .attachment-file-download {
+    box-shadow: inset 0 0 0 1px var(--attachment-file-ring);
+  }
+
+  .attachment-file-copy small {
+    color: var(--attachment-file-secondary);
+    opacity: 1;
+  }
+}
+
+html[data-theme='dark'] .chat-area__message_outgoing .attachment-file {
+  --attachment-file-surface: #213d59;
+  --attachment-file-hover: #193550;
+  --attachment-file-ring: #9dc9f04d;
+  --attachment-file-secondary: #dceafa;
+}
+
+.attachment-tile {
+  outline: 1px solid #6f839127;
+  outline-offset: -1px;
+
+  &.is-preview-loading:not(.is-playing) {
+    background: transparent;
+    outline-color: transparent;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: #91a6be26;
+      pointer-events: none;
+      animation: attachment-preview-reveal 0s 200ms both;
+    }
+  }
+
+  img:not([src]) {
+    visibility: hidden;
+  }
+
+  &:is(:hover, :focus-within):not(.is-playing) {
+    outline-color: #9db8d9;
+  }
+}
+
+.attachment-play,
+.attachment-download,
+.attachment-file-download {
+  transition:
+    background-color 140ms ease,
+    opacity 140ms ease;
+}
+
+.attachment-play:is(:hover, :focus-visible) .attachment-play-icon,
+.attachment-download:is(:hover, :focus-visible) {
+  background: #152334ed;
+}
+
+.attachment-file:hover .attachment-file-copy strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+[data-attachment-indicator] [data-attachment-progress][hidden] {
+  display: none;
+}
+
+[data-attachment-indicator].is-transferring {
+  isolation: isolate;
+  opacity: 1;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    z-index: -1;
+    border-radius: 50%;
+    background: conic-gradient(#93c4ff var(--attachment-progress), #6f86a03d 0);
+    mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 0);
+    pointer-events: none;
+  }
+
+  &.is-transfer-indeterminate::before {
+    animation: attachment-spin 800ms linear infinite;
+  }
+
+  svg {
+    display: none;
+  }
+
+  [data-attachment-progress] {
+    color: inherit;
+    font-size: 9px;
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+}
+
+.attachment-file-download {
+  position: relative;
+}
+
+@keyframes attachment-preview-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes attachment-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-attachment-indicator].is-transferring.is-transfer-indeterminate::before {
+    animation: none;
+  }
+}
