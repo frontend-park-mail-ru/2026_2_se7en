@@ -88,3 +88,9 @@
     @content;
   }
 }
+
+// Появление содержимого при переходе между экранами.
+@mixin content-enter {
+  animation: content-enter 220ms ease-out both;
+  animation-delay: var(--enter-delay, 0ms);
+}
