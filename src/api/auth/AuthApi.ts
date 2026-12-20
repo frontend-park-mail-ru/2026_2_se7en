@@ -6,9 +6,16 @@ import {
   GET_CURRENT_USER_URL,
   LOGIN_URL,
   LOGOUT_URL,
+  REGISTER_RESEND_URL,
   REGISTER_URL,
+  REGISTER_VERIFY_URL,
 } from '@/api/auth/auth.constants.ts';
-import type { LoginData, RegisterData, User } from '@/api/auth/auth.types.ts';
+import type {
+  LoginData,
+  RegisterData,
+  RegistrationChallenge,
+  User,
+} from '@/api/auth/auth.types.ts';
 
 /**
  * API авторизации и управления сессией пользователя.
@@ -17,16 +24,30 @@ export class AuthApi extends ServerApi {
   /**
    * Регистрация нового пользователя.
    */
-  static async register(userData: RegisterData) {
-    this.clearCsrfToken();
-    const result = await this._request<User>(REGISTER_URL, {
+  static register(userData: RegisterData): Promise<ApiResult<RegistrationChallenge>> {
+    return this._request<RegistrationChallenge>(REGISTER_URL, {
       method: 'POST',
       body: userData,
       skipAuthRedirect: true,
-      skipCsrf: true,
+    });
+  }
+
+  static async verifyRegistration(registrationId: string, code: string): Promise<ApiResult<User>> {
+    const result = await this._request<User>(REGISTER_VERIFY_URL, {
+      method: 'POST',
+      body: { registration_id: registrationId, code },
+      skipAuthRedirect: true,
     });
     if (result.success) this.clearCsrfToken();
     return result;
+  }
+
+  static resendRegistration(registrationId: string): Promise<ApiResult<RegistrationChallenge>> {
+    return this._request<RegistrationChallenge>(REGISTER_RESEND_URL, {
+      method: 'POST',
+      body: { registration_id: registrationId },
+      skipAuthRedirect: true,
+    });
   }
 
   /**
@@ -42,7 +63,6 @@ export class AuthApi extends ServerApi {
       method: 'POST',
       body: loginData,
       skipAuthRedirect: true,
-      skipCsrf: true,
     });
     if (result.success) this.clearCsrfToken();
     return result;

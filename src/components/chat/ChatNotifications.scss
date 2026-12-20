@@ -1,0 +1,80 @@
+.chat-notifications {
+  --notification-bg: #{$white};
+  --notification-color: #{$gray-900};
+  --notification-border: #{$gray-200};
+  --notification-mute-color: #{$blue-600};
+
+  position: fixed;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  z-index: 1100;
+  display: grid;
+  gap: 0.5rem;
+  width: min(22rem, calc(100vw - 2rem));
+  pointer-events: none;
+
+  &__card {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    overflow: hidden;
+    border: 1px solid var(--notification-border);
+    border-radius: $radius-md;
+    background: var(--notification-bg);
+    color: var(--notification-color);
+    box-shadow: $shadow-lg;
+    pointer-events: auto;
+  }
+
+  &__open {
+    flex: 1;
+    min-width: 0;
+    padding: 0.75rem 0.5rem 0.875rem 0.75rem;
+    font-weight: 600;
+    text-align: left;
+    line-height: 1.3;
+  }
+
+  &__mute {
+    flex: 0 0 auto;
+    align-self: center;
+    margin-right: 0.5rem;
+    padding: 0.25rem;
+    color: var(--notification-mute-color);
+    font-size: 0.75rem;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__open:focus-visible,
+  &__mute:focus-visible {
+    outline: 2px solid var(--notification-mute-color);
+    outline-offset: -2px;
+  }
+
+  &__progress {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    background: var(--notification-border);
+    pointer-events: none;
+
+    span {
+      display: block;
+      height: 100%;
+      background: $blue-500;
+      transform-origin: left center;
+      animation: chat-notification-countdown var(--notification-duration) linear forwards;
+    }
+  }
+}
+
+@keyframes chat-notification-countdown {
+  to {
+    transform: scaleX(0);
+  }
+}

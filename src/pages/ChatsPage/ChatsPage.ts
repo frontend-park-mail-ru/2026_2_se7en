@@ -6,6 +6,7 @@ import { ChannelCommentsModal } from '@/components/chat/ChannelCommentsModal.ts'
 import { ChannelsApi } from '@/api/channels/ChannelsApi.ts';
 import { ChatArea } from '@/components/chat/ChatArea.ts';
 import { ChatMessageActions } from '@/components/chat/ChatMessageActions.ts';
+import { ChatsApi } from '@/api/chats/ChatsApi.ts';
 import { ChatsPageModel } from './ChatsPage.model.ts';
 import { ChatsView } from './ChatsPage.types.ts';
 import { Contact } from '@/api/contacts/contacts.types.ts';
@@ -85,6 +86,7 @@ export class ChatsPage extends Page {
 
   private readonly model = new ChatsPageModel();
   private readonly layout = new DefaultLayout();
+  private offSelect?: () => void;
   private readonly chatList = new ChatList();
   private readonly chatScroll = new PagedScroll('[data-chat-list]', (direction) => {
     void this.model.loadMoreChats(direction);
@@ -1084,7 +1086,14 @@ export class ChatsPage extends Page {
   }
 
   private openChat(chatId: string, messageId?: string, channelResult = false): void {
-    if (!messageId && this.view === 'chat' && this.model.activeChat.value?.id === chatId) return;
+    const active = this.model.activeChat.value;
+    if (
+      !messageId &&
+      this.view === 'chat' &&
+      active?.id === chatId &&
+      active.isSubscribed !== false
+    )
+      return;
     this.saveChatPosition();
     this.replyScroll?.abort();
     if (ROUTES.CHANNEL_PATTERN.test(window.location.pathname)) router.replaceState(ROUTES.HOME);
@@ -1855,15 +1864,28 @@ export class ChatsPage extends Page {
       return;
     }
 
-    if (target.closest('[data-channel-mute-toggle]')) {
+    if (target.closest('[data-chat-mute-toggle]')) {
       const chat = this.model.activeChat.value;
-      if (chat?.type !== 'channel') return;
-      void ChannelsApi.setMuted(chat.id ?? '', !chat.isMuted).then((detail) => {
-        if (detail instanceof ApiError) {
-          eventBus.emit('snackbar:show', { text: detail.message, type: 'error' });
+      if (!chat?.id || chat.isMuted === undefined || this.actionPending) return;
+
+      this.actionPending = true;
+      this.dialogMenuOpen = false;
+      this.update();
+      this.container
+        ?.querySelector<HTMLButtonElement>('[data-dialog-menu-toggle]')
+        ?.focus({ preventScroll: true });
+
+      const request =
+        chat.type === 'channel'
+          ? ChannelsApi.setMuted(chat.id, !chat.isMuted)
+          : ChatsApi.setMuted(chat.id, !chat.isMuted);
+      void request.then((result) => {
+        this.actionPending = false;
+        if (result instanceof ApiError) {
+          eventBus.emit('snackbar:show', { text: result.message, type: 'error' });
           return;
         }
-        this.mergeChannelDetail(detail.data);
+        this.model.applyChatMute(result.data.chat_id, result.data.is_muted);
       });
       return;
     }
@@ -2602,6 +2624,7 @@ export class ChatsPage extends Page {
     this.container?.addEventListener('input', this.handleContainerInput);
     this.container?.addEventListener('change', this.handleContainerChange);
     this.container?.addEventListener('submit', this.handleContainerSubmit);
+    this.offSelect = eventBus.on('chats:select', ({ id }) => this.openChat(id));
     this.model.start();
     window.addEventListener('popstate', this.openChannelFromLocation);
     this.openChannelFromLocation();
@@ -2610,6 +2633,7 @@ export class ChatsPage extends Page {
   unmount(): void {
     this.replyScroll?.abort();
     window.removeEventListener('popstate', this.openChannelFromLocation);
+    this.offSelect?.();
     window.clearTimeout(this.searchTimer);
     this.sidebarSearch = null;
     this.chatNavigationVersion += 1;

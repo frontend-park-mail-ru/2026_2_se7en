@@ -52,3 +52,10 @@ export type RegisterField = keyof RegisterFormData;
 export type RegisterFieldErrors = Partial<Record<RegisterField, string>>;
 
 export type LoginField = keyof LoginData;
+
+export interface RegistrationChallenge {
+  registration_id: string;
+  email: string;
+  expires_at: string;
+  resend_at: string;
+}
