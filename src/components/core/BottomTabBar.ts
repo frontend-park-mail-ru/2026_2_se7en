@@ -1,10 +1,12 @@
 import './BottomTabBar.scss';
 import { Button } from '@/components/core/Button.ts';
 import { ROUTES } from '@/constants/Routes.ts';
+import { openNotificationSettings } from '@/components/chat/NotificationSettingsModal.ts';
 import { router } from '@/helpers/Router.ts';
 import { toggleTheme } from '@/helpers/Theme.ts';
 import { user } from '@/store/User';
 import {
+  BellIcon,
   ChatsIcon,
   ContactsIcon,
   LogoutIcon,
@@ -54,6 +56,13 @@ export class BottomTabBar {
             mode: 'unstyled',
             className: 'bottom-bar__menu-item bottom-bar__theme-button',
             attrs: { role: 'menuitem', 'data-theme-toggle': '' },
+          })}
+          ${Button({
+            text: 'Уведомления',
+            mode: 'unstyled',
+            className: 'bottom-bar__menu-item',
+            iconBefore: BellIcon,
+            attrs: { role: 'menuitem', 'data-notifications-open': '' },
           })}
           ${Button({
             text: 'Выход',
@@ -126,6 +135,12 @@ export class BottomTabBar {
     if (target.closest('[data-logout-open]')) {
       bar.classList.remove(MENU_OPEN_CLASS);
       bar.classList.add(CONFIRM_OPEN_CLASS);
+      return;
+    }
+
+    if (target.closest('[data-notifications-open]')) {
+      this.closeMenu(bar);
+      openNotificationSettings();
       return;
     }
 

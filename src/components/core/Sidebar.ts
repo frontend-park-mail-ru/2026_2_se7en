@@ -3,9 +3,16 @@ import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.js';
 import { ROUTES } from '@/constants/Routes.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
+import { openNotificationSettings } from '@/components/chat/NotificationSettingsModal.ts';
 import { router } from '@/helpers/Router.ts';
 import { user } from '@/store/User';
-import { ChatsIcon, ContactsIcon, LogoutIcon, ThemeIcon } from '@/components/core/Icons.js';
+import {
+  BellIcon,
+  ChatsIcon,
+  ContactsIcon,
+  LogoutIcon,
+  ThemeIcon,
+} from '@/components/core/Icons.js';
 import { getTheme, toggleTheme } from '@/helpers/Theme.ts';
 
 /** Компонент боковой панели навигации. */
@@ -42,6 +49,14 @@ export class Sidebar {
 
         <div class="sidebar__bottom">
           ${Button({
+            id: 'notifications-button',
+            text: BellIcon,
+            mode: 'unstyled',
+            ariaLabel: 'Настройки уведомлений',
+            title: 'Уведомления',
+            className: 'sidebar__theme-button',
+          })}
+          ${Button({
             id: 'theme-button',
             text: ThemeIcon,
             mode: 'unstyled',
@@ -73,9 +88,16 @@ export class Sidebar {
   }
 
   bindEvents(): void {
+    document
+      .getElementById('notifications-button')
+      ?.addEventListener('click', this.handleNotificationsOpen);
     document.getElementById('theme-button')?.addEventListener('click', this.handleThemeToggle);
     document.getElementById('logout-button')?.addEventListener('click', this.handleLogout);
   }
+
+  private readonly handleNotificationsOpen = (): void => {
+    openNotificationSettings();
+  };
 
   private readonly handleThemeToggle = (event: MouseEvent): void => {
     const dark = toggleTheme() === 'dark';
@@ -97,6 +119,9 @@ export class Sidebar {
   };
 
   unbindEvents(): void {
+    document
+      .getElementById('notifications-button')
+      ?.removeEventListener('click', this.handleNotificationsOpen);
     document.getElementById('theme-button')?.removeEventListener('click', this.handleThemeToggle);
     document.getElementById('logout-button')?.removeEventListener('click', this.handleLogout);
   }

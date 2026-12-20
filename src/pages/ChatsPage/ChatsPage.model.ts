@@ -8,6 +8,7 @@ import type { WsServerEvent } from '@/api/ws/ws.types.ts';
 import { chatSocket } from '@/api/ws/WebSocketApi.ts';
 import { debugError } from '@/helpers/DebugError.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
+import { showMessageNotification } from '@/helpers/Notifications.ts';
 import { user } from '@/store/User.ts';
 import { ApiError, type ApiResult } from '@/api/ApiResponse.ts';
 import { CHAT_HISTORY_LIMIT, REMOTE_TYPING_TIMEOUT_MS, TYPING_IDLE_MS } from './chats.constants.ts';
@@ -1160,6 +1161,9 @@ export class ChatsPageModel {
       }
     }
     if (isChannelComment) return;
+    if (document.hidden && message.user_id !== user.getId() && chat && !chat.isMuted) {
+      showMessageNotification(chat, message);
+    }
     this.chatPreviewVersions.set(id, (this.chatPreviewVersions.get(id) ?? 0) + 1);
     this.chatPagination.updateItems((chat) => {
       if (chat.id !== id) {

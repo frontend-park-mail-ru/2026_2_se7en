@@ -149,3 +149,21 @@ export const LogoutIcon = `
     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4M17 8l4 4-4 4m4-4H9" />
   </svg>
 `;
+
+export const BellIcon = `
+  <svg aria-hidden="true" class="icon icon_md" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M14.85 18a3 3 0 0 1-5.7 0m5.7 0H9.3m5.55 0h4.65a11.6 11.6 0 0 1-1.7-2.9c-.4-1.1-.55-2.4-.55-3.9v-1.4a5.25 5.25 0 0 0-10.5 0v1.4c0 1.5-.15 2.8-.55 3.9A11.6 11.6 0 0 1 4.5 18Z" />
+  </svg>
+`;
+
+export const SoundIcon = `
+  <svg aria-hidden="true" class="icon icon_md" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm10-2a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z" />
+  </svg>
+`;
+
+export const MessageTextIcon = `
+  <svg aria-hidden="true" class="icon icon_md" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 12a8.5 8.5 0 0 1-12.4 7.6L4 21l1.5-4.3A8.5 8.5 0 1 1 21 12Zm-12.5-2h7m-7 4h4.5" />
+  </svg>
+`;

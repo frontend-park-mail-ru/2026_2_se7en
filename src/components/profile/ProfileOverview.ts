@@ -88,6 +88,7 @@ export function ProfileOverview(
             : `${heading}${nickname}`
         }
         ${isOwnProfile ? '' : '<div class="profile-overview__actions" data-profile-contact-actions></div>'}
+        ${isOwnProfile ? '' : '<div data-profile-mute-row></div>'}
         <section class="profile-overview__section" aria-labelledby="profile-public-title">
           ${
             isOwnProfile

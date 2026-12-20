@@ -1,3 +1,4 @@
+import { ViteImageOptimizer } from 'vite-plugin-image-optimizer';
 import { babel } from '@rollup/plugin-babel';
 import { compression } from 'vite-plugin-compression2';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +35,15 @@ export default defineConfig(({ isPreview, mode }) => {
           }
           return new URLSearchParams();
         },
+      }),
+
+      // Сжатие изображений при сборке.
+      ViteImageOptimizer({
+        includePublic: true,
+        test: /\.(jpe?g|png|gif|tiff|webp|svg|avif)$/i,
+        png: { quality: 80, palette: true },
+        jpeg: { quality: 80 },
+        logStats: true,
       }),
 
       compression({

@@ -1,0 +1,134 @@
+// Модалка «Уведомления»: центр настроек уведомлений.
+
+.notification-settings {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  background: rgba($gray-900, 0.4);
+
+  &__dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: min(420px, calc(100vw - 32px));
+    max-height: calc(100vh - 64px);
+    padding: 20px;
+    border-radius: $radius-lg;
+    background: $white;
+    box-shadow: $shadow-lg;
+    overflow-y: auto;
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    h2 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+  }
+
+  &__close {
+    padding: 0 4px;
+    border: none;
+    background: none;
+    color: $gray-900;
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+    border-top: 1px solid $gray-200;
+  }
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    color: #6c7b91;
+  }
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__title {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  &__hint {
+    margin: 2px 0 0;
+    color: #6c7b91;
+    font-size: 0.8rem;
+
+    &_visible {
+      color: $blue-600;
+    }
+  }
+
+  &__preview {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border-radius: $radius-md;
+    background: $blue-50;
+  }
+
+  &__preview-avatar {
+    display: grid;
+    place-items: center;
+    @include size(40px);
+    border-radius: $radius-full;
+    background: $gray-900;
+    color: $white;
+    font-weight: 600;
+  }
+
+  &__preview-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__preview-name {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0;
+    font-weight: 600;
+
+    span {
+      color: #6c7b91;
+      font-size: 0.75rem;
+      font-weight: 400;
+    }
+  }
+
+  &__preview-message {
+    margin: 2px 0 0;
+    color: #6c7b91;
+    font-size: 0.85rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 700px) {
+    align-items: end;
+
+    &__dialog {
+      width: 100%;
+      border-radius: $radius-lg $radius-lg 0 0;
+    }
+  }
+}
