@@ -33,7 +33,7 @@
   }
 
   &__header-action,
-  &__section-heading button,
+  &__info-add,
   &__members-heading button {
     height: 36px;
     padding: 0 18px;
@@ -254,30 +254,12 @@
     }
   }
 
-  &__section-title,
   &__members-heading {
     margin-top: 18px;
     color: #142033;
     font-size: 12px;
     line-height: 16px;
     font-weight: 600;
-  }
-
-  &__section-heading {
-    @include flex-align-center;
-    justify-content: space-between;
-    margin-top: 18px;
-
-    .group-view__section-title {
-      display: flex;
-      align-items: flex-end;
-      height: 36px;
-      line-height: 16px;
-      margin-top: 0;
-    }
-  }
-
-  &__members-heading {
     @include flex-align-center;
     justify-content: space-between;
     gap: 8px;
@@ -539,18 +521,6 @@
 
   &_info {
     flex: 1;
-
-    .group-view__content {
-      padding-top: 16px;
-    }
-
-    .group-view__members {
-      margin-top: 12px;
-    }
-
-    .group-view__member-search {
-      margin-top: 12px;
-    }
   }
 
   &_edit {
@@ -801,10 +771,6 @@
     }
   }
 
-  .group-view_info .group-view__content {
-    padding-top: 16px;
-  }
-
   .group-view__desktop-title {
     display: none;
   }
@@ -857,4 +823,144 @@
 
 .group-create-panel__header {
   border-bottom: 0;
+}
+
+.group-view_info {
+  --group-info-inset: 24px;
+  --group-info-step: 16px;
+  --group-info-icon-size: 48px;
+  --group-info-role-width: 112px;
+
+  @include mobile {
+    --group-info-inset: 16px;
+    --group-info-icon-size: 40px;
+    --group-info-role-width: 88px;
+  }
+
+  .group-view__header {
+    padding-inline: var(--group-info-inset);
+  }
+
+  .group-view__content {
+    padding: var(--group-info-step) var(--group-info-inset);
+    scrollbar-gutter: stable;
+  }
+
+  .group-view__footer_info {
+    margin-inline: var(--group-info-inset);
+  }
+
+  .group-view__avatar {
+    flex-basis: var(--group-info-icon-size);
+    width: var(--group-info-icon-size);
+    height: var(--group-info-icon-size);
+    background-size: contain;
+  }
+
+  .group-view__description {
+    gap: 4px;
+    margin-top: var(--group-info-step);
+  }
+
+  .group-view__info-tabs {
+    flex-wrap: wrap;
+    gap: 0 var(--group-info-step);
+    min-width: 0;
+    margin: var(--group-info-step) 0 0;
+
+    button {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0;
+      border-bottom: 2px solid transparent;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: start;
+
+      &[aria-pressed='true'] {
+        border-bottom-color: #338ce3;
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--dark-focus-border, #78b8f1);
+        outline-offset: -2px;
+      }
+    }
+  }
+
+  .group-view__info-pane {
+    width: 100%;
+    min-width: 0;
+    margin-top: var(--group-info-step);
+  }
+
+  .group-view__info-members:not([hidden]) {
+    @include flex-column;
+    gap: 12px;
+  }
+
+  .group-view__info-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+
+    &:has(> .group-view__info-add) {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+  }
+
+  .group-view__members,
+  .group-view__member-search {
+    margin-top: 0;
+  }
+
+  .group-view__member,
+  .attachment-file {
+    min-height: 64px;
+    padding: 8px 0;
+  }
+
+  .group-view__member {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    flex: none;
+    height: auto;
+  }
+
+  .group-view__members_has-actions .group-view__member {
+    grid-template-columns: minmax(0, 1fr) var(--group-info-role-width) 32px;
+  }
+
+  .group-view__member-profile {
+    min-height: var(--group-info-icon-size);
+  }
+
+  .group-view__member-text {
+    gap: 2px;
+  }
+
+  .group-view__role {
+    grid-column: 2;
+    width: var(--group-info-role-width);
+    max-width: 100%;
+    padding: 4px 6px;
+  }
+
+  .group-view__member-actions {
+    grid-column: 3;
+  }
+
+  .message-attachments.gallery.files {
+    gap: 4px;
+  }
+
+  .attachment-file {
+    grid-template-columns: var(--group-info-icon-size) minmax(0, 1fr) max-content;
+    gap: 12px;
+  }
+
+  .message-attachments.gallery > .attachment-row {
+    width: 100%;
+  }
 }

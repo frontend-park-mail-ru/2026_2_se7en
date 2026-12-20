@@ -162,3 +162,96 @@ html[data-theme='dark'] .public-profile-modal__actions .public-profile-modal__re
     width: 100%;
   }
 }
+
+.public-profile-modal_dialog-gallery {
+  justify-items: end;
+  align-items: stretch;
+  padding: 0;
+  background: transparent;
+  pointer-events: none;
+
+  [data-profile-gallery] {
+    min-block-size: min(100dvh, var(--profile-gallery-min-block-size, 0px));
+  }
+
+  .message-attachments.gallery > .attachment-row {
+    width: 100%;
+  }
+
+  .public-profile-modal__dialog {
+    pointer-events: auto;
+    width: min(100%, max(58vw, calc(100vw - 420px)));
+    max-height: 100dvh;
+    scrollbar-gutter: stable;
+    border-radius: 0;
+    padding: clamp(20px, 5vw, 72px);
+    background: var(--dark-page-bg, #f6f7f9);
+    color: var(--dark-text, #162238);
+  }
+  .public-profile-modal__header {
+    flex-direction: row-reverse;
+    align-items: start;
+  }
+  .public-profile-modal__header h2 {
+    color: inherit;
+  }
+  .public-profile-modal__close {
+    width: auto;
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+  .profile-card {
+    background: var(--dark-surface, white);
+  }
+}
+
+@media (max-width: 767px) {
+  .public-profile-modal_dialog-gallery .public-profile-modal__dialog {
+    width: 100%;
+    padding: 16px;
+  }
+}
+
+.public-profile-modal_dialog-gallery {
+  .public-profile-modal__dialog {
+    width: min(100%, max(58vw, calc(100vw - 495px)));
+  }
+
+  .public-profile-modal__header {
+    display: grid;
+    gap: 8px;
+  }
+  .public-profile-modal__close {
+    grid-row: 1;
+    justify-self: start;
+    color: #267cca;
+  }
+  .profile-card {
+    display: grid;
+    position: relative;
+    border-radius: 16px;
+    padding: 48px 20px 16px;
+    overflow: hidden;
+    gap: 12px;
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      height: 74px;
+      background: var(--dark-input-bg, linear-gradient(110deg, #d9eaff, #edf5fd));
+    }
+    > * {
+      position: relative;
+    }
+  }
+  .public-profile-modal__actions {
+    justify-content: flex-start;
+    margin-block: 12px;
+  }
+}
+
+@media (max-width: 767px) {
+  .public-profile-modal_dialog-gallery .public-profile-modal__dialog {
+    width: 100%;
+  }
+}
