@@ -1,5 +1,6 @@
 import './MessageAttachments.scss';
 import type { Attachment } from '@/api/chats/attachments/AttachmentsApi.ts';
+import { BYTES_IN_MIB } from '@/constants/Bytes.ts';
 import { Button } from '@/components/core/Button.ts';
 import type { MediaGeometry } from '@/components/chat/attachments/AttachmentMediaLayout.ts';
 import { attachmentIcon } from '@/components/chat/attachments/AttachmentIcons.ts';
@@ -17,9 +18,12 @@ import {
 import {
   attachmentCacheGeneration,
   attachmentSource,
+  cachedAttachmentBlob,
   createAttachmentObjectUrl,
   getAttachmentBlob,
+  onAttachmentChatInvalidated,
   releaseAttachmentObjectUrl,
+  retainAttachmentImageUrl,
 } from '@/components/chat/attachments/AttachmentMediaCache.ts';
 
 import {
@@ -30,6 +34,11 @@ import {
 type MediaAttachment = Extract<Attachment, { kind: 'image' | 'video' }>;
 type MediaTile = { item: MediaAttachment; dimensions?: MediaGeometry };
 type AttachmentRow = { file: Attachment } | { tiles: MediaTile[]; album: boolean };
+interface PreviewLease {
+  url: string;
+  source: string;
+  bytes: number;
+}
 interface TransferStatus {
   loaded: number;
   total: number | null;
@@ -228,6 +237,339 @@ function applyIntrinsicGeometry(tile: HTMLElement, width: number, height: number
     history.scrollTop += anchor.getBoundingClientRect().top - anchorTop;
 }
 
+const previewUrls = new WeakMap<HTMLImageElement, PreviewLease>();
+const mountedPreviews = new Set<HTMLImageElement>();
+const loadingPreviews = new WeakSet<HTMLImageElement>();
+const nonRetainablePreviews = new WeakSet<HTMLImageElement>();
+const restartInvalidatedLoads = new WeakSet<HTMLImageElement>();
+const retainedPreviews = new Map<
+  string,
+  { image: HTMLImageElement; expires: number; bytes: number }
+>();
+const PREVIEW_RETENTION_MS = 5 * 60 * 1000;
+const MAX_RETAINED_PREVIEW_BYTES = 48 * BYTES_IN_MIB;
+const MAX_RETAINED_PREVIEWS = 80;
+let retainedBytes = 0;
+let releaseTimer: number | undefined;
+let viewportPreviewObserver: IntersectionObserver | undefined;
+let visibleOriginalObserver: IntersectionObserver | undefined;
+const scrollerPreviewObservers = new WeakMap<Element, IntersectionObserver>();
+const observedPreviews = new Map<HTMLImageElement, IntersectionObserver>();
+const previewScrollers =
+  '.public-profile-modal__dialog, .group-view__content, [data-message-history]';
+
+function unobservePreview(image: HTMLImageElement): void {
+  observedPreviews.get(image)?.unobserve(image);
+  observedPreviews.delete(image);
+}
+
+function previewObserverFor(image: HTMLImageElement): IntersectionObserver {
+  const thumbnail = image.dataset.attachmentSource?.endsWith('/preview') === true;
+  const scroller = thumbnail ? image.closest(previewScrollers) : null;
+  const known = scroller
+    ? scrollerPreviewObservers.get(scroller)
+    : thumbnail
+      ? viewportPreviewObserver
+      : visibleOriginalObserver;
+  if (known) return known;
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        const image = entry.target;
+        if (
+          !entry.isIntersecting ||
+          !(image instanceof HTMLImageElement) ||
+          observedPreviews.get(image) !== observer
+        )
+          continue;
+        unobservePreview(image);
+        void loadPreview(image);
+      }
+    },
+    { root: scroller, rootMargin: thumbnail ? (scroller ? '480px 0px' : '240px 0px') : '0px' },
+  );
+  if (scroller) scrollerPreviewObservers.set(scroller, observer);
+  else if (thumbnail) viewportPreviewObserver = observer;
+  else visibleOriginalObserver = observer;
+  return observer;
+}
+
+function watchPreview(image: HTMLImageElement): void {
+  if (!('IntersectionObserver' in window)) {
+    void loadPreview(image);
+    return;
+  }
+  const observer = previewObserverFor(image);
+  if (observedPreviews.get(image) === observer) return;
+  unobservePreview(image);
+  observedPreviews.set(image, observer);
+  observer.observe(image);
+}
+
+function releasePreview(image: HTMLImageElement): void {
+  unobservePreview(image);
+  mountedPreviews.delete(image);
+  const lease = previewUrls.get(image);
+  if (!lease) return;
+  previewUrls.delete(image);
+  image.removeAttribute('src');
+  releaseAttachmentObjectUrl(lease.url);
+}
+
+function removeRetainedPreview(key: string, dispose = true): HTMLImageElement | undefined {
+  const entry = retainedPreviews.get(key);
+  if (!entry) return;
+  retainedPreviews.delete(key);
+  retainedBytes -= entry.bytes;
+  if (dispose) releasePreview(entry.image);
+  return entry.image;
+}
+
+function schedulePreviewExpiry(): void {
+  window.clearTimeout(releaseTimer);
+  const next = retainedPreviews.values().next().value;
+  releaseTimer = next
+    ? window.setTimeout(
+        () => {
+          for (const [key, entry] of retainedPreviews) {
+            if (entry.expires > Date.now()) break;
+            removeRetainedPreview(key);
+          }
+          schedulePreviewExpiry();
+        },
+        Math.max(0, next.expires - Date.now()),
+      )
+    : undefined;
+}
+
+function previewKey(image: HTMLImageElement): string | undefined {
+  return (
+    image.dataset.attachmentPreviewKey || attachmentSource(image.dataset.attachmentSource ?? '')
+  );
+}
+
+function parkPreview(image: HTMLImageElement): void {
+  unobservePreview(image);
+  const lease = previewUrls.get(image);
+  const key = previewKey(image);
+  if (
+    !key ||
+    !lease ||
+    nonRetainablePreviews.has(image) ||
+    !image.complete ||
+    !image.naturalWidth ||
+    !image.naturalHeight
+  ) {
+    releasePreview(image);
+    return;
+  }
+  const bytes = lease.bytes + image.naturalWidth * image.naturalHeight * 4;
+  if (bytes > MAX_RETAINED_PREVIEW_BYTES) {
+    releasePreview(image);
+    return;
+  }
+  if (retainedPreviews.get(key)?.image === image) return;
+  mountedPreviews.delete(image);
+  removeRetainedPreview(key);
+  retainedPreviews.set(key, { image, expires: Date.now() + PREVIEW_RETENTION_MS, bytes });
+  retainedBytes += bytes;
+  while (
+    retainedPreviews.size > MAX_RETAINED_PREVIEWS ||
+    retainedBytes > MAX_RETAINED_PREVIEW_BYTES
+  ) {
+    const oldest = retainedPreviews.keys().next().value;
+    if (oldest === undefined) break;
+    removeRetainedPreview(oldest);
+  }
+  schedulePreviewExpiry();
+}
+
+function restorePreview(image: HTMLImageElement): boolean {
+  const key = previewKey(image);
+  const entry = key ? retainedPreviews.get(key) : undefined;
+  if (!key || !entry || entry.image.isConnected) return false;
+  if (entry.expires <= Date.now()) {
+    removeRetainedPreview(key);
+    schedulePreviewExpiry();
+    return false;
+  }
+  const previous = removeRetainedPreview(key, false);
+  if (!previous) return false;
+  const source = previewUrls.get(previous)?.source ?? key;
+  for (const name of previous.getAttributeNames()) {
+    if (name !== 'src' && !image.hasAttribute(name)) previous.removeAttribute(name);
+  }
+  for (const name of image.getAttributeNames()) {
+    if (name !== 'src') previous.setAttribute(name, image.getAttribute(name) ?? '');
+  }
+  previous.dataset.attachmentPreviewKey = key;
+  previous.dataset.attachmentSource = source;
+  if (source !== key) delete previous.dataset.attachmentFallback;
+  releasePreview(image);
+  image.replaceWith(previous);
+  mountedPreviews.add(previous);
+  markPreviewReady(previous);
+  schedulePreviewExpiry();
+  return true;
+}
+
+onAttachmentChatInvalidated((prefix, accessLost) => {
+  for (const key of retainedPreviews.keys()) {
+    if (key.startsWith(prefix)) removeRetainedPreview(key);
+  }
+  const active = accessLost
+    ? new Set([...mountedPreviews, ...observedPreviews.keys()])
+    : mountedPreviews;
+  for (const image of active) {
+    if (!previewKey(image)?.startsWith(prefix)) continue;
+    if (!accessLost) {
+      if (previewUrls.has(image)) nonRetainablePreviews.add(image);
+      else if (loadingPreviews.has(image)) restartInvalidatedLoads.add(image);
+      continue;
+    }
+    releasePreview(image);
+    image.dataset.attachmentUnavailable = 'true';
+    image
+      .closest('.attachment-tile')
+      ?.classList.replace('is-preview-loading', 'is-preview-missing');
+  }
+  if (accessLost) {
+    closeAttachmentViewer(prefix);
+    for (const video of document.querySelectorAll<HTMLVideoElement>('video.attachment-player')) {
+      if (!video.dataset.attachmentPlayerSource?.startsWith(prefix)) continue;
+      video.removeAttribute('poster');
+      releaseAttachmentPlayer(video);
+    }
+  }
+  schedulePreviewExpiry();
+});
+
+export function releaseAttachmentImages(root: ParentNode): void {
+  for (const image of root.querySelectorAll<HTMLImageElement>('img[data-attachment-source]'))
+    parkPreview(image);
+}
+
+export function releaseAttachmentBranch(root: Element): void {
+  if (root instanceof HTMLImageElement && root.hasAttribute('data-attachment-source'))
+    parkPreview(root);
+  if (root instanceof HTMLVideoElement) releaseAttachmentPlayer(root);
+  releaseAttachmentImages(root);
+  for (const video of root.querySelectorAll<HTMLVideoElement>('video.attachment-player'))
+    releaseAttachmentPlayer(video);
+}
+
+function showPreviewFailure(image: HTMLImageElement): void {
+  if (!image.isConnected) return;
+  releasePreview(image);
+  image.removeAttribute('src');
+  const alternate = image.dataset.attachmentFallback;
+  delete image.dataset.attachmentFallback;
+  if (alternate) {
+    image.dataset.attachmentSource = alternate;
+    watchPreview(image);
+    return;
+  }
+  image.closest('.attachment-tile')?.classList.replace('is-preview-loading', 'is-preview-missing');
+  image.closest('.attachment-tile')?.classList.add('is-preview-missing');
+  image.dataset.attachmentUnavailable = 'true';
+}
+
+function usePreviewBlob(image: HTMLImageElement, source: string, blob: Blob, warm = false): void {
+  if (!blob.type.startsWith('image/')) throw new Error('Предпросмотр недоступен');
+  const url = retainAttachmentImageUrl(blob);
+  const key = previewKey(image);
+  if (key) image.dataset.attachmentPreviewKey = key;
+  previewUrls.set(image, { url, source, bytes: blob.size });
+  mountedPreviews.add(image);
+  if (warm) image.decoding = 'sync';
+  image.src = url;
+  if (image.complete && image.naturalWidth) markPreviewReady(image);
+}
+
+async function loadPreview(image: HTMLImageElement): Promise<void> {
+  const source = image.dataset.attachmentSource;
+  if (!source || loadingPreviews.has(image) || previewUrls.has(image) || !image.isConnected) return;
+  const generation = attachmentCacheGeneration();
+  const key = previewKey(image);
+  if (key) image.dataset.attachmentPreviewKey = key;
+  loadingPreviews.add(image);
+  mountedPreviews.add(image);
+  image.closest('.attachment-tile')?.classList.add('is-preview-loading');
+  let failed = false;
+  let restart = false;
+  try {
+    const blob = await getAttachmentBlob(source);
+    if (
+      !image.isConnected ||
+      image.dataset.attachmentUnavailable ||
+      previewUrls.has(image) ||
+      generation !== attachmentCacheGeneration()
+    )
+      return;
+    usePreviewBlob(image, source, blob);
+  } catch (error) {
+    restart =
+      restartInvalidatedLoads.has(image) &&
+      error instanceof DOMException &&
+      error.name === 'AbortError';
+    failed = !restart;
+  } finally {
+    loadingPreviews.delete(image);
+    restartInvalidatedLoads.delete(image);
+    if (!image.isConnected && !previewUrls.has(image)) mountedPreviews.delete(image);
+  }
+  if (
+    restart &&
+    image.isConnected &&
+    !image.dataset.attachmentUnavailable &&
+    generation === attachmentCacheGeneration()
+  ) {
+    queueMicrotask(() => {
+      if (!image.dataset.attachmentUnavailable && generation === attachmentCacheGeneration())
+        void loadPreview(image);
+    });
+  }
+  if (failed && !image.dataset.attachmentUnavailable && generation === attachmentCacheGeneration())
+    showPreviewFailure(image);
+}
+
+export function hydrateAttachmentMedia(root: ParentNode): void {
+  for (const image of root.querySelectorAll<HTMLImageElement>('img[data-attachment-source]')) {
+    if (
+      !image.dataset.attachmentSource ||
+      image.dataset.attachmentUnavailable ||
+      previewUrls.has(image)
+    )
+      continue;
+    if (restorePreview(image)) continue;
+    const source = image.dataset.attachmentSource;
+    const warm = cachedAttachmentBlob(source);
+    if (warm?.type.startsWith('image/')) {
+      unobservePreview(image);
+      usePreviewBlob(image, source, warm, true);
+    } else watchPreview(image);
+  }
+  for (const [source, progress] of transferProgress) updateTransfer(source, progress, root);
+}
+
+export function handleAttachmentMediaEvent(event: Event): void {
+  const image = event.target;
+  if (!(image instanceof HTMLImageElement) || !image.hasAttribute('data-attachment-source')) return;
+  if (event.type === 'error') {
+    if (image.hasAttribute('src')) showPreviewFailure(image);
+    return;
+  }
+  markPreviewReady(image);
+}
+
+function markPreviewReady(image: HTMLImageElement): void {
+  const tile = image.closest<HTMLElement>('.attachment-tile');
+  if (!tile) return;
+  tile.classList.remove('is-preview-loading', 'is-preview-missing');
+  if (!tile.classList.contains('is-playing'))
+    applyIntrinsicGeometry(tile, image.naturalWidth, image.naturalHeight);
+}
+
 const transferProgress = new Map<string, TransferStatus>();
 const displayedPercent = (progress?: TransferStatus): number | null =>
   progress?.total ? Math.min(100, Math.floor((100 * progress.loaded) / progress.total)) : null;
@@ -412,3 +754,22 @@ export async function playAttachment(button: HTMLElement): Promise<void> {
   void video.play().catch(() => undefined);
   video.focus({ preventScroll: true });
 }
+
+function clearAttachmentUi(): void {
+  transferProgress.clear();
+  closeAttachmentViewer();
+  for (const key of retainedPreviews.keys()) removeRetainedPreview(key);
+  schedulePreviewExpiry();
+  for (const image of mountedPreviews) releasePreview(image);
+  for (const image of observedPreviews.keys()) unobservePreview(image);
+  for (const player of document.querySelectorAll<HTMLVideoElement>('video.attachment-player'))
+    releaseAttachmentPlayer(player);
+}
+
+eventBus.on('user:logout', clearAttachmentUi);
+eventBus.on('user:login', clearAttachmentUi);
+eventBus.on('auth:unauthorized', clearAttachmentUi);
+window.addEventListener('pagehide', clearAttachmentUi);
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) hydrateAttachmentMedia(document);
+});
