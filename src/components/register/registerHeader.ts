@@ -1,4 +1,5 @@
 import './registerHeader.scss';
+import { APP_LOGO_URL } from '@/helpers/PublicArt.ts';
 import { Image } from '@/components/core/Image.js';
 
 /**
@@ -9,7 +10,7 @@ export function renderRegisterHeader(): string {
         <div class="register-header">
             <div class="register-header__brand">
                 ${Image({
-                  src: '/pictures/icon.png',
+                  src: APP_LOGO_URL,
                   alt: 'Логотип',
                   className: 'register-header__logo',
                 })}

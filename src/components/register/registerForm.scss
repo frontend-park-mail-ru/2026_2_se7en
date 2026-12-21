@@ -20,6 +20,12 @@
     margin-bottom: 1rem;
     background: $gray-50;
     border-radius: $radius-full;
+    @include transition-colors;
+
+    @include control-hover {
+      background-color: var(--control-hover-surface);
+      color: var(--control-hover-text);
+    }
 
     @include media-lg {
       display: none;
@@ -73,8 +79,12 @@
       color: $gray-900;
       font-weight: 600;
 
-      &:hover {
-        text-decoration: underline;
+      text-decoration: underline transparent;
+      text-underline-offset: 0.14em;
+      @include transition-colors;
+
+      @include control-hover {
+        text-decoration-color: currentColor;
       }
     }
   }

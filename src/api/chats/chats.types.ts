@@ -67,6 +67,12 @@ export interface ChatDetailResponse {
   comments_enabled?: boolean;
 }
 
+export interface MessageNotificationPreview {
+  title: string;
+  body: string;
+  avatar_url?: string;
+}
+
 export interface ChatMuteResponse {
   chat_id: string;
   is_muted: boolean;
@@ -131,6 +137,9 @@ export interface ChatMessageReply {
 export interface ListMessagesResponse {
   items: ChatMessage[];
   first_unread_id?: string;
+  context_included?: boolean;
+  has_more_older?: boolean;
+  has_more_newer?: boolean;
   has_more?: boolean;
 }
 

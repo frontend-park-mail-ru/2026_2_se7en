@@ -5,6 +5,7 @@ import type { ChatFilter } from './chat.types.ts';
 import type { DisplayChat } from '@/api/chats/chats.types.ts';
 import type { PaginationState } from '@/helpers/PagedWindow.ts';
 import { PanelSearch } from '@/components/core/PanelSearch.ts';
+import { designAsset } from '@/helpers/PublicArt.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { renderPageControl } from '@/helpers/PagedScroll.ts';
 import { user } from '@/store/User.ts';
@@ -19,8 +20,6 @@ import {
 } from '@/components/core/Icons.ts';
 import { type SidebarSearchResults, renderSidebarSearch } from './SidebarSearch.ts';
 export type { ChatFilter } from './chat.types.ts';
-
-const asset = (name: string): string => `/design-assets/${name}`;
 
 /** Отображает и фильтрует список диалогов и групп. */
 export class ChatList {
@@ -87,7 +86,7 @@ export class ChatList {
           <h2 class="chat-panel__title">Чаты</h2>
           <p class="chat-panel__status${networkError ? ' chat-panel__status_error' : ''}">${networkError ? 'Нет подключения' : 'В сети'}</p>
         </div>
-        ${Button({ text: `<img src="${asset('f1f87.svg')}" alt="" width="19" height="19">`, id: 'new-chat-button', mode: 'unstyled', className: 'chat-panel__new', ariaLabel: 'Создать чат', attrs: { 'aria-haspopup': 'menu', 'aria-expanded': String(isCreateMenuOpen), ...(isCreateMenuOpen ? { 'aria-controls': 'chat-create-menu' } : {}) } })}
+        ${Button({ text: `<img src="${designAsset('f1f87.svg')}" alt="" width="19" height="19">`, id: 'new-chat-button', mode: 'unstyled', className: 'chat-panel__new', ariaLabel: 'Создать чат', attrs: { 'aria-haspopup': 'menu', 'aria-expanded': String(isCreateMenuOpen), ...(isCreateMenuOpen ? { 'aria-controls': 'chat-create-menu' } : {}) } })}
         ${this.renderCreateMenu(isCreateMenuOpen)}
       </div>
     `;

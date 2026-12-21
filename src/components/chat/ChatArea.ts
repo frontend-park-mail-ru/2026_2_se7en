@@ -5,10 +5,10 @@ import type { ChatAreaOptions } from './chat.types.ts';
 import { MessageEditForm } from './MessageEditForm.ts';
 import { MessageSendForm } from './MessageSendForm.ts';
 import { PanelSearch } from '@/components/core/PanelSearch.ts';
+import { designAsset } from '@/helpers/PublicArt.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { formatSubscriberCount } from '@/helpers/chat.ts';
 import { formatViewsCount } from '@/helpers/chat.ts';
-import { renderPageControl } from '@/helpers/PagedScroll.ts';
 import {
   ChatMutedIcon,
   EditGroupIcon,
@@ -24,7 +24,6 @@ import {
 } from '@/components/chat/attachments/MessageAttachments.ts';
 import { renderStickerImage, renderStickerReplyPreview } from './stickers.ts';
 
-const asset = (name: string): string => `/design-assets/${name}`;
 const READ_SCROLL_IDLE_MS = 200;
 
 /** Формирует подпись с количеством комментариев к публикации. */
@@ -51,6 +50,20 @@ function isLargeEmojiMessage(text: string): boolean {
 
 /** Отображает выбранный диалог, сообщения и форму отправки. */
 export class ChatArea {
+  private readonly renderedRows = new WeakMap<Element, string>();
+  private pendingRows = new Map<string, string>();
+
+  rememberRows(container: HTMLElement): void {
+    if (!this.pendingRows.size) return;
+    for (const row of container.querySelectorAll<HTMLElement>(
+      '.chat-area__messages > [data-message-id]',
+    )) {
+      const markup = this.pendingRows.get(row.dataset.messageId!);
+      if (markup !== undefined) this.renderedRows.set(row, markup);
+    }
+    this.pendingRows.clear();
+  }
+
   private positionedUnreadId?: string;
   private historyFrame = 0;
   private historyReadTimer?: number;
@@ -119,16 +132,21 @@ export class ChatArea {
 
     const markVisible = () => {
       this.historyReadTimer = undefined;
-      if (document.hidden || !history.isConnected || !history.clientHeight) return;
-
+      if (document.hidden || !history.isConnected) return;
+      const rows = history.querySelectorAll<HTMLElement>('[data-unread-message]');
+      if (!rows.length) return;
       const bounds = history.getBoundingClientRect();
-      let visibleId: string | undefined;
-      for (const row of history.querySelectorAll<HTMLElement>('[data-unread-message]')) {
-        const rect = row.getBoundingClientRect();
-        if (rect.top >= bounds.bottom) break;
-        if (rect.bottom > bounds.top) visibleId = row.dataset.messageId;
+      if (!bounds.height) return;
+      let first = 0;
+      let end = rows.length;
+      while (first < end) {
+        const middle = Math.floor((first + end) / 2);
+        if (rows[middle].getBoundingClientRect().top < bounds.bottom) first = middle + 1;
+        else end = middle;
       }
-      if (visibleId) markRead(visibleId);
+      const last = rows[first - 1];
+      if (last?.dataset.messageId && last.getBoundingClientRect().bottom > bounds.top)
+        markRead(last.dataset.messageId);
     };
 
     const onScroll = () => {
@@ -153,6 +171,13 @@ export class ChatArea {
       }
     };
     onScroll();
+  }
+
+  updateTypingStatus(container: HTMLElement | null, label: string): void {
+    const status = container?.querySelector<HTMLElement>('[data-chat-presence]');
+    if (!status) return;
+    status.toggleAttribute('data-chat-typing', Boolean(label));
+    status.textContent = label || status.dataset.chatPresence || '';
   }
 
   updateViewCounts(container: HTMLElement | null, counts: ReadonlyMap<string, number>): void {
@@ -429,7 +454,10 @@ export class ChatArea {
         ? `${chat.members_count ?? 0} участников`
         : chat.isOnline
           ? 'в сети'
-          : '';
+          : 'не в сети';
+    const presenceAttrs = isChannel
+      ? 'class="chat-area__channel-members"'
+      : `role="status" data-chat-presence="${escapeHtml(identityLabel)}"${!isGroup && !chat.isOnline ? ' data-chat-offline' : ''}${options.typingLabel ? ' data-chat-typing' : ''}`;
     const infoLabel = isChannel
       ? 'Открыть информацию о канале'
       : isGroup
@@ -448,7 +476,7 @@ export class ChatArea {
                 <strong data-tooltip="${escapeHtml(chat.name)}">${escapeHtml(chat.name)}</strong>
                 ${chat.isMuted ? ChatMutedIcon : ''}
               </span>
-              <small${isChannel ? ' class="chat-area__channel-members"' : ''}>${identityLabel}</small>
+              <small ${presenceAttrs}>${escapeHtml((!isChannel && options.typingLabel) || identityLabel)}</small>
             </span>
 `,
             mode: 'unstyled',
@@ -515,7 +543,7 @@ export class ChatArea {
               ${
                 isChannel && channelRole === 'creator'
                   ? Button({
-                      text: `<img src="${asset('59372.svg')}" alt="" width="18" height="19"> Удалить канал`,
+                      text: `<img src="${designAsset('59372.svg')}" alt="" width="18" height="19"> Удалить канал`,
                       mode: 'unstyled',
                       className: 'chat-area__menu-danger',
                       attrs: { role: 'menuitem', 'data-dialog-delete': '' },
@@ -535,7 +563,7 @@ export class ChatArea {
               ${
                 !isChannel && (!isGroup || options.canDeleteGroup)
                   ? Button({
-                      text: `<img src="${asset('59372.svg')}" alt="" width="18" height="19"> ${isGroup ? 'Удалить группу' : 'Удалить диалог'}`,
+                      text: `<img src="${designAsset('59372.svg')}" alt="" width="18" height="19"> ${isGroup ? 'Удалить группу' : 'Удалить диалог'}`,
                       mode: 'unstyled',
                       className: 'chat-area__menu-danger',
                       attrs: { role: 'menuitem', 'data-dialog-delete': '' },
@@ -550,7 +578,11 @@ export class ChatArea {
     `;
   }
 
-  private renderConversation(chat: DisplayChat, options: ChatAreaOptions): string {
+  private renderConversation(
+    chat: DisplayChat,
+    options: ChatAreaOptions,
+    existing?: ReadonlyMap<string, Element>,
+  ): string {
     const isGroup = chat.type === 'group';
     const deleteKind = chat.type === 'channel' ? 'channel' : isGroup ? 'group' : 'dialog';
     const query = options.searchQuery?.trim();
@@ -574,7 +606,7 @@ export class ChatArea {
         </header>
 
         <div class="chat-area__history-wrap">
-          <div class="chat-area__history" aria-busy="${Boolean(options.messagesLoading || pagination?.pending)}" data-message-history data-scroll-key="${escapeHtml(chat.id ?? '')}" data-first-unread-id="${escapeHtml(options.firstUnreadId ?? '')}" data-has-newer="${Boolean(pagination?.previous)}">
+          <div class="chat-area__history" aria-busy="${Boolean(options.messagesLoading || pagination?.pending)}" data-message-history data-scroll-key="${escapeHtml(chat.id ?? '')}" data-first-unread-id="${escapeHtml(options.firstUnreadId ?? '')}" data-has-newer="${Boolean(pagination?.previous)}" data-has-older="${Boolean(pagination?.next)}" data-page-error="${pagination?.error ?? ''}" tabindex="0" role="region" aria-label="История сообщений">
           ${
             options.messagesLoading && !hasMessages
               ? ''
@@ -582,7 +614,7 @@ export class ChatArea {
                 ? `<div class="chat-area__history-status" role="alert"><p>${escapeHtml(options.messagesError)}</p>${Button({ text: 'Повторить', mode: 'unstyled', attrs: { [query ? 'data-message-search-retry' : 'data-messages-retry']: '' } })}</div>`
                 : hasMessages
                   ? `
-            ${pagination ? renderPageControl('next', pagination, 'Предыдущие сообщения', 'chat-area__load-more') : ''}
+            ${pagination?.error === 'next' ? Button({ text: 'Повторить загрузку', mode: 'unstyled', className: 'chat-area__load-more', attrs: { 'data-history-retry': 'next' } }) : ''}
             ${options.moreSearchResults ? Button({ text: 'Загрузить ещё совпадения', mode: 'unstyled', className: 'chat-area__load-more', attrs: { 'data-message-search-more': '' } }) : ''}
             ${options.dateLabel && !messages.some((message) => message.dateLabel) ? `<span class="chat-area__date">${escapeHtml(options.dateLabel)}</span>` : ''}
             <div class="chat-area__messages">
@@ -592,21 +624,26 @@ export class ChatArea {
                   const dateChanged =
                     Boolean(message.dateLabel) &&
                     (index === 0 || message.dateLabel !== previousDate);
+                  const id = String(message.id);
+                  const markup = this.renderMessage(
+                    message,
+                    pattern,
+                    Boolean(query) && index === currentIndex,
+                    String(options.messageMenuId) === id,
+                    isGroup,
+                  );
+                  const live = existing?.get(id);
+                  const retained = live && this.renderedRows.get(live) === markup;
+                  if (!retained) this.pendingRows.set(id, markup);
                   return `
                     ${dateChanged ? `<span class="chat-area__date">${escapeHtml(message.dateLabel ?? '')}</span>` : ''}
                     ${chat.type !== 'channel' && !query && message.id === options.firstUnreadId ? '<div class="chat-area__unread" data-unread-separator>Непрочитанные сообщения</div>' : ''}
-                    ${this.renderMessage(
-                      message,
-                      pattern,
-                      Boolean(query) && index === currentIndex,
-                      String(options.messageMenuId) === String(message.id),
-                      isGroup,
-                    )}
+                    ${retained ? `<template data-retain-message="${escapeHtml(id)}"></template>` : markup}
                   `;
                 })
                 .join('')}
             </div>
-            ${pagination ? renderPageControl('previous', pagination, 'Следующие сообщения', 'chat-area__load-more') : ''}
+            ${pagination?.error === 'previous' ? Button({ text: 'Повторить загрузку', mode: 'unstyled', className: 'chat-area__load-more', attrs: { 'data-history-retry': 'previous' } }) : ''}
           `
                   : `
             <p class="chat-area__empty-conversation">
@@ -614,7 +651,6 @@ export class ChatArea {
             </p>
           `
           }
-            ${options.typingLabel ? `<p class="chat-area__typing" role="status">${escapeHtml(options.typingLabel)}</p>` : ''}
           </div>
           ${
             !query && hasMessages && !options.messagesLoading && !options.messagesError
@@ -689,8 +725,10 @@ export class ChatArea {
     isLoading: boolean,
     hasNetworkError: boolean,
     options: ChatAreaOptions = {},
+    existing?: ReadonlyMap<string, Element>,
   ): string {
-    if (isLoading && !activeChat && chats.length === 0) {
+    this.pendingRows.clear();
+    if (!activeChat && ((isLoading && chats.length === 0) || options.messagesLoading)) {
       return '<section class="chat-area chat-area_placeholder chat-area_loading" aria-busy="true"></section>';
     }
 
@@ -707,7 +745,14 @@ export class ChatArea {
     }
 
     if (activeChat) {
-      return this.renderConversation(activeChat, options);
+      return this.renderConversation(activeChat, options, existing);
+    }
+
+    if (options.messagesError) {
+      return `<section class="chat-area chat-area_placeholder" role="alert">
+        <div><h2>Не удалось открыть чат</h2><p>${escapeHtml(options.messagesError)}</p>
+          ${Button({ text: 'К списку чатов', mode: 'unstyled', attrs: { 'data-chat-back': '' } })}
+        </div></section>`;
     }
 
     return `

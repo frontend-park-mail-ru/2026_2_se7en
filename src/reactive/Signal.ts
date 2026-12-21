@@ -1,5 +1,26 @@
 type Listener = () => void;
 
+let batchEffects: Set<Listener> | null = null;
+
+/** Группирует эффекты представления, не откладывая сами значения и производные сигналы. */
+export function batchSignals<T>(publish: () => T): T {
+  if (batchEffects) return publish();
+  const effects = new Set<Listener>();
+  batchEffects = effects;
+  try {
+    return publish();
+  } finally {
+    batchEffects = null;
+    effects.forEach((effect) => effect());
+  }
+}
+
+/** Один вызов данного эффекта после синхронного изменения модели. */
+export function afterSignalBatch(effect: Listener): void {
+  if (batchEffects) batchEffects.add(effect);
+  else effect();
+}
+
 /**
  * Реактивная ячейка состояния.
  *

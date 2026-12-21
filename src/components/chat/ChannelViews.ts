@@ -6,6 +6,7 @@ import { ChannelSubscriber } from '@/api/channels/channels.types.ts';
 import type { DisplayChat } from '@/api/chats/chats.types.ts';
 import { Input } from '@/components/core/Input.ts';
 import { chatMuteRow } from '@/components/chat/ChatMuteRow.ts';
+import { designAsset } from '@/helpers/PublicArt.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { formatSubscriberCount } from '@/helpers/chat.ts';
 import { getChatInitials } from '@/helpers/chat.ts';
@@ -21,7 +22,7 @@ function channelTypeLabel(isPublic?: boolean): { title: string; hint: string } {
 /** Кнопка «назад» с указанием действия. */
 function backButton(action: string): string {
   return Button({
-    text: `<img src="/design-assets/63b18.svg" alt="" width="20" height="20">`,
+    text: `<img src="${designAsset('63b18.svg')}" alt="" width="20" height="20">`,
     mode: 'unstyled',
     className: 'channel-view__back',
     ariaLabel: 'Назад',
@@ -82,7 +83,7 @@ function channelTypeField(isPublic?: boolean): string {
     <div class="channel-view__setting">
       <span>Тип канала</span>
       ${Button({
-        text: `${title}<small>${hint}</small><span class="channel-view__chevron" aria-hidden="true"></span>`,
+        text: `${title}<small>${hint}</small>`,
         mode: 'unstyled',
         className: 'channel-view__setting-value',
         attrs: { 'data-channel-setting': 'type' },
@@ -258,7 +259,7 @@ export function renderChannelInfo(
     options.role === 'subscriber'
       ? `
       <footer class="group-view__footer group-view__footer_info channel-view__footer-spacer">
-        ${Button({ text: `<img src="/design-assets/1df05.svg" alt="" width="19" height="19"> Покинуть канал`, mode: 'unstyled', attrs: { 'data-channel-leave': '' } })}
+        ${Button({ text: `<img src="${designAsset('1df05.svg')}" alt="" width="19" height="19"> Покинуть канал`, mode: 'unstyled', attrs: { 'data-channel-leave': '' } })}
       </footer>
     `
       : options.role === 'guest' && chat.isPublic

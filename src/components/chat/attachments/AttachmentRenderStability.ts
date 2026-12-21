@@ -3,6 +3,20 @@ const BRANCH_KEY = 'data-attachment-branch-key';
 const SCROLL_CONTAINER = 'data-attachment-scroll';
 const SCROLL_SELECTOR = `:scope > [${SCROLL_CONTAINER}]`;
 const REPLY_THUMBNAIL_SELECTOR = 'img.chat-area__reply-thumbnail[data-attachment-source]';
+const CHAT_BRANCHES = [
+  '.chat-area__history-wrap',
+  '[data-message-history]',
+  '.chat-area__messages',
+  '[data-message-id]',
+  '[data-chat-id]',
+  '.chat-area__channel-thread',
+  '.chat-area__message',
+  '.chat-area__message-meta',
+  '[data-message-form]',
+  '[data-message-edit-form]',
+  '.chat-area__input-wrap',
+].join(',');
+
 const hasMedia = (element: Element) =>
   Boolean(element.querySelector(`[${RENDER_KEY}],${REPLY_THUMBNAIL_SELECTOR}`));
 
@@ -30,12 +44,15 @@ function matchingBranch(current: Element, incoming: Element): boolean {
 
 function childKey(node: Node): string {
   if (!(node instanceof Element)) return `node:${node.nodeType}:${node.nodeValue}`;
+  if (node instanceof HTMLTemplateElement && node.dataset.retainMessage)
+    return `row:${node.dataset.retainMessage}`;
+  if (node.hasAttribute('data-message-id')) return `row:${node.getAttribute('data-message-id')}`;
+  if (node.matches('[data-message-form]')) return 'form:send';
+  if (node.matches('[data-message-edit-form]')) return 'form:edit';
   const mediaKey = attachmentKey(node);
   if (mediaKey !== null) return `key:${node.localName}:${mediaKey}`;
-  for (const attr of ['data-message-id', 'id']) {
-    const key = node.getAttribute(attr);
-    if (key !== null) return `key:${node.localName}:${attr}:${key}`;
-  }
+  if (node.hasAttribute('data-chat-id')) return `chat:${node.getAttribute('data-chat-id')}`;
+  if (node.id) return `key:${node.localName}:id:${node.id}`;
   return `element:${node.localName}:${node.classList.item(0) ?? ''}`;
 }
 
@@ -69,17 +86,30 @@ function patchInPlace(current: Element, incoming: Element, dispose: DisposeBranc
     if (!existing) {
       desired.push(incomingChild);
     } else if (
+      (incomingChild instanceof HTMLTemplateElement &&
+        incomingChild.hasAttribute('data-retain-message')) ||
       (incomingChild instanceof Element && attachmentKey(incomingChild) !== null) ||
       (!(existing instanceof Element) && existing.isEqualNode(incomingChild))
     ) {
       desired.push(existing);
     } else if (
+      existing instanceof HTMLTextAreaElement &&
+      incomingChild instanceof HTMLTextAreaElement &&
+      existing.name === incomingChild.name
+    ) {
+      if (existing.value !== incomingChild.value) existing.value = incomingChild.value;
+      syncAttributes(existing, incomingChild);
+      desired.push(existing);
+    } else if (
       existing instanceof Element &&
       incomingChild instanceof Element &&
-      ((existing.hasAttribute(SCROLL_CONTAINER) && incomingChild.hasAttribute(SCROLL_CONTAINER)) ||
+      ((existing.matches(CHAT_BRANCHES) && incomingChild.matches(CHAT_BRANCHES)) ||
+        (existing.hasAttribute(SCROLL_CONTAINER) && incomingChild.hasAttribute(SCROLL_CONTAINER)) ||
         (hasMedia(existing) && hasMedia(incomingChild)))
     ) {
       patchInPlace(existing, incomingChild, dispose);
+      desired.push(existing);
+    } else if (existing.isEqualNode(incomingChild)) {
       desired.push(existing);
     } else {
       if (existing instanceof Element) dispose(existing);
@@ -106,7 +136,11 @@ function patchInPlace(current: Element, incoming: Element, dispose: DisposeBranc
     }
     anchor = child;
   }
+  const replyTarget =
+    current.hasAttribute('data-message-id') &&
+    current.classList.contains('chat-area__message-row_reply-target');
   syncAttributes(current, incoming);
+  if (replyTarget) current.classList.add('chat-area__message-row_reply-target');
 }
 
 /** Match a known same-conversation branch before a page update removes its DOM. */
@@ -118,14 +152,20 @@ export function preserveAttachmentBranches(
   const replacements = new Map<Element, Element>();
   const candidates = [...current.children];
   for (const incoming of [...next.children]) {
+    const chat = incoming.matches('.chat-area') && incoming.querySelector('[data-message-history]');
     const keepScroll = Boolean(incoming.querySelector(SCROLL_SELECTOR));
-    if (!keepScroll && !hasMedia(incoming)) continue;
+    if (!chat && !keepScroll && !hasMedia(incoming)) continue;
     const index = candidates.findIndex((branch) => matchingBranch(branch, incoming));
     if (index < 0) continue;
     const [existing] = candidates.splice(index, 1);
-    if (keepScroll ? !existing.querySelector(SCROLL_SELECTOR) : !hasMedia(existing)) continue;
+    if (!chat && (keepScroll ? !existing.querySelector(SCROLL_SELECTOR) : !hasMedia(existing)))
+      continue;
     patchInPlace(existing, incoming, dispose);
     replacements.set(incoming, existing);
   }
   return replacements;
+}
+
+export function updateChatList(current: Element, incoming: Element): void {
+  patchInPlace(current, incoming, () => {});
 }

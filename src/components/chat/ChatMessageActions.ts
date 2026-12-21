@@ -2,12 +2,12 @@ import { ApiError } from '@/api/ApiResponse.ts';
 import type { ChatAreaOptions } from './chat.types.ts';
 import { debugError } from '@/helpers/DebugError.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
+import { insertTextAtSelection } from '@/helpers/InsertText.ts';
 import {
   ATTACHMENT_CLICK_SUPPRESSION_MS,
   ATTACHMENT_LONG_PRESS_MOVE_LIMIT_PX,
   ATTACHMENT_LONG_PRESS_MS,
 } from './ChatMessageActions.constants.ts';
-import { insertTextAtSelection } from '@/helpers/InsertText.ts';
 import type { ChatMessage, MessageDeleteScope } from '@/api/chats/chats.types.ts';
 
 interface MessageEditState {
@@ -113,6 +113,10 @@ export class ChatMessageActions {
       error: '',
     };
     this.pending = false;
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.pending || this.editState.draft !== this.editState.original;
   }
 
   getReplyTargetId(): string | null {

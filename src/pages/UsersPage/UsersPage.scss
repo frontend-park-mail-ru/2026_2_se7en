@@ -36,6 +36,11 @@
       min-height: 38px;
       color: #2678c8;
       font-size: 12px;
+      border-radius: $radius-sm;
+      @include control-hover {
+        color: var(--control-hover-text);
+        background-color: var(--control-hover-surface);
+      }
     }
   }
 

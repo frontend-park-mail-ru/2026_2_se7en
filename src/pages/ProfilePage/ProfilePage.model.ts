@@ -55,6 +55,7 @@ export class ProfilePageModel {
     confirm_password: '',
   };
 
+  private destroyed = false;
   private readonly touchedFields = new Set<ProfileField>();
 
   private readonly offSubmit: () => void;
@@ -77,6 +78,7 @@ export class ProfilePageModel {
   }
 
   destroy(): void {
+    this.destroyed = true;
     this.offSubmit();
     this.offFieldChange();
     this.offFieldBlur();
@@ -106,12 +108,11 @@ export class ProfilePageModel {
     this.activeTab.value = this.getTabFromUrl();
     this.errorMessage.value = null;
 
-    const res = await ProfileApi.getProfile();
-    if (user.getId() !== accountId) return;
+    const res = await user.loadOwnProfile();
+    if (!res || this.destroyed || user.getId() !== accountId) return;
     if (res instanceof ApiSuccess) {
       this.syncFormValuesWithProfile(res.data);
       this.profile.value = res.data;
-      user.setAvatarUrl(res.data.icon_url);
     } else {
       this.errorMessage.value = DEFAULT_ERROR_MESSAGE;
     }
@@ -130,6 +131,7 @@ export class ProfilePageModel {
       if (result instanceof ApiSuccess && result.data.icon_url) {
         if (this.profile.value) {
           this.profile.value = { ...this.profile.value, icon_url: result.data.icon_url };
+          user.rememberProfile(this.profile.value);
         }
         user.setAvatarUrl(result.data.icon_url);
         eventBus.emit('snackbar:show', { text: 'Фотография профиля обновлена', type: 'success' });
@@ -259,14 +261,17 @@ export class ProfilePageModel {
       return;
     }
 
+    const accountId = user.getId();
     const payload = this.buildUpdatePayload(tab);
     const result = await ProfileApi.updateProfile(payload);
+    if (user.getId() !== accountId) return;
 
     this.isSubmitting.value = false;
 
     if (result instanceof ApiSuccess) {
       this.touchedFields.clear();
       const updatedProfile = result.data;
+      user.rememberProfile(updatedProfile);
 
       this.syncFormValuesWithProfile(updatedProfile);
       this.profile.value = updatedProfile;

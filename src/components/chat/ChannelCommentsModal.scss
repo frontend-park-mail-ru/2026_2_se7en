@@ -9,12 +9,12 @@
   backdrop-filter: blur(3px);
 
   &__dialog {
-    display: flex;
-    flex-direction: column;
+    display: block;
     width: min(900px, 100%);
     min-height: min(620px, calc(100dvh - 40px));
     max-height: min(900px, calc(100dvh - 40px));
-    overflow: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     color: #142033;
     background: #fff;
     border: 1px solid rgba(220, 232, 244, 0.9);
@@ -24,12 +24,16 @@
   }
 
   &__header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
     display: flex;
     align-items: center;
     justify-content: space-between;
     min-height: 68px;
     padding: 14px 20px;
     border-bottom: 1px solid #ecf2f7;
+    background: #fff;
 
     div {
       display: flex;
@@ -60,9 +64,14 @@
     font-size: 24px;
     line-height: 1;
 
-    &:hover {
-      color: #142033;
-      background: #e8f3ff;
+    @include transition-colors;
+    @include control-hover {
+      color: var(--control-hover-text);
+      background-color: color-mix(
+        in srgb,
+        var(--control-hover-surface) 92%,
+        var(--control-hover-text)
+      );
     }
 
     &:focus-visible {
@@ -72,11 +81,13 @@
   }
 
   &__post {
-    max-height: min(40dvh, 320px);
     padding: 18px 22px 20px;
-    overflow-y: auto;
     border-bottom: 1px solid #e8eff6;
-    overscroll-behavior: contain;
+
+    .message-attachments {
+      margin: 14px 0 0 44px;
+      max-width: calc(100% - 44px);
+    }
 
     > p {
       margin: 13px 0 0 44px;
@@ -124,13 +135,12 @@
 
   &__list {
     display: flex;
-    flex: 1 1 auto;
+    flex: none;
     flex-direction: column;
     gap: 17px;
     min-height: 160px;
-    overflow-y: auto;
+    overflow: visible;
     padding: 20px 22px;
-    overscroll-behavior: contain;
   }
 
   &__item {
@@ -179,7 +189,9 @@
     background: transparent;
     font-size: 11px;
 
-    &:hover {
+    @include transition-colors;
+    @include control-hover {
+      background-color: var(--control-hover-surface);
       color: #1769d2;
     }
   }
@@ -204,7 +216,9 @@
   }
 
   .channel-comments__composer {
-    position: relative;
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
     grid-template-columns: minmax(0, 1fr) 44px 44px;
     align-items: end;
     padding: 13px 18px;
@@ -280,6 +294,11 @@
 
       > p {
         margin-left: 0;
+      }
+
+      .message-attachments {
+        margin-left: 0;
+        max-width: 100%;
       }
     }
 

@@ -80,8 +80,12 @@
       color: $gray-900;
       font-weight: 600;
 
-      &:hover {
-        text-decoration: underline;
+      text-decoration: underline transparent;
+      text-underline-offset: 0.14em;
+      @include transition-colors;
+
+      @include control-hover {
+        text-decoration-color: currentColor;
       }
     }
   }

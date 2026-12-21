@@ -1,4 +1,5 @@
 import './Sidebar.scss';
+import { APP_LOGO_URL } from '@/helpers/PublicArt.ts';
 import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.js';
 import { ROUTES } from '@/constants/Routes.ts';
@@ -31,7 +32,7 @@ export class Sidebar {
       <aside class="sidebar">
         <div class="sidebar__logo-box">
           <a href="${ROUTES.HOME}" class="sidebar__logo" aria-label="На главную">
-            <img src="/pictures/icon.png" alt="Логотип" class="sidebar__logo-img">
+            <img src="${APP_LOGO_URL}" alt="Логотип" class="sidebar__logo-img">
           </a>
         </div>
 

@@ -36,3 +36,15 @@
     }
   }
 }
+
+.toggle-switch:where(:not(.notification-settings__switch)) {
+  @include control-hover {
+    background-color: var(--control-hover-switch-off, #c2cfdc);
+  }
+
+  &[aria-checked='true'] {
+    @include control-hover {
+      background-color: var(--control-hover-switch-on, #276bbf);
+    }
+  }
+}

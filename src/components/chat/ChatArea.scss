@@ -1,4 +1,5 @@
 $chat-area-author-avatar-size: 43px;
+$composer-tool-size: 44px;
 $chat-area-author-avatar-size-mobile: 37px;
 
 // Цвета пикера эмодзи, стикеров и каомодзи.
@@ -9,6 +10,13 @@ $picker-tab-hover-color: #142033;
 $picker-tab-hover-bg: #eaf5ff;
 $picker-tab-active-color: #2389f5;
 $picker-item-hover-bg: #edf4fb;
+
+@mixin composer-tool-highlight {
+  color: var(--composer-tool-hover-fg, #142033);
+  background: var(--composer-tool-hover-bg, #e5f1ff);
+  border-color: var(--composer-tool-hover-border, transparent);
+  box-shadow: var(--composer-tool-hover-shadow, none);
+}
 
 .chat-area {
   position: relative;
@@ -103,7 +111,6 @@ $picker-item-hover-bg: #edf4fb;
     color: #34445a;
     border-radius: 12px;
 
-    &:hover,
     &:focus-visible {
       background: #dcecff;
     }
@@ -190,9 +197,15 @@ $picker-item-hover-bg: #edf4fb;
     }
 
     small {
+      @include truncate;
+      min-height: 14px;
       color: #31b77a;
       font-size: 11px;
       line-height: 14px;
+
+      &[data-chat-offline]:not([data-chat-typing]) {
+        color: var(--dark-placeholder, #{$gray-500});
+      }
     }
   }
 
@@ -214,7 +227,6 @@ $picker-item-hover-bg: #edf4fb;
     color: #34445a;
     border-radius: 14px;
 
-    &:hover,
     &:focus-visible,
     &_active {
       background: #dcecff;
@@ -246,16 +258,17 @@ $picker-item-hover-bg: #edf4fb;
       font-size: 14px;
       font-weight: 600;
 
-      &:hover {
-        background: #eaf5ff;
+      @include transition-colors;
+      @include control-hover {
+        background-color: var(--control-hover-surface);
       }
     }
 
     .chat-area__menu-danger {
       color: #ff4b55;
 
-      &:hover {
-        background: #fff2f2;
+      @include control-hover {
+        background-color: var(--control-hover-danger);
       }
     }
   }
@@ -282,11 +295,11 @@ $picker-item-hover-bg: #edf4fb;
     color: #142033;
     font-size: 24px;
     transition:
-      background-color 140ms ease,
-      border-color 140ms ease;
+      background-color 150ms ease,
+      border-color 150ms ease;
 
-    &:hover {
-      background: #dceaf7;
+    @include control-hover {
+      background-color: var(--control-hover-surface);
       border-color: #365f8c;
     }
 
@@ -366,14 +379,6 @@ $picker-item-hover-bg: #edf4fb;
     color: #6c7b91;
     background: #fff;
     border-radius: 999px;
-    font-size: 11px;
-  }
-
-  &__typing {
-    @include truncate;
-    position: relative;
-    margin-top: auto;
-    color: #6c7b91;
     font-size: 11px;
   }
 
@@ -463,6 +468,22 @@ $picker-item-hover-bg: #edf4fb;
         max-width: 100%;
       }
 
+      .chat-area__channel-thread_compact:has(> .chat-area__message_sticker-only) {
+        max-width: 100%;
+
+        .chat-area__message-text {
+          flex-shrink: 1;
+        }
+      }
+
+      .chat-area__channel-thread_compact-comments:has(> .chat-area__message_sticker-only) {
+        grid-template-columns: minmax(0, 1fr) max-content;
+
+        @media (max-width: 767px) {
+          column-gap: 8px;
+        }
+      }
+
       .chat-area__message_channel-compact {
         grid-column: 1;
         grid-row: 1;
@@ -526,9 +547,9 @@ $picker-item-hover-bg: #edf4fb;
         background: #000;
         border-top-color: rgba(255, 255, 255, 0.2);
 
-        &:hover {
+        @include control-hover {
           color: #fff;
-          background: #111;
+          background-color: var(--control-hover-primary);
         }
 
         strong {
@@ -542,8 +563,26 @@ $picker-item-hover-bg: #edf4fb;
       gap: 8px;
     }
 
-    &_reply-target :is(.chat-area__message, .chat-area__deleted-message) {
-      animation: message-reply-highlight 1.5s ease-out;
+    &_reply-target,
+    &_context-open {
+      --message-highlight-on-dark: #3a566b;
+      --reply-highlight: #d9efff;
+
+      &.chat-area__message-row_outgoing {
+        --reply-highlight: var(--message-highlight-on-dark);
+      }
+    }
+
+    &_reply-target {
+      :is(.chat-area__message, .chat-area__deleted-message) {
+        animation: message-reply-highlight 1.5s ease-out;
+
+        @media (prefers-reduced-motion: reduce) {
+          animation: none;
+          transition: none;
+          background-color: var(--reply-highlight) !important;
+        }
+      }
     }
   }
 
@@ -562,12 +601,12 @@ $picker-item-hover-bg: #edf4fb;
     font-weight: 600;
     text-align: left;
     transition:
-      color 120ms ease,
-      background-color 120ms ease;
+      color 150ms ease,
+      background-color 150ms ease;
 
-    &:hover {
+    @include control-hover {
       color: #1769d2;
-      background: #fff;
+      background-color: var(--control-hover-surface);
     }
 
     &:focus-visible {
@@ -631,7 +670,11 @@ $picker-item-hover-bg: #edf4fb;
       font-weight: 500;
       white-space: nowrap;
 
-      &:hover,
+      @include transition-colors;
+      @include control-hover {
+        background-color: var(--control-hover-surface);
+      }
+
       &:focus-visible {
         background: #d7e9fc;
         outline: 1px solid #718cac;
@@ -735,9 +778,8 @@ $picker-item-hover-bg: #edf4fb;
     }
   }
 
-  .chat-area__message-row_context-open &__message {
-    outline: 2px solid #4388d5;
-    outline-offset: 2px;
+  &__message-row_context-open &__message {
+    background-color: var(--reply-highlight);
   }
 
   &__message-text {
@@ -767,7 +809,8 @@ $picker-item-hover-bg: #edf4fb;
   button.chat-area__message-author {
     cursor: pointer;
 
-    &:hover {
+    @include transition-colors;
+    @include control-hover {
       color: #246da7;
       text-decoration: none;
     }
@@ -980,7 +1023,7 @@ $picker-item-hover-bg: #edf4fb;
   &__composer_reply {
     display: grid;
     flex: 0 0 auto;
-    grid-template-columns: 42px minmax(0, 1fr) 44px 44px;
+    grid-template-columns: $composer-tool-size minmax(0, 1fr) $composer-tool-size 44px;
     gap: 8px;
   }
 
@@ -1001,6 +1044,7 @@ $picker-item-hover-bg: #edf4fb;
     display: grid;
     grid-column: 1;
     grid-row: 1;
+    justify-self: center;
     place-items: center;
     width: 42px;
     height: 42px;
@@ -1088,8 +1132,9 @@ $picker-item-hover-bg: #edf4fb;
     font-weight: 600;
     cursor: pointer;
 
-    &:hover {
-      background: #1d2531;
+    @include transition-colors;
+    @include control-hover {
+      background-color: var(--control-hover-primary);
     }
   }
 
@@ -1227,36 +1272,40 @@ $picker-item-hover-bg: #edf4fb;
     font-size: 11px;
   }
 
-  &__attach {
+  &__attach,
+  &__emoji {
+    @include size($composer-tool-size);
     display: grid;
-    flex: 0 0 42px;
+    flex: 0 0 $composer-tool-size;
     place-items: center;
-    width: 42px;
-    height: 42px;
+    min-width: $composer-tool-size;
     padding: 0;
-    color: #6c7b91;
-    border-radius: 50%;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    box-sizing: border-box;
+    background: transparent;
+    transition:
+      background 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease;
 
-    &:hover {
-      color: #142033;
-      background: #f5faff;
+    @include control-hover {
+      @include composer-tool-highlight;
+    }
+
+    &:focus-visible,
+    &.chat-area__emoji_active {
+      @include composer-tool-highlight;
     }
 
     &:focus-visible {
-      outline: 2px solid #78b8f1;
+      outline: 2px solid var(--dark-focus-border, #78b8f1);
       outline-offset: 2px;
     }
+  }
 
-    html[data-theme='dark'] & {
-      color: var(--dark-text);
-      background: transparent;
-      border: 0;
-
-      &:hover {
-        color: var(--dark-white);
-        background: var(--dark-hover-bg);
-      }
-    }
+  &__attach {
+    color: var(--dark-text, #6c7b91);
 
     &-icon {
       @include size(19px);
@@ -1293,28 +1342,6 @@ $picker-item-hover-bg: #edf4fb;
       &::placeholder {
         color: #9aa8ba;
       }
-    }
-  }
-
-  &__emoji {
-    flex: 0 0 44px;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    min-width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 1px solid transparent;
-    box-sizing: border-box;
-    border-radius: 14px;
-    transition:
-      background 0.15s ease,
-      border-color 0.15s ease,
-      color 0.15s ease;
-    &:hover,
-    &:focus-visible,
-    &.chat-area__emoji_active {
-      background: #e5f1ff;
     }
   }
 
@@ -1357,7 +1384,10 @@ $picker-item-hover-bg: #edf4fb;
       transition:
         background 0.15s ease,
         color 0.15s ease;
-      &:hover,
+      @include control-hover {
+        background-color: var(--control-hover-surface);
+      }
+
       &:focus-visible {
         color: $picker-tab-hover-color;
         background: $picker-tab-hover-bg;
@@ -1409,7 +1439,11 @@ $picker-item-hover-bg: #edf4fb;
       min-height: 36px;
       border-radius: 8px;
       box-sizing: border-box;
-      &:hover,
+      @include transition-colors;
+      @include control-hover {
+        background-color: var(--control-hover-surface);
+      }
+
       &:focus-visible {
         background: $picker-item-hover-bg;
       }
@@ -1448,25 +1482,33 @@ $picker-item-hover-bg: #edf4fb;
   }
   &__sticker-message {
     display: block;
-    width: 160px;
-    height: 160px;
-    padding: 2px 4px;
+    width: 280px;
+    max-width: 100%;
+    aspect-ratio: 1;
+    padding: 3.5px 7px;
     box-sizing: border-box;
     line-height: 1;
   }
 
+  &__message_sticker-only &__message-text {
+    max-width: 100%;
+  }
+
   &__message_emoji-only {
     padding: 0;
-    background: transparent !important;
+    background: transparent;
     box-shadow: none;
-    border-radius: 0;
+  }
+
+  &__message-row &__message.chat-area__message_sticker-only {
+    min-width: 0;
+    max-width: 100%;
+    padding: 0;
   }
 
   &__message_sticker-only {
-    padding: 0;
-    background: transparent !important;
+    background: transparent;
     box-shadow: none !important;
-    border-radius: 0;
   }
 
   &__message_sticker-only &__message-meta {
@@ -1476,6 +1518,11 @@ $picker-item-hover-bg: #edf4fb;
     background: #000;
     border-radius: 5px;
     font-size: 9px;
+  }
+
+  &__message_sticker-only:not(&__message_outgoing) &__message-meta {
+    color: var(--incoming-sticker-time-color);
+    background: var(--incoming-sticker-time-background);
   }
 
   &__message_emoji-only &__message-text {
@@ -1490,6 +1537,16 @@ $picker-item-hover-bg: #edf4fb;
     background: #000;
     border-radius: 5px;
     font-size: 9px;
+  }
+
+  &__message_emoji-only:not(&__message_outgoing) &__message-meta,
+  &__message-row:not(&__message-row_outgoing) &__channel-compact-meta {
+    color: var(--incoming-sticker-time-color);
+    background: var(--incoming-sticker-time-background);
+  }
+
+  &__search input::-webkit-search-cancel-button {
+    display: none;
   }
 
   &__send {
@@ -1675,17 +1732,10 @@ $picker-item-hover-bg: #edf4fb;
     }
 
     &__composer_reply {
-      grid-template-columns: 36px minmax(0, 1fr) 44px 44px;
       padding: 10px 10px;
     }
 
     &__reply-jump {
-      width: 36px;
-      height: 36px;
-    }
-
-    &__attach {
-      flex-basis: 36px;
       width: 36px;
       height: 36px;
     }
@@ -1778,13 +1828,77 @@ $picker-item-hover-bg: #edf4fb;
 
 @keyframes message-reply-highlight {
   0%,
-  55% {
-    outline: 2px solid #4388d5;
-    outline-offset: 3px;
+  65% {
+    background-color: var(--reply-highlight);
   }
+}
 
-  100% {
-    outline: 2px solid transparent;
-    outline-offset: 3px;
+.chat-area__send,
+.chat-area__edit-save,
+.chat-area_placeholder button,
+.chat-area__history-status button {
+  @include transition-colors;
+
+  @include control-hover {
+    background-color: var(--control-hover-primary);
+  }
+}
+
+.chat-area__back,
+.chat-area__icon-button,
+.chat-area__load-more,
+.chat-area__search button,
+.chat-area__reply-jump,
+.chat-area__reply-cancel,
+.chat-area__edit-cancel,
+.chat-area__modal-actions button {
+  @include transition-colors;
+
+  @include control-hover {
+    background-color: var(--control-hover-surface);
+  }
+}
+
+.chat-area__identity,
+.chat-area__search button {
+  border-radius: $radius-md;
+}
+
+.chat-area__reply-jump,
+.chat-area__reply-cancel {
+  border-radius: $radius-full;
+}
+
+button.chat-area__message-author-avatar {
+  transition: box-shadow $transition-fast $transition-easing;
+
+  @include control-hover {
+    box-shadow: 0 0 0 2px var(--dark-focus-border, #78b8f1);
+  }
+}
+
+button.chat-area__reply-quote:not(:focus-visible) {
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  transition: outline-color $transition-fast $transition-easing;
+
+  @include control-hover {
+    outline-color: var(--dark-focus-border, #62a7d6);
+  }
+}
+
+.chat-area__modal-actions .chat-area__modal-danger {
+  @include control-hover {
+    background-color: color-mix(in srgb, var(--control-hover-danger) 20%, #b32037);
+  }
+}
+
+.chat-area__delete-everyone:not(:has(input:disabled)) {
+  border-radius: $radius-xs;
+  cursor: pointer;
+  @include transition-colors;
+
+  @include control-hover {
+    background-color: var(--control-hover-danger);
   }
 }

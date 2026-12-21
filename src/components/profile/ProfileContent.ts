@@ -8,6 +8,7 @@ import { ProfileMenu } from '@/components/profile/ProfileMenu';
 import { ProfileOverview } from './ProfileOverview';
 import { ProfileSecurity } from '@/components/profile/ProfileSecurity';
 import { ROUTES } from '@/constants/Routes';
+import { designAsset } from '@/helpers/PublicArt.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml';
 import { getProfileErrorMessage } from '@/pages/ProfilePage/profile.helpers';
 import type { FormFieldParams, FormRenderOptions, ProfileContentParams } from './profile.types';
@@ -154,6 +155,7 @@ function renderPasswordForm({
  */
 export function ProfileContent({
   profile,
+  overview,
   activeTab,
   formValues,
   fieldErrors,
@@ -193,11 +195,11 @@ export function ProfileContent({
         ${Button({ text: 'Повторить загрузку', mode: 'secondary', attrs: { 'data-profile-retry': '' } })}
       </div>
     `;
+  } else if (activeTab === 'overview' && (profile || overview)) {
+    content = ProfileOverview((profile ?? overview)!);
   } else if (!profile) {
     content =
       '<div class="profile-page__content profile-page__loading" role="status">Загрузка…</div>';
-  } else if (activeTab === 'overview') {
-    content = ProfileOverview(profile);
   } else if (activeTab === 'security') {
     content = `
       <div class="profile-page__content">
@@ -212,7 +214,7 @@ export function ProfileContent({
         <header class="profile-page__form-header">
           <a href="${backHref}" class="button button_ghost profile-page__back"
             aria-label="${isPublic ? 'Назад к публичному профилю' : 'Назад к аккаунту'}">
-            ${Image({ src: '/design-assets/63b18.svg', alt: '', className: 'profile-page__back-icon' })}
+            ${Image({ src: designAsset('63b18.svg'), alt: '', className: 'profile-page__back-icon' })}
           </a>
           <h2 class="profile-page__form-title">${title}</h2>
         </header>
@@ -238,7 +240,7 @@ export function ProfileContent({
         <header class="profile-page__header">
           <div class="profile-page__heading">
             <a href="${ROUTES.HOME}" class="button button_ghost profile-page__back profile-page__chat-back" aria-label="Назад к чатам">
-              ${Image({ src: '/design-assets/63b18.svg', alt: '', className: 'profile-page__back-icon' })}
+              ${Image({ src: designAsset('63b18.svg'), alt: '', className: 'profile-page__back-icon' })}
             </a>
             <h1 class="profile-page__title">Мой профиль</h1>
           </div>

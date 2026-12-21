@@ -1,5 +1,6 @@
 import './ProfileCard.scss';
 import { AvatarImage } from '@/components/core/AvatarImage';
+import { ProfileAvatar } from './ProfileAvatar';
 import type { ProfileCardParams } from './profile.types';
 import { escapeHtml } from '@/helpers/EscapeHtml';
 import { CameraIcon, UserIcon } from '@/components/core/Icons';
@@ -12,6 +13,7 @@ export function ProfileCard({
   subtitle,
   avatarUrl,
   initials,
+  viewAvatarOwnerId,
   canChangeAvatar = false,
   isAvatarUploading = false,
 }: ProfileCardParams): string {
@@ -35,7 +37,15 @@ export function ProfileCard({
       </button>
       <input class="profile-card__avatar-input" type="file" accept="image/png,image/jpeg,image/webp" data-profile-avatar-input aria-label="Выберите фотографию профиля">
     `
-    : `<div class="profile-card__avatar">${avatarContent}</div>`;
+    : viewAvatarOwnerId && avatarUrl
+      ? ProfileAvatar({
+          ownerId: viewAvatarOwnerId,
+          name,
+          url: avatarUrl,
+          initials: initials || Array.from(name.trim())[0] || '?',
+          className: 'profile-card__avatar',
+        })
+      : `<div class="profile-card__avatar">${avatarContent}</div>`;
 
   return `
     <div class="profile-card">

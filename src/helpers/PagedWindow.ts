@@ -1,5 +1,5 @@
 import { ApiError } from '@/api/ApiResponse.ts';
-import { Signal } from '@/reactive/Signal.ts';
+import { Signal, batchSignals } from '@/reactive/Signal.ts';
 
 export type PageDirection = 'previous' | 'next';
 type PageRequest = PageDirection | 'refresh';
@@ -214,7 +214,7 @@ export class PagedWindow<T extends { id: string }, Cursor> {
     for (const page of this.pages) {
       page.items = page.items.map(update).filter((item): item is T => item !== null);
     }
-    this.publishItems();
+    batchSignals(() => this.publishItems());
   }
 
   private async fetchWindow(
@@ -239,19 +239,29 @@ export class PagedWindow<T extends { id: string }, Cursor> {
   }
 
   private publishItems(): void {
-    this.items.value = [
+    const items = [
       ...new Map(this.pages.flatMap((page) => page.items).map((item) => [item.id, item])).values(),
     ];
+    const current = this.items.value;
+    if (items.length !== current.length || items.some((item, index) => item !== current[index])) {
+      this.items.value = items;
+    }
   }
 
   private publish(error: PageRequest | null): void {
-    this.publishItems();
-    this.state.value = {
-      previous:
-        this.pages[0]?.previous !== undefined ? this.pages[0].previous !== null : this.first > 0,
-      next: this.pages.length > 0 && this.pages[this.pages.length - 1].next !== null,
-      pending: null,
-      error,
-    };
+    batchSignals(() => {
+      this.publishItems();
+      const previous =
+        this.pages[0]?.previous !== undefined ? this.pages[0].previous !== null : this.first > 0;
+      const next = this.pages.length > 0 && this.pages[this.pages.length - 1].next !== null;
+      const state = this.state.value;
+      if (
+        state.previous !== previous ||
+        state.next !== next ||
+        state.pending !== null ||
+        state.error !== error
+      )
+        this.state.value = { previous, next, pending: null, error };
+    });
   }
 }
