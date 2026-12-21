@@ -125,7 +125,7 @@ export const ChatChannelIcon = `
 `;
 
 export const ChatMutedIcon = `
-  <svg class="icon icon_sm chat-item__mute-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" role="img" aria-label="Уведомления выключены">
+  <svg class="icon icon_sm icon_no-shrink icon_muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" role="img" aria-label="Уведомления выключены">
     <title>Уведомления выключены</title>
     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6" />
   </svg>

@@ -9,14 +9,15 @@ import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { formatSubscriberCount } from '@/helpers/chat.ts';
 import { formatViewsCount } from '@/helpers/chat.ts';
 import { renderPageControl } from '@/helpers/PagedScroll.ts';
-import type { DisplayChat, Message } from '@/api/chats/chats.types.ts';
 import {
+  ChatMutedIcon,
   EditGroupIcon,
   EyeOpenIcon,
   MessageReadIcon,
   MessageSentIcon,
   SearchIcon,
 } from '@/components/core/Icons.ts';
+import type { DisplayChat, Message } from '@/api/chats/chats.types.ts';
 import {
   MessageAttachments,
   attachmentMessageWidth,
@@ -429,8 +430,13 @@ export class ChatArea {
         : chat.isOnline
           ? 'в сети'
           : '';
+    const infoLabel = isChannel
+      ? 'Открыть информацию о канале'
+      : isGroup
+        ? 'Открыть информацию о группе'
+        : 'Открыть профиль собеседника';
     return `
-          ${Button({ text: '<span class="chat-area__back-icon" aria-hidden="true"></span>', mode: 'unstyled', className: 'chat-area__back', ariaLabel: 'Назад к чатам', attrs: { 'data-chat-back': '' } })}
+          ${Button({ text: '<span class="chat-area__back-icon" aria-hidden="true"></span>', mode: 'unstyled', className: 'chat-area__back', ariaLabel: 'Назад к чатам', title: 'Закрыть чат', attrs: { 'data-chat-back': '' } })}
           ${Button({
             text: `
             <span class="chat-area__avatar">
@@ -438,17 +444,16 @@ export class ChatArea {
               ${chat.isOnline ? '<span class="chat-area__online"></span>' : ''}
             </span>
             <span class="chat-area__identity-text">
-              <strong data-tooltip="${escapeHtml(chat.name)}">${escapeHtml(chat.name)}</strong>
+              <span class="chat-area__identity-title">
+                <strong data-tooltip="${escapeHtml(chat.name)}">${escapeHtml(chat.name)}</strong>
+                ${chat.isMuted ? ChatMutedIcon : ''}
+              </span>
               <small${isChannel ? ' class="chat-area__channel-members"' : ''}>${identityLabel}</small>
             </span>
 `,
             mode: 'unstyled',
             className: 'chat-area__identity',
-            ariaLabel: isChannel
-              ? 'Открыть информацию о канале'
-              : isGroup
-                ? 'Открыть информацию о группе'
-                : 'Открыть профиль собеседника',
+            ariaLabel: chat.isMuted ? `${infoLabel}. Уведомления выключены` : infoLabel,
             disabled: infoUnavailable,
             attrs: infoAction,
           })}
