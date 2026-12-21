@@ -67,6 +67,7 @@ export function Field({
         placeholder="${escapeHtml(placeholder)}"
         value="${escapeHtml(value)}"
         class="${inputClass} ${passwordModifier}"
+        aria-invalid="${hasError}"
       />
       ${passwordToggle}
     </div>

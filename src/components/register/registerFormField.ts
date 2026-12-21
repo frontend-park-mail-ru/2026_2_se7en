@@ -51,6 +51,7 @@ export function FormField({
       placeholder="${escapeHtml(placeholder)}"
       value="${escapeHtml(value)}"
       class="${inputClass} ${passwordModifier} ${className}"
+      aria-invalid="${hasError}"
     />
   `;
 

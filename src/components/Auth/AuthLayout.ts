@@ -1,4 +1,5 @@
 import './AuthLayout.scss';
+import { renderAuthThemeButton } from './AuthTheme.ts';
 import { APP_LOGO_URL } from '@/helpers/PublicArt.ts';
 
 export interface AuthLayoutParams {
@@ -29,6 +30,7 @@ export function AuthLayout({ title, subtitle, topBar = '', children }: AuthLayou
     </div>
 
     <div class="auth__main">
+      ${renderAuthThemeButton()}
       ${topBar}
 
       <div class="auth__content">
