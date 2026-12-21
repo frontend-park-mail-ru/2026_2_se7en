@@ -219,8 +219,7 @@ export class ChatArea {
     const canDelete = message.canDelete ?? message.isOutgoing;
     const canCopy = message.canCopy ?? true;
     const hasGroupAuthor = isGroup && !message.isOutgoing;
-    const author =
-      message.author ?? (hasGroupAuthor ? { name: 'Участник', initials: '?' } : undefined);
+    const author = message.author;
     const authorId = hasGroupAuthor ? author?.id : undefined;
     const canReply = !message.isDeleted && !message.isChannel;
     const hasMessageActions = canEdit || canDelete || canCopy || canReply;
@@ -327,7 +326,7 @@ export class ChatArea {
             : ''
         }
         ${message.isChannel ? `<div class="chat-area__channel-thread${channelCommentsHtml ? ' chat-area__channel-thread_has-comments' : ''}${compactChannelMessage ? ' chat-area__channel-thread_compact' : ''}${compactChannelMessage && channelCommentsHtml ? ' chat-area__channel-thread_compact-comments' : ''}">` : ''}
-        <div class="chat-area__message${attachments.length ? ' chat-area__message_attachments' : ''}${message.isOutgoing ? ' chat-area__message_outgoing' : ''}${author?.name ? ' chat-area__message_group' : ''}${message.replyTo ? ' chat-area__message_reply' : ''}${emojiOnly ? ' chat-area__message_emoji-only' : ''}${message.stickerId ? ' chat-area__message_sticker-only' : ''}${compactChannelMessage && channelCommentsHtml ? ' chat-area__message_channel-compact' : ''}"${attachments.length ? ` style="--attachment-width:${attachmentMessageWidth(attachments)}px"` : ''}>
+        <div class="chat-area__message${attachments.length ? ' chat-area__message_attachments' : ''}${message.isOutgoing ? ' chat-area__message_outgoing' : ''}${hasGroupAuthor || author?.name ? ' chat-area__message_group' : ''}${message.replyTo ? ' chat-area__message_reply' : ''}${emojiOnly ? ' chat-area__message_emoji-only' : ''}${message.stickerId ? ' chat-area__message_sticker-only' : ''}${compactChannelMessage && channelCommentsHtml ? ' chat-area__message_channel-compact' : ''}"${attachments.length ? ` style="--attachment-width:${attachmentMessageWidth(attachments)}px"` : ''}>
           ${
             author?.name
               ? authorId
@@ -341,7 +340,9 @@ export class ChatArea {
                     },
                   })
                 : `<span class="chat-area__message-author" data-tooltip="${escapeHtml(author.name)}">${escapeHtml(author.name)}</span>`
-              : ''
+              : hasGroupAuthor
+                ? '<span class="chat-area__message-author" aria-hidden="true">&nbsp;</span>'
+                : ''
           }
           ${replyHtml}
           ${attachments.length ? MessageAttachments(attachments) : ''}

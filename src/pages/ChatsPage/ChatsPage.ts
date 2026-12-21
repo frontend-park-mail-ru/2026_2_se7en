@@ -378,7 +378,7 @@ export class ChatsPage extends Page {
         chat?.type === 'group' && !isOutgoing
           ? {
               id: author ? message.user_id : undefined,
-              name: senderName || 'Участник',
+              name: senderName || (this.model.membersLoading.value ? '' : 'Участник'),
               avatarUrl: author?.avatarUrl ?? message.author?.icon_url ?? undefined,
               initials: senderName ? getChatInitials(senderName) : '?',
             }
