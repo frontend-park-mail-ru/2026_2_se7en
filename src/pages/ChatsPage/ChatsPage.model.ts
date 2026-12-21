@@ -602,7 +602,7 @@ export class ChatsPageModel {
         this.messagesLoading.value = false;
       });
       await loading;
-      return current();
+      return current() && (!messageId || this.loadUntilMessage(messageId, current));
     }
     const detail = chatDetail;
     if (!detail || detail.data.chat.id !== id || !isGroupMemberRole(detail.data.role))
@@ -638,24 +638,26 @@ export class ChatsPageModel {
     });
     await loads;
     if (!current()) return false;
-    if (messageId && !returning && version === this.selectionVersion) {
-      while (
-        !this.messages.value.some((message) => message.id === messageId) &&
-        this.messagePagination.state.value.next &&
-        !this.messagesError.value
-      ) {
-        const oldestId = this.messages.value[0]?.id;
-        await this.loadMoreMessages('next');
-        if (version !== this.selectionVersion || this.messages.value[0]?.id === oldestId) {
-          break;
-        }
-      }
-    }
-    return (
-      version === this.selectionVersion &&
-      (!messageId || this.messages.value.some((message) => message.id === messageId))
-    );
+    if (!messageId) return true;
+    if (returning) return this.messages.value.some((message) => message.id === messageId);
+    return this.loadUntilMessage(messageId, current);
   }
+
+  private async loadUntilMessage(messageId: string, current: () => boolean): Promise<boolean> {
+    const hasMessage = () => this.messages.value.some((message) => message.id === messageId);
+    while (
+      current() &&
+      !hasMessage() &&
+      this.messagePagination.state.value.next &&
+      !this.messagesError.value
+    ) {
+      const oldestId = this.messages.value[0]?.id;
+      await this.loadMoreMessages('next');
+      if (this.messages.value[0]?.id === oldestId) break;
+    }
+    return current() && hasMessage();
+  }
+
   private consumeFirstPage(cursor: MessageCursor | null) {
     const first = this.firstPage;
     this.firstPage = undefined;

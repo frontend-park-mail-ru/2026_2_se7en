@@ -188,6 +188,7 @@ export class ChatsPage extends Page {
   private searchTimer?: number;
   private chatNavigationVersion = 0;
   private openingMessage = false;
+  private openingSearchMessage = false;
   private replyHighlightTimer?: number;
   private highlightedMessage: HTMLElement | null = null;
   private messageSearchTimer?: number;
@@ -471,6 +472,7 @@ export class ChatsPage extends Page {
       {
         messages,
         firstUnreadId: this.model.firstUnreadId.value,
+        openingSearchMessage: this.openingSearchMessage,
         searchQuery: this.messageSearch?.query,
         searchMessageId: this.messageSearch?.currentId,
         messagesLoading: searchingMessages
@@ -1639,7 +1641,7 @@ export class ChatsPage extends Page {
         if (!this.openingMessage) this.model.markVisibleMessageRead(id);
       },
       () => this.model.loadLatestMessages(),
-      (ids) => this.model.markChannelMessagesViewed(ids),
+      this.openingSearchMessage ? undefined : (ids) => this.model.markChannelMessagesViewed(ids),
     );
 
     const history = this.container.querySelector<HTMLElement>('[data-message-history]');
@@ -1775,6 +1777,8 @@ export class ChatsPage extends Page {
     if (!match) return;
 
     const version = ++this.chatNavigationVersion;
+    this.openingMessage = false;
+    this.openingSearchMessage = false;
     this.view = 'chat';
     this.messageActions.reset();
     void this.model.selectChat(match[1], undefined, 'link').then((found) => {
@@ -1849,13 +1853,17 @@ export class ChatsPage extends Page {
   private openChat(chatId: string, messageId?: string, channelResult = false): void {
     this.closePublicProfile();
     const active = this.model.activeChat.value;
-    if (
-      !messageId &&
-      this.view === 'chat' &&
-      active?.id === chatId &&
-      active.isSubscribed !== false
-    )
-      return;
+    if (this.view === 'chat' && active?.id === chatId && active.isSubscribed !== false) {
+      if (!messageId) return;
+      const message = this.container?.querySelector<HTMLElement>(
+        `[data-message-history] [data-message-id="${CSS.escape(messageId)}"]`,
+      );
+      if (message && !this.openingMessage) {
+        message.focus({ preventScroll: true });
+        this.scrollToReply(message);
+        return;
+      }
+    }
     closeAttachmentViewer();
     this.saveChatPosition();
     if (ROUTES.CHANNEL_PATTERN.test(window.location.pathname)) router.replaceState(ROUTES.HOME);
@@ -1865,6 +1873,7 @@ export class ChatsPage extends Page {
     this.returningPosition = pending;
     const targetId = messageId ?? (position && !position.pinned ? position.messageId : undefined);
     this.openingMessage = Boolean(targetId);
+    this.openingSearchMessage = Boolean(messageId);
     window.clearTimeout(this.messageSearchTimer);
     this.messageSearch = null;
     this.view = 'chat';
@@ -1902,6 +1911,10 @@ export class ChatsPage extends Page {
           if (!this.container || version !== this.chatNavigationVersion) return;
         }
         this.openingMessage = false;
+        if (this.openingSearchMessage) {
+          this.openingSearchMessage = false;
+          this.update();
+        }
         const history = this.container.querySelector<HTMLElement>('[data-message-history]');
         this.restoreChatPosition(history);
         if (this.returningPosition === pending) this.returningPosition = undefined;
@@ -1916,8 +1929,7 @@ export class ChatsPage extends Page {
         );
         if (found && message) {
           message.focus({ preventScroll: true });
-          message.scrollIntoView({ block: 'center' });
-          this.highlightMessage(message);
+          this.scrollToReply(message, true);
         } else if (this.view === 'chat') {
           eventBus.emit('snackbar:show', { text: 'Не удалось открыть сообщение', type: 'error' });
         }
@@ -1953,7 +1965,7 @@ export class ChatsPage extends Page {
     eventBus.emit('snackbar:show', { text: 'Не удалось открыть сообщение', type: 'error' });
   }
 
-  private scrollToReply(message: HTMLElement): void {
+  private scrollToReply(message: HTMLElement, instant = false): void {
     const history = message.closest<HTMLElement>('[data-message-history]');
     if (!history) return;
     const rect = message.getBoundingClientRect();
@@ -1962,7 +1974,10 @@ export class ChatsPage extends Page {
       history.scrollTop + rect.top - viewport.top - (history.clientHeight - rect.height) / 2;
     const destination = Math.max(0, Math.min(top, history.scrollHeight - history.clientHeight));
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    history.scrollTo({ top: destination, behavior: reduceMotion ? 'instant' : 'smooth' });
+    history.scrollTo({
+      top: destination,
+      behavior: instant || reduceMotion ? 'instant' : 'smooth',
+    });
     this.highlightMessage(message);
   }
 
@@ -2939,6 +2954,7 @@ export class ChatsPage extends Page {
     const id = this.model.activeChat.value?.id;
     this.chatNavigationVersion += 1;
     this.openingMessage = false;
+    this.openingSearchMessage = false;
     this.returningPosition = undefined;
     if (!this.model.closeChat()) return false;
     this.resetPublicProfile();

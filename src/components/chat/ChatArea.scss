@@ -309,6 +309,13 @@ $picker-item-hover-bg: #edf4fb;
     }
   }
 
+  &__history-wrap[data-opening-search-message] {
+    .chat-area__history,
+    .chat-area__jump-latest {
+      visibility: hidden;
+    }
+  }
+
   &__unread {
     align-self: center;
     padding: 5px 12px;

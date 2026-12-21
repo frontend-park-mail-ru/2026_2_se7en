@@ -37,6 +37,7 @@ export interface ChatAreaOptions {
   moreSearchResults?: boolean;
   messages?: Message[];
   messagesLoading?: boolean;
+  openingSearchMessage?: boolean;
   messagesError?: string;
   sendError?: string;
   sending?: boolean;

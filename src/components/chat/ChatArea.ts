@@ -605,7 +605,8 @@ export class ChatArea {
           ${options.searchQuery !== undefined ? this.renderSearch(options.searchQuery, currentIndex, messages.length) : this.renderHeader(chat, options)}
         </header>
 
-        <div class="chat-area__history-wrap">
+        <div class="chat-area__history-wrap"${options.openingSearchMessage ? ' data-opening-search-message' : ''}>
+          ${options.openingSearchMessage ? '<p class="chat-area__empty-conversation" role="status">Загружаем сообщение…</p>' : ''}
           <div class="chat-area__history" aria-busy="${Boolean(options.messagesLoading || pagination?.pending)}" data-message-history data-scroll-key="${escapeHtml(chat.id ?? '')}" data-first-unread-id="${escapeHtml(options.firstUnreadId ?? '')}" data-has-newer="${Boolean(pagination?.previous)}" data-has-older="${Boolean(pagination?.next)}" data-page-error="${pagination?.error ?? ''}" tabindex="0" role="region" aria-label="История сообщений">
           ${
             options.messagesLoading && !hasMessages
