@@ -45,6 +45,10 @@
     flex-shrink: 0;
   }
 
+  &_muted {
+    color: #6c7b91;
+  }
+
   &_danger {
     color: $red-500;
   }

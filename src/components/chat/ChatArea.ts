@@ -9,14 +9,15 @@ import { designAsset } from '@/helpers/PublicArt.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { formatSubscriberCount } from '@/helpers/chat.ts';
 import { formatViewsCount } from '@/helpers/chat.ts';
-import type { DisplayChat, Message } from '@/api/chats/chats.types.ts';
 import {
+  ChatMutedIcon,
   EditGroupIcon,
   EyeOpenIcon,
   MessageReadIcon,
   MessageSentIcon,
   SearchIcon,
 } from '@/components/core/Icons.ts';
+import type { DisplayChat, Message } from '@/api/chats/chats.types.ts';
 import {
   MessageAttachments,
   attachmentMessageWidth,
@@ -218,8 +219,7 @@ export class ChatArea {
     const canDelete = message.canDelete ?? message.isOutgoing;
     const canCopy = message.canCopy ?? true;
     const hasGroupAuthor = isGroup && !message.isOutgoing;
-    const author =
-      message.author ?? (hasGroupAuthor ? { name: 'Участник', initials: '?' } : undefined);
+    const author = message.author;
     const authorId = hasGroupAuthor ? author?.id : undefined;
     const canReply = !message.isDeleted && !message.isChannel;
     const hasMessageActions = canEdit || canDelete || canCopy || canReply;
@@ -326,7 +326,7 @@ export class ChatArea {
             : ''
         }
         ${message.isChannel ? `<div class="chat-area__channel-thread${channelCommentsHtml ? ' chat-area__channel-thread_has-comments' : ''}${compactChannelMessage ? ' chat-area__channel-thread_compact' : ''}${compactChannelMessage && channelCommentsHtml ? ' chat-area__channel-thread_compact-comments' : ''}">` : ''}
-        <div class="chat-area__message${attachments.length ? ' chat-area__message_attachments' : ''}${message.isOutgoing ? ' chat-area__message_outgoing' : ''}${author?.name ? ' chat-area__message_group' : ''}${message.replyTo ? ' chat-area__message_reply' : ''}${emojiOnly ? ' chat-area__message_emoji-only' : ''}${message.stickerId ? ' chat-area__message_sticker-only' : ''}${compactChannelMessage && channelCommentsHtml ? ' chat-area__message_channel-compact' : ''}"${attachments.length ? ` style="--attachment-width:${attachmentMessageWidth(attachments)}px"` : ''}>
+        <div class="chat-area__message${attachments.length ? ' chat-area__message_attachments' : ''}${message.isOutgoing ? ' chat-area__message_outgoing' : ''}${hasGroupAuthor || author?.name ? ' chat-area__message_group' : ''}${message.replyTo ? ' chat-area__message_reply' : ''}${emojiOnly ? ' chat-area__message_emoji-only' : ''}${message.stickerId ? ' chat-area__message_sticker-only' : ''}${compactChannelMessage && channelCommentsHtml ? ' chat-area__message_channel-compact' : ''}"${attachments.length ? ` style="--attachment-width:${attachmentMessageWidth(attachments)}px"` : ''}>
           ${
             author?.name
               ? authorId
@@ -340,7 +340,9 @@ export class ChatArea {
                     },
                   })
                 : `<span class="chat-area__message-author" data-tooltip="${escapeHtml(author.name)}">${escapeHtml(author.name)}</span>`
-              : ''
+              : hasGroupAuthor
+                ? '<span class="chat-area__message-author" aria-hidden="true">&nbsp;</span>'
+                : ''
           }
           ${replyHtml}
           ${attachments.length ? MessageAttachments(attachments) : ''}
@@ -457,8 +459,13 @@ export class ChatArea {
     const presenceAttrs = isChannel
       ? 'class="chat-area__channel-members"'
       : `role="status" data-chat-presence="${escapeHtml(identityLabel)}"${!isGroup && !chat.isOnline ? ' data-chat-offline' : ''}${options.typingLabel ? ' data-chat-typing' : ''}`;
+    const infoLabel = isChannel
+      ? 'Открыть информацию о канале'
+      : isGroup
+        ? 'Открыть информацию о группе'
+        : 'Открыть профиль собеседника';
     return `
-          ${Button({ text: '<span class="chat-area__back-icon" aria-hidden="true"></span>', mode: 'unstyled', className: 'chat-area__back', ariaLabel: 'Назад к чатам', attrs: { 'data-chat-back': '' } })}
+          ${Button({ text: '<span class="chat-area__back-icon" aria-hidden="true"></span>', mode: 'unstyled', className: 'chat-area__back', ariaLabel: 'Назад к чатам', title: 'Закрыть чат', attrs: { 'data-chat-back': '' } })}
           ${Button({
             text: `
             <span class="chat-area__avatar">
@@ -466,17 +473,16 @@ export class ChatArea {
               ${chat.isOnline ? '<span class="chat-area__online"></span>' : ''}
             </span>
             <span class="chat-area__identity-text">
-              <strong data-tooltip="${escapeHtml(chat.name)}">${escapeHtml(chat.name)}</strong>
+              <span class="chat-area__identity-title">
+                <strong data-tooltip="${escapeHtml(chat.name)}">${escapeHtml(chat.name)}</strong>
+                ${chat.isMuted ? ChatMutedIcon : ''}
+              </span>
               <small ${presenceAttrs}>${escapeHtml((!isChannel && options.typingLabel) || identityLabel)}</small>
             </span>
 `,
             mode: 'unstyled',
             className: 'chat-area__identity',
-            ariaLabel: isChannel
-              ? 'Открыть информацию о канале'
-              : isGroup
-                ? 'Открыть информацию о группе'
-                : 'Открыть профиль собеседника',
+            ariaLabel: chat.isMuted ? `${infoLabel}. Уведомления выключены` : infoLabel,
             disabled: infoUnavailable,
             attrs: infoAction,
           })}
@@ -600,7 +606,8 @@ export class ChatArea {
           ${options.searchQuery !== undefined ? this.renderSearch(options.searchQuery, currentIndex, messages.length) : this.renderHeader(chat, options)}
         </header>
 
-        <div class="chat-area__history-wrap">
+        <div class="chat-area__history-wrap"${options.openingSearchMessage ? ' data-opening-search-message' : ''}>
+          ${options.openingSearchMessage ? '<p class="chat-area__empty-conversation" role="status">Загружаем сообщение…</p>' : ''}
           <div class="chat-area__history" aria-busy="${Boolean(options.messagesLoading || pagination?.pending)}" data-message-history data-scroll-key="${escapeHtml(chat.id ?? '')}" data-first-unread-id="${escapeHtml(options.firstUnreadId ?? '')}" data-has-newer="${Boolean(pagination?.previous)}" data-has-older="${Boolean(pagination?.next)}" data-page-error="${pagination?.error ?? ''}" tabindex="0" role="region" aria-label="История сообщений">
           ${
             options.messagesLoading && !hasMessages

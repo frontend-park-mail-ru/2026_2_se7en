@@ -1,4 +1,5 @@
 import { AuthLayout } from '@/components/Auth/AuthLayout.ts';
+import { bindAuthThemeButton } from '@/components/Auth/AuthTheme.ts';
 import { ChatsPage } from '@/pages/ChatsPage/ChatsPage.ts';
 import type { LoginFieldConfig } from '@/api/auth/auth.types.ts';
 import { LoginPageModel } from './LoginPage.model.ts';
@@ -95,6 +96,8 @@ export class LoginPage extends Page {
         wrapper.querySelector(name)?.classList.toggle(`field__${name}_error`, hasError);
       });
 
+      wrapper.querySelector('input')?.setAttribute('aria-invalid', String(hasError));
+
       if (errorSlot) {
         errorSlot.innerHTML = renderFieldError(errorMessage, 'field__error');
       }
@@ -124,6 +127,7 @@ export class LoginPage extends Page {
   }
 
   bindEvents(): void {
+    bindAuthThemeButton(this.container);
     const form = document.getElementById(LOGIN_FORM_ID);
 
     form?.addEventListener('submit', (event: SubmitEvent) => {
