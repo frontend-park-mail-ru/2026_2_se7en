@@ -1,4 +1,5 @@
 import './RegisterPage.scss';
+import { bindAuthThemeButton, renderAuthThemeButton } from '@/components/Auth/AuthTheme.ts';
 import { ChatsPage } from '@/pages/ChatsPage/ChatsPage.js';
 import { Page } from '@/pages/Page.js';
 import { ROUTES } from '@/constants/Routes.js';
@@ -59,6 +60,7 @@ export class RegisterPage extends Page {
       <div class="register-page">
         ${renderRegisterHeader()}
         <div class="register-page__main">
+          ${renderAuthThemeButton()}
           <div class="register-page__content">
             <div class="register-page__form-box">
               <div data-general-error-slot>
@@ -115,6 +117,7 @@ export class RegisterPage extends Page {
       wrapper.querySelector(tag)?.classList.toggle(`register-field__${tag}_error`, hasError);
     });
 
+    wrapper.querySelector('input')?.setAttribute('aria-invalid', String(hasError));
     wrapper.querySelector('[data-field-description]')?.classList.toggle('is-hidden', hasError);
 
     const errorSlot = wrapper.querySelector('[data-field-error]');
@@ -153,6 +156,7 @@ export class RegisterPage extends Page {
   }
 
   bindEvents(): void {
+    bindAuthThemeButton(this.container);
     this.container
       ?.querySelector('#register-verification-form')
       ?.addEventListener('submit', (event) => {

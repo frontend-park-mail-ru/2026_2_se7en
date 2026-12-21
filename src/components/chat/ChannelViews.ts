@@ -1,8 +1,7 @@
 import './ChannelViews.scss';
 import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
-import { ChannelFormView } from '@/components/chat/chat.types.ts';
-import { ChannelSubscriber } from '@/api/channels/channels.types.ts';
+import type { ChannelFormView, GroupMemberView } from '@/components/chat/chat.types.ts';
 import type { DisplayChat } from '@/api/chats/chats.types.ts';
 import { Input } from '@/components/core/Input.ts';
 import { chatMuteRow } from '@/components/chat/ChatMuteRow.ts';
@@ -10,7 +9,7 @@ import { designAsset } from '@/helpers/PublicArt.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { formatSubscriberCount } from '@/helpers/chat.ts';
 import { getChatInitials } from '@/helpers/chat.ts';
-import { renderMemberRemoveConfirm } from '@/components/chat/GroupViews.ts';
+import { renderMemberIdentity, renderMemberRemoveConfirm } from '@/components/chat/GroupViews.ts';
 
 /** Подпись типа канала: заголовок + пояснение. */
 function channelTypeLabel(isPublic?: boolean): { title: string; hint: string } {
@@ -107,7 +106,7 @@ function channelCommentsField(enabled = true): string {
 }
 
 interface ChannelSubscribersView {
-  subscribers: ChannelSubscriber[];
+  subscribers: GroupMemberView[];
   searchQuery: string;
   currentUserId: string;
   openMemberMenuId: string | null;
@@ -127,19 +126,18 @@ function subscribersBlock(
 ): string {
   const query = searchQuery.trim().toLocaleLowerCase('ru-RU');
   const memberToRemove = subscribers.find(
-    (subscriber) => subscriber.user_id === removeMemberId && subscriber.user_id !== currentUserId,
+    (subscriber) => subscriber.id === removeMemberId && subscriber.id !== currentUserId,
   );
   const rows = subscribers
-    .map(
-      (subscriber) => `
-      <div class="channel-view__subscriber" data-subscriber-name="${escapeHtml(subscriber.name.toLocaleLowerCase('ru-RU'))}" ${query && !subscriber.name.toLocaleLowerCase('ru-RU').includes(query) ? 'hidden' : ''}>
-        <span class="channel-view__subscriber-avatar">${AvatarImage(subscriber.avatarUrl, subscriber.initials, 'channel-view__subscriber-photo')}${subscriber.status === 'в сети' ? '<span class="channel-view__subscriber-online"></span>' : ''}</span>
-        <span class="channel-view__subscriber-text">
-          <strong>${escapeHtml(subscriber.name)}</strong>
-          <small>${escapeHtml(subscriber.status)}</small>
-        </span>
+    .map((subscriber) => {
+      const searchText = `${subscriber.name} @${subscriber.nickname ?? ''}`.toLocaleLowerCase(
+        'ru-RU',
+      );
+      return `
+      <div class="channel-view__subscriber" data-subscriber-name="${escapeHtml(searchText)}" ${query && !searchText.includes(query) ? 'hidden' : ''}>
+        ${renderMemberIdentity(subscriber)}
         ${
-          subscriber.user_id !== currentUserId
+          subscriber.id !== currentUserId
             ? `
           <span class="group-view__member-actions">
             ${Button({
@@ -148,16 +146,16 @@ function subscribersBlock(
               className: 'group-view__member-menu',
               ariaLabel: `Действия с подписчиком ${subscriber.name}`,
               attrs: {
-                'data-member-menu-toggle': subscriber.user_id,
+                'data-member-menu-toggle': subscriber.id,
                 'aria-haspopup': 'menu',
-                'aria-expanded': String(openMemberMenuId === subscriber.user_id),
+                'aria-expanded': String(openMemberMenuId === subscriber.id),
               },
             })}
             ${
-              openMemberMenuId === subscriber.user_id
+              openMemberMenuId === subscriber.id
                 ? `
               <span class="group-view__member-popover" role="menu">
-                ${Button({ text: 'Удалить из канала', mode: 'unstyled', className: 'group-view__member-remove-action', attrs: { role: 'menuitem', 'data-member-remove': subscriber.user_id } })}
+                ${Button({ text: 'Удалить из канала', mode: 'unstyled', className: 'group-view__member-remove-action', attrs: { role: 'menuitem', 'data-member-remove': subscriber.id } })}
               </span>
             `
                 : ''
@@ -167,8 +165,8 @@ function subscribersBlock(
             : ''
         }
       </div>
-    `,
-    )
+    `;
+    })
     .join('');
 
   return `
@@ -184,7 +182,7 @@ function subscribersBlock(
         ${rows || '<p class="channel-view__subscribers-empty">Подписчики не найдены</p>'}
       </div>
       ${renderMemberRemoveConfirm(
-        memberToRemove && { id: memberToRemove.user_id, name: memberToRemove.name },
+        memberToRemove && { id: memberToRemove.id, name: memberToRemove.name },
         'channel',
       )}
     </div>

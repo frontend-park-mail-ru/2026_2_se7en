@@ -57,7 +57,7 @@ import type {
   ReturningChatPosition,
 } from './ChatsPage.types.ts';
 import { CHAT_HISTORY_LIMIT, GALLERY_LOADER_DELAY_MS } from './chats.constants.ts';
-import type { ChannelDetailResponse, ChannelSubscriber } from '@/api/channels/channels.types.ts';
+import type { ChannelDetailResponse } from '@/api/channels/channels.types.ts';
 import type {
   ChannelFormView,
   ContactPreview,
@@ -122,7 +122,7 @@ function toGroupMemberView(member: ChatMember): GroupMemberView {
     name,
     nickname: member.profile.nickname,
     initials,
-    status: member.is_online ? 'в сети' : member.profile.nickname,
+    status: member.is_online ? 'в сети' : 'не в сети',
     avatarUrl: member.profile.icon_url ?? undefined,
     role: member.role,
   };
@@ -188,6 +188,7 @@ export class ChatsPage extends Page {
   private searchTimer?: number;
   private chatNavigationVersion = 0;
   private openingMessage = false;
+  private openingSearchMessage = false;
   private replyHighlightTimer?: number;
   private highlightedMessage: HTMLElement | null = null;
   private messageSearchTimer?: number;
@@ -234,7 +235,7 @@ export class ChatsPage extends Page {
   private channelAvatarFile: File | null = null;
   /** Модалка кадрирования аватара: цель — в какую форму попал файл. */
   private avatarCrop: AvatarCropState | null = null;
-  private channelSubscribers: ChannelSubscriber[] = [];
+  private channelSubscribers: ChatMember[] = [];
   private channelSubscriberQuery = '';
   private channelCommentsPostId: string | null = null;
   private channelComments: ChatMessage[] = [];
@@ -377,7 +378,7 @@ export class ChatsPage extends Page {
         chat?.type === 'group' && !isOutgoing
           ? {
               id: author ? message.user_id : undefined,
-              name: senderName || 'Участник',
+              name: senderName || (this.model.membersLoading.value ? '' : 'Участник'),
               avatarUrl: author?.avatarUrl ?? message.author?.icon_url ?? undefined,
               initials: senderName ? getChatInitials(senderName) : '?',
             }
@@ -471,6 +472,7 @@ export class ChatsPage extends Page {
       {
         messages,
         firstUnreadId: this.model.firstUnreadId.value,
+        openingSearchMessage: this.openingSearchMessage,
         searchQuery: this.messageSearch?.query,
         searchMessageId: this.messageSearch?.currentId,
         messagesLoading: searchingMessages
@@ -620,7 +622,7 @@ export class ChatsPage extends Page {
     if (chat && (detailView === 'channel-info' || detailView === 'channel-edit')) {
       const channelRole = role === 'creator' ? 'creator' : role ? 'subscriber' : 'guest';
       const subscriberOptions = {
-        subscribers: this.channelSubscribers,
+        subscribers: this.channelSubscribers.map(toGroupMemberView),
         searchQuery: this.channelSubscriberQuery,
         currentUserId,
         openMemberMenuId: this.openMemberMenuId,
@@ -963,7 +965,12 @@ export class ChatsPage extends Page {
     const active = this.model.activeChat.value;
     const dialog = contact ? null : active;
     const member = this.model.members.value.find((candidate) => candidate.user_id === userId);
-    let profile: Omit<PublicProfileData, 'id'> | undefined = contact ?? member?.profile;
+    const subscriber =
+      active?.type === 'channel' && (this.view === 'channel-info' || this.view === 'channel-edit')
+        ? this.channelSubscribers.find((candidate) => candidate.user_id === userId)
+        : undefined;
+    let profile: Omit<PublicProfileData, 'id'> | undefined =
+      contact ?? member?.profile ?? subscriber?.profile;
     const postId = this.channelCommentsPostId;
     if (!profile && !(commentId && postId)) return;
     const origin: PublicProfileOrigin = {
@@ -986,7 +993,7 @@ export class ChatsPage extends Page {
       profile = result.data;
     }
 
-    if (!contact && !this.contactsLoaded) {
+    if (userId !== user.getId() && !contact && !this.contactsLoaded) {
       await this.loadContacts();
       if (!this.container || !this.ownsPublicProfile(origin)) return;
       if (!this.contactsLoaded) {
@@ -1634,7 +1641,7 @@ export class ChatsPage extends Page {
         if (!this.openingMessage) this.model.markVisibleMessageRead(id);
       },
       () => this.model.loadLatestMessages(),
-      (ids) => this.model.markChannelMessagesViewed(ids),
+      this.openingSearchMessage ? undefined : (ids) => this.model.markChannelMessagesViewed(ids),
     );
 
     const history = this.container.querySelector<HTMLElement>('[data-message-history]');
@@ -1770,6 +1777,8 @@ export class ChatsPage extends Page {
     if (!match) return;
 
     const version = ++this.chatNavigationVersion;
+    this.openingMessage = false;
+    this.openingSearchMessage = false;
     this.view = 'chat';
     this.messageActions.reset();
     void this.model.selectChat(match[1], undefined, 'link').then((found) => {
@@ -1844,13 +1853,17 @@ export class ChatsPage extends Page {
   private openChat(chatId: string, messageId?: string, channelResult = false): void {
     this.closePublicProfile();
     const active = this.model.activeChat.value;
-    if (
-      !messageId &&
-      this.view === 'chat' &&
-      active?.id === chatId &&
-      active.isSubscribed !== false
-    )
-      return;
+    if (this.view === 'chat' && active?.id === chatId && active.isSubscribed !== false) {
+      if (!messageId) return;
+      const message = this.container?.querySelector<HTMLElement>(
+        `[data-message-history] [data-message-id="${CSS.escape(messageId)}"]`,
+      );
+      if (message && !this.openingMessage) {
+        message.focus({ preventScroll: true });
+        this.scrollToReply(message);
+        return;
+      }
+    }
     closeAttachmentViewer();
     this.saveChatPosition();
     if (ROUTES.CHANNEL_PATTERN.test(window.location.pathname)) router.replaceState(ROUTES.HOME);
@@ -1860,6 +1873,7 @@ export class ChatsPage extends Page {
     this.returningPosition = pending;
     const targetId = messageId ?? (position && !position.pinned ? position.messageId : undefined);
     this.openingMessage = Boolean(targetId);
+    this.openingSearchMessage = Boolean(messageId);
     window.clearTimeout(this.messageSearchTimer);
     this.messageSearch = null;
     this.view = 'chat';
@@ -1897,6 +1911,10 @@ export class ChatsPage extends Page {
           if (!this.container || version !== this.chatNavigationVersion) return;
         }
         this.openingMessage = false;
+        if (this.openingSearchMessage) {
+          this.openingSearchMessage = false;
+          this.update();
+        }
         const history = this.container.querySelector<HTMLElement>('[data-message-history]');
         this.restoreChatPosition(history);
         if (this.returningPosition === pending) this.returningPosition = undefined;
@@ -1911,8 +1929,7 @@ export class ChatsPage extends Page {
         );
         if (found && message) {
           message.focus({ preventScroll: true });
-          message.scrollIntoView({ block: 'center' });
-          this.highlightMessage(message);
+          this.scrollToReply(message, true);
         } else if (this.view === 'chat') {
           eventBus.emit('snackbar:show', { text: 'Не удалось открыть сообщение', type: 'error' });
         }
@@ -1948,7 +1965,7 @@ export class ChatsPage extends Page {
     eventBus.emit('snackbar:show', { text: 'Не удалось открыть сообщение', type: 'error' });
   }
 
-  private scrollToReply(message: HTMLElement): void {
+  private scrollToReply(message: HTMLElement, instant = false): void {
     const history = message.closest<HTMLElement>('[data-message-history]');
     if (!history) return;
     const rect = message.getBoundingClientRect();
@@ -1957,7 +1974,10 @@ export class ChatsPage extends Page {
       history.scrollTop + rect.top - viewport.top - (history.clientHeight - rect.height) / 2;
     const destination = Math.max(0, Math.min(top, history.scrollHeight - history.clientHeight));
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    history.scrollTo({ top: destination, behavior: reduceMotion ? 'instant' : 'smooth' });
+    history.scrollTo({
+      top: destination,
+      behavior: instant || reduceMotion ? 'instant' : 'smooth',
+    });
     this.highlightMessage(message);
   }
 
@@ -2934,6 +2954,7 @@ export class ChatsPage extends Page {
     const id = this.model.activeChat.value?.id;
     this.chatNavigationVersion += 1;
     this.openingMessage = false;
+    this.openingSearchMessage = false;
     this.returningPosition = undefined;
     if (!this.model.closeChat()) return false;
     this.resetPublicProfile();

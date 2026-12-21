@@ -1,11 +1,9 @@
-import { user } from '@/store/User.ts';
 import type {
   ChannelDetailResponse,
-  ChannelSubscriber,
   CreateChannelRequest,
   UpdateChannelRequest,
 } from '@/api/channels/channels.types.ts';
-import type { Chat, ChatMessage } from '@/api/chats/chats.types.ts';
+import type { Chat, ChatMember, ChatMessage } from '@/api/chats/chats.types.ts';
 
 /**
  * Формат мок-канала: mutable-состояние, которое читают и меняют
@@ -37,12 +35,17 @@ interface MockChannel {
 }
 
 /** Подписчики — общие для мок-каналов. */
-const MOCK_SUBSCRIBERS: ChannelSubscriber[] = [
-  { user_id: 'mock-1', name: 'Анна Морозова', initials: 'АМ', status: 'в сети' },
-  { user_id: 'mock-2', name: 'Михаил Соколов', initials: 'МС', status: 'в сети' },
-  { user_id: 'mock-3', name: 'Никита Волков', initials: 'НВ', status: 'был недавно' },
-  { user_id: 'mock-4', name: 'Тимур Сулейманов', initials: 'ТС', status: 'был недавно' },
-];
+const MOCK_SUBSCRIBERS: ChatMember[] = [
+  ['mock-1', 'anna', 'Анна', 'Морозова'],
+  ['mock-2', 'mikhail', 'Михаил', 'Соколов'],
+  ['mock-3', 'nikita', 'Никита', 'Волков'],
+  ['mock-4', 'timur', 'Тимур', 'Сулейманов'],
+].map(([id, nickname, first_name, last_name], index) => ({
+  user_id: id,
+  role: 'member',
+  is_online: index < 2,
+  profile: { id, user_id: id, nickname, first_name, last_name },
+}));
 
 const todayAt = (hours: number, minutes: number): string => {
   const date = new Date();
@@ -216,19 +219,8 @@ export function toMockChannelDetail(channel: MockChannel): ChannelDetailResponse
 }
 
 /** Подписчики канала. */
-export function mockChannelSubscribers(): ChannelSubscriber[] {
+export function mockChannelSubscribers(): ChatMember[] {
   return MOCK_SUBSCRIBERS;
-}
-
-/** Текущий пользователь как подписчик (для удаления из канала). */
-export function mockCurrentUserSubscriber(): ChannelSubscriber {
-  const name = user.getName() || 'Вы';
-  return {
-    user_id: user.getId(),
-    name,
-    initials: name.slice(0, 2).toLocaleUpperCase('ru-RU'),
-    status: 'в сети',
-  };
 }
 
 /** Создаёт новый канал из запроса и возвращает его мок-запись. */

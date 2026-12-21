@@ -29,17 +29,6 @@ export interface ChannelDetailResponse {
 }
 
 /**
- * Подписчик канала.
- */
-export interface ChannelSubscriber {
-  user_id: string;
-  name: string;
-  initials: string;
-  status: string;
-  avatarUrl?: string | null;
-}
-
-/**
  * Тело POST /api/v1/channels.
  */
 export interface CreateChannelRequest {

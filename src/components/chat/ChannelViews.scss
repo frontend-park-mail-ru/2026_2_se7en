@@ -359,53 +359,6 @@
     }
   }
 
-  &__subscriber-photo {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    border-radius: inherit;
-  }
-
-  &__subscriber-avatar {
-    outline: 1px solid #aebed0;
-    outline-offset: -1px;
-    position: relative;
-    @include flex-center;
-    @include size(44px);
-    flex: 0 0 44px;
-    color: #6c7b91;
-    background: #eaf3fb;
-    border-radius: 999px;
-    font-size: 15px;
-  }
-
-  &__subscriber-online {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    @include size(10px);
-    background: #31b77a;
-    border: 2px solid #fff;
-    border-radius: 999px;
-  }
-
-  &__subscriber-text {
-    @include flex-column;
-    flex: 1;
-    min-width: 0;
-
-    strong {
-      color: #142033;
-      font-size: 14px;
-      @include truncate;
-    }
-
-    small {
-      color: #9aa8ba;
-      font-size: 11px;
-    }
-  }
-
   &__subscribers-empty {
     padding: 12px 4px;
     color: #9aa8ba;
