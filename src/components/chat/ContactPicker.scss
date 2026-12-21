@@ -10,7 +10,7 @@
     @include flex-align-center;
     gap: 12px;
     height: 76px;
-    padding: 0 20px;
+    padding: 0 16px;
 
     button {
       display: grid;
@@ -59,7 +59,11 @@
     text-align: left;
     border-radius: 12px;
 
-    &:hover,
+    @include transition-colors;
+    @include control-hover {
+      background-color: var(--control-hover-surface);
+    }
+
     &_selected {
       background: #eaf5ff;
     }
@@ -126,5 +130,21 @@
     flex: 1 1 auto;
     width: 100%;
     border-right: 0;
+  }
+}
+
+.contact-picker__header button {
+  @include transition-colors;
+
+  @include control-hover {
+    background-color: var(--control-hover-surface);
+  }
+}
+
+.contact-picker__empty button {
+  @include transition-colors;
+
+  @include control-hover {
+    background-color: var(--control-hover-primary);
   }
 }

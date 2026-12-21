@@ -15,6 +15,7 @@ type BaseEvents = {
 
   'ws:event': WsServerEvent;
   'ws:reconnected': void;
+  'ws:disconnected': void;
 
   /** Сервер вернул 401 — сессия истекла, нужен редирект на логин. */
   'auth:unauthorized': void;
@@ -57,6 +58,7 @@ type LoginEvents = {
 type ChatsEvents = {
   /** View: загрузить или перезагрузить список чатов (initial load + retry). */
   'chats:load': void;
+  'chats:access-lost': { id: string };
 
   /** View: пользователь выбрал чат. */
   'chats:select': { id: string };

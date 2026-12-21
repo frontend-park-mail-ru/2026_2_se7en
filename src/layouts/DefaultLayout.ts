@@ -6,6 +6,7 @@ import { Sidebar } from '@/components/core/Sidebar.js';
 interface LayoutUpdateOptions {
   preserve?: (current: Element, next: Element) => Map<Element, Element>;
   dispose?: (element: Element) => void;
+  updateChatList?: (current: Element, incoming: Element) => void;
 }
 
 /**
@@ -82,7 +83,15 @@ export class DefaultLayout {
       for (const incoming of nextChildren) {
         const existing = previousChildren.find((child) => child.className === incoming.className);
         if (!existing) chatPanel.append(incoming);
-        else if (!existing.isEqualNode(incoming)) existing.replaceWith(incoming);
+        else if (!existing.isEqualNode(incoming)) {
+          if (
+            options.updateChatList &&
+            incoming.hasAttribute('data-chat-list') &&
+            existing.getAttribute('data-scroll-key') === incoming.getAttribute('data-scroll-key')
+          )
+            options.updateChatList(existing, incoming);
+          else existing.replaceWith(incoming);
+        }
       }
       nextChatPanel.remove();
     }

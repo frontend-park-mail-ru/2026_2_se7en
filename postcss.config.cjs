@@ -1,4 +1,4 @@
-const COLOR_TOKEN = /#[\da-f]{3,8}\b|\brgba?\([^)]*\)|\b(?:white|black)\b/gi;
+const COLOR_TOKEN = /#[\da-f]{3,8}\b|\brgba?\([^)]*\)|(?<![\w-])(?:white|black)(?![\w-])/gi;
 const COLOR_PROPERTY =
   /^(?:color|background(?:-color)?|border(?:-(?:top|right|bottom|left))?(?:-color)?|outline(?:-color)?|fill|stroke|caret-color)$/;
 
@@ -67,8 +67,7 @@ module.exports = {
           if (rule.selector.includes('[data-theme') || rule.parent?.name?.includes('keyframes'))
             return;
           const dark = rule.clone({
-            selector: rule.selector
-              .split(',')
+            selector: rule.selectors
               .map((selector) => `html[data-theme='dark'] ${selector.trim()}`)
               .join(', '),
             nodes: [],
@@ -78,7 +77,9 @@ module.exports = {
             const value = declaration.value.replace(COLOR_TOKEN, (token) =>
               recolor(token, declaration.prop),
             );
-            if (value !== declaration.value) dark.append(declaration.clone({ value }));
+            if (value !== declaration.value || value.includes('var(--control-hover-')) {
+              dark.append(declaration.clone({ value }));
+            }
           });
           if (dark.nodes.length) rule.after(dark);
         });

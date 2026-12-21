@@ -1,6 +1,8 @@
 import { Button } from '@/components/core/Button.ts';
 import { MessageReplyPreview } from './MessageReplyPreview.ts';
+import { designAsset } from '@/helpers/PublicArt.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
+import { renderStickerImage } from './stickers.ts';
 import { EMOJI_OPTIONS, KAOMOJI_OPTIONS, STICKER_OPTIONS } from '@/constants/Picker.ts';
 import type { MessagePickerTab, MessageReplyView } from './chat.types.ts';
 export { stickerEmoji } from './stickers.ts';
@@ -13,8 +15,6 @@ interface MessageSendFormOptions {
   pickerOpen?: boolean;
   pickerTab?: MessagePickerTab;
 }
-
-const asset = (name: string): string => `/design-assets/${name}`;
 
 /** Формирует общий пикер эмодзи, стикеров и каомодзи для формы сообщения. */
 export function renderMessagePicker(
@@ -98,7 +98,7 @@ export function renderMessagePicker(
 /** Формирует кнопку открытия пикера эмодзи, стикеров и каомодзи. */
 export function MessagePickerButton(open = false): string {
   return Button({
-    text: `<img src="${asset('5a40e.svg')}" alt="" width="20" height="20">`,
+    text: `<img src="${designAsset('5a40e.svg')}" alt="" width="20" height="20">`,
     mode: 'unstyled',
     className: `chat-area__emoji${open ? ' chat-area__emoji_active' : ''}`,
     ariaLabel: 'Добавить эмодзи',
@@ -128,7 +128,7 @@ export function handleMessageSendKeydown(event: KeyboardEvent): boolean {
 /** Та же кнопка отправки используется в форме сообщения и комментария. */
 export function MessageSendButton({ disabled = false }: { disabled?: boolean } = {}): string {
   return Button({
-    text: `<img src="${asset('1dc80.svg')}" alt="" width="20" height="20">`,
+    text: `<img src="${designAsset('1dc80.svg')}" alt="" width="20" height="20">`,
     type: 'submit',
     mode: 'unstyled',
     className: 'chat-area__send',

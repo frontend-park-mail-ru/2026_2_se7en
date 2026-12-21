@@ -4,6 +4,7 @@ import { FormField } from './registerFormField.js';
 import { Image } from '@/components/core/Image.js';
 import { REGISTER_FIELDS } from './registerFormFields.constants.js';
 import { ROUTES } from '@/constants/Routes.js';
+import { designAsset } from '@/helpers/PublicArt.ts';
 import { ELEMENT_IDS, ERROR_MESSAGES } from '@/pages/RegisterPage/register.constants.js';
 import type { RegisterFieldErrors, RegisterFormData } from '@/api/auth/auth.types';
 
@@ -29,7 +30,7 @@ export function renderRegisterForm({
   return `
         <div class="register-form__card">
             <a href="${ROUTES.LOGIN}" class="register-form__back" aria-label="Назад к входу">
-                ${Image({ src: '/design-assets/63b18.svg', alt: '', className: 'register-form__back-icon' })}
+                ${Image({ src: designAsset('63b18.svg'), alt: '', className: 'register-form__back-icon' })}
             </a>
             <h2 class="register-form__title">Создайте аккаунт</h2>
             <p class="register-form__subtitle">Заполните основные данные</p>

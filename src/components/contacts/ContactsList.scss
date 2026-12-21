@@ -79,8 +79,10 @@
     background-color $transition-fast $transition-easing,
     color $transition-fast $transition-easing;
 
-  &:hover {
-    background-color: $gray-50;
+  @media (hover: hover) and (pointer: fine) {
+    &:has(> .contact-item:enabled:hover) {
+      background-color: var(--control-hover-surface);
+    }
   }
 
   &_active {
@@ -96,10 +98,6 @@
   gap: 0.5rem;
   padding: 0.5rem;
   text-align: left;
-
-  &:hover {
-    background: transparent;
-  }
 
   &__avatar-box {
     position: relative;
@@ -177,7 +175,13 @@
     font-size: 20px;
     line-height: 1;
 
-    &:hover,
+    @include transition-colors;
+
+    @include control-hover {
+      color: var(--control-hover-text);
+      background-color: var(--control-hover-surface);
+    }
+
     &_active {
       color: $gray-900;
       background: $blue-50;
@@ -201,13 +205,15 @@
     width: 100%;
     min-height: 36px;
     padding: 0 10px;
-    color: $red-500;
+    color: var(--control-danger-text);
     border-radius: $radius-sm;
     font-size: 0.75rem;
     text-align: left;
 
-    &:hover {
-      background: $red-50;
+    @include transition-colors;
+
+    @include control-hover {
+      background-color: var(--control-hover-danger);
     }
   }
 }
@@ -228,5 +234,12 @@
     padding: 0.5rem 0;
     font-size: 0.875rem;
     color: $blue-600;
+    text-decoration: underline transparent;
+    text-underline-offset: 0.14em;
+    @include transition-colors;
+
+    @include control-hover {
+      text-decoration-color: currentColor;
+    }
   }
 }

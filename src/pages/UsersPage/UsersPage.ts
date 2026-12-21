@@ -11,6 +11,7 @@ import { PanelSearch } from '@/components/core/PanelSearch.ts';
 import { ROUTES } from '@/constants/Routes.ts';
 import type { UserSearchItem } from '@/api/users/users.types.ts';
 import { UsersPageModel } from '@/pages/UsersPage/UsersPage.model.ts';
+import { closeAttachmentViewer } from '@/components/chat/attachments/AttachmentImageViewer';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
 import { getChatInitials } from '@/helpers/chat.ts';
@@ -268,6 +269,7 @@ export class UsersPage extends Page {
   }
 
   unmount(): void {
+    closeAttachmentViewer('profile-avatar:');
     if (this.searchTimer !== null) window.clearTimeout(this.searchTimer);
     this.container?.removeEventListener('input', this.handleInput);
     this.container?.removeEventListener('click', this.handleClick);

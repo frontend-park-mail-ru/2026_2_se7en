@@ -1,17 +1,13 @@
 import './ProfileOverview.scss';
 import { Button } from '@/components/core/Button';
 import { PROFILE_TEXTS } from '@/constants/Profile';
+import { ProfileAvatar } from './ProfileAvatar';
+import type { PublicProfileData } from '@/api/profile/profile.types';
 import { ROUTES } from '@/constants/Routes';
 import { escapeHtml } from '@/helpers/EscapeHtml';
 import { CheckIcon, CopyIcon } from '@/components/core/Icons';
-import type { ProfileData, PublicProfileData } from '@/api/profile/profile.types';
 
-export function ProfileOverview(profile: ProfileData, isOwnProfile?: true): string;
-export function ProfileOverview(profile: PublicProfileData, isOwnProfile: false): string;
-export function ProfileOverview(
-  profile: ProfileData | PublicProfileData,
-  isOwnProfile = true,
-): string {
+export function ProfileOverview(profile: PublicProfileData, isOwnProfile = true): string {
   const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ').trim();
   const displayName = name || PROFILE_TEXTS.FALLBACK_NAME;
   const initial = Array.from(displayName)[0].toLocaleUpperCase('ru-RU');
@@ -44,6 +40,19 @@ export function ProfileOverview(
       )
       .join('');
 
+  const avatar =
+    !isOwnProfile && avatarUrl
+      ? ProfileAvatar({
+          ownerId: profile.id,
+          name: displayName,
+          url: avatarUrl,
+          initials: initial,
+          className: 'profile-overview__avatar',
+        })
+      : `<div class="profile-overview__avatar" role="img" aria-label="Аватар ${escapeHtml(displayName)}">
+        <span aria-hidden="true">${escapeHtml(initial)}</span>
+        ${avatarUrl ? `<img src="${escapeHtml(avatarUrl)}" alt="" data-profile-avatar>` : ''}
+      </div>`;
   const heading = `<h2 class="profile-overview__name">${escapeHtml(displayName)}</h2>`;
   const nickname = profile.nickname
     ? `
@@ -75,10 +84,7 @@ export function ProfileOverview(
     <article class="profile-overview${isOwnProfile ? ' profile-overview_own' : ''}" aria-label="Данные профиля">
       <div class="profile-overview__cover" aria-hidden="true"></div>
       <div class="profile-overview__body">
-        <div class="profile-overview__avatar" role="img" aria-label="Аватар ${escapeHtml(displayName)}">
-          <span aria-hidden="true">${escapeHtml(initial)}</span>
-          ${avatarUrl ? `<img src="${escapeHtml(avatarUrl)}" alt="" data-profile-avatar>` : ''}
-        </div>
+        ${avatar}
         ${
           isOwnProfile
             ? `<div class="profile-overview__identity">

@@ -69,6 +69,7 @@ export type ReturningChatPosition = {
 export type PublicProfileOrigin = {
   chatId: string | null;
   generation: number;
+  comment?: { id: string; postId: string };
 };
 
 export type MemberPickerReturnView = 'group-info' | 'group-edit' | 'channel-info';

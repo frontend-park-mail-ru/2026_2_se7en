@@ -6,10 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "npm run build:client",
-    "build:client": "vite build",
-    "start": "npm --prefix server start",
+    "build:client": "npm run typecheck && vite build",
+    "start": "vite",
     "lint": "eslint .",
-    "prepare": "husky"
+    "prepare": "husky",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
   },
   "lint-staged": {
     "*.{js,ts,json,css,scss}": [

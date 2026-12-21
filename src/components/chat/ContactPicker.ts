@@ -1,6 +1,7 @@
 import './ContactPicker.scss';
 import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
+import { designAsset } from '@/helpers/PublicArt.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import type { ContactPickerView, ContactPreview } from './chat.types.ts';
 
@@ -12,7 +13,7 @@ export function renderContactPicker(
   return `
     <section class="contact-picker" aria-label="Выбор контакта для диалога">
       <header class="contact-picker__header">
-        ${Button({ text: '<img src="/design-assets/63b18.svg" alt="" width="20" height="20">', mode: 'unstyled', ariaLabel: 'Вернуться к чатам', attrs: { 'data-contact-back': '' } })}
+        ${Button({ text: `<img src="${designAsset('63b18.svg')}" alt="" width="20" height="20">`, mode: 'unstyled', ariaLabel: 'Вернуться к чатам', attrs: { 'data-contact-back': '' } })}
         <h2>Новый диалог</h2>
       </header>
       <div class="contact-picker__list" aria-busy="${Boolean(view.loading)}">

@@ -4,7 +4,7 @@ $attachment-tile-surface: #1b2532;
 $attachment-video-surface: #10141a;
 $attachment-focus-ring: #6fa7e7;
 $attachment-pale-blue: #dce8f4;
-$attachment-download-hover: #0e1621;
+$attachment-action-hover: #152334ed;
 $attachment-file-hover-fallback: #dcecfb;
 $attachment-file-surface-fallback: #eaf3fc;
 $attachment-file-icon-fallback: #547daa;
@@ -164,9 +164,9 @@ $attachment-gallery-active-border: #338ce3;
   border-radius: 50%;
   text-decoration: none;
 
-  &:hover,
   &:focus-visible {
-    background: $attachment-download-hover;
+    outline: 2px solid $attachment-focus-ring;
+    outline-offset: -2px;
   }
 }
 
@@ -241,7 +241,6 @@ $attachment-gallery-active-border: #338ce3;
     border-radius: 8px;
   }
 
-  &:hover .attachment-file-download,
   &:focus-visible .attachment-file-download {
     background: var(--attachment-file-hover, $attachment-file-hover-fallback);
   }
@@ -297,13 +296,51 @@ $attachment-gallery-active-border: #338ce3;
   button {
     padding: 7px 4px;
     border: 0;
+    border-bottom: 2px solid transparent;
     background: transparent;
     color: inherit;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    border-radius: $radius-xs $radius-xs 0 0;
+    transition: background-color $transition-fast ease;
+
+    &:active {
+      background-color: transparent;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:not(:disabled):hover {
+        background-color: var(--control-hover-surface);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid $attachment-focus-ring;
+      outline-offset: -2px;
+    }
   }
 
   [aria-pressed='true'] {
-    border-bottom: 2px solid $attachment-gallery-active-border;
+    border-bottom-color: $attachment-gallery-active-border;
+  }
+}
+
+[data-profile-gallery] > [id^='profile-attachment-']:not([hidden]) {
+  @include content-enter;
+}
+
+button[data-gallery-retry],
+button[data-gallery-more] {
+  border-radius: $radius-xs;
+  transition: background-color $transition-fast ease;
+
+  @include control-hover {
+    background-color: var(--control-hover-surface);
+  }
+
+  &:focus-visible {
+    outline: 2px solid $attachment-focus-ring;
+    outline-offset: 2px;
   }
 }
 
@@ -440,7 +477,7 @@ html[data-theme='dark'] .chat-area__message .attachment-file {
 
 html[data-theme='dark'] .chat-area__message_outgoing .attachment-file {
   --attachment-file-surface: #213d59;
-  --attachment-file-hover: #193550;
+  --attachment-file-hover: #345575;
   --attachment-file-ring: #9dc9f04d;
   --attachment-file-secondary: #dceafa;
 }
@@ -467,27 +504,46 @@ html[data-theme='dark'] .chat-area__message_outgoing .attachment-file {
     visibility: hidden;
   }
 
-  &:is(:hover, :focus-within):not(.is-playing) {
+  &:focus-within:not(.is-playing) {
     outline-color: #9db8d9;
   }
 }
 
-.attachment-play,
+.attachment-tile {
+  transition: outline-color $transition-fast ease;
+}
+
+.attachment-play-icon,
 .attachment-download,
 .attachment-file-download {
   transition:
-    background-color 140ms ease,
-    opacity 140ms ease;
+    background-color $transition-fast ease,
+    opacity $transition-fast ease;
 }
 
-.attachment-play:is(:hover, :focus-visible) .attachment-play-icon,
-.attachment-download:is(:hover, :focus-visible) {
-  background: #152334ed;
+.attachment-play:focus-visible .attachment-play-icon,
+.attachment-download:focus-visible {
+  background: $attachment-action-hover;
 }
 
-.attachment-file:hover .attachment-file-copy strong {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  .attachment-tile:hover:not(.is-playing) {
+    outline-color: #9db8d9;
+  }
+
+  .attachment-play:not(:disabled):hover .attachment-play-icon,
+  .attachment-download:hover {
+    background: $attachment-action-hover;
+  }
+
+  .attachment-file:hover .attachment-file-download {
+    background: var(--attachment-file-hover, $attachment-file-hover-fallback);
+  }
+
+  .attachment-file:hover .attachment-file-copy strong {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 [data-attachment-indicator] [data-attachment-progress][hidden] {
@@ -546,6 +602,16 @@ html[data-theme='dark'] .chat-area__message_outgoing .attachment-file {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .attachment-tile,
+  .attachment-gallery-tabs button,
+  button[data-gallery-retry],
+  button[data-gallery-more],
+  .attachment-play-icon,
+  .attachment-download,
+  .attachment-file-download {
+    transition: none;
+  }
+
   [data-attachment-indicator].is-transferring.is-transfer-indeterminate::before {
     animation: none;
   }

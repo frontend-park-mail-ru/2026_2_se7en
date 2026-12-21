@@ -1,3 +1,11 @@
+@mixin attachment-remove-active {
+  --check-opacity: 0;
+  --check-angle: 35deg;
+  --cross-opacity: 1;
+  --cross-angle: 0deg;
+  background-color: var(--attachment-remove-danger);
+}
+
 .attachment-menu,
 .attachment-dialog {
   color: var(--dark-text, #162238);
@@ -48,9 +56,16 @@
     background: transparent;
     border-radius: 12px;
 
-    &:not(:disabled):hover,
-    &:not(:disabled):focus-visible {
-      background: var(--dark-hover-bg, #eaf4fe);
+    transition: background-color $transition-fast ease;
+
+    &:focus-visible {
+      background-color: var(--control-hover-surface);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:not(:disabled):hover {
+        background-color: var(--control-hover-surface);
+      }
     }
 
     &:disabled {
@@ -86,6 +101,17 @@
 }
 
 .attachment-panel {
+  --upload-submit-bg: #050505;
+  --upload-submit-fg: #fff;
+  --upload-secondary-bg: #e5f1fc;
+  --upload-secondary-hover: #d3e6f8;
+
+  html[data-theme='dark'] & {
+    --upload-submit-bg: #365f8c;
+    --upload-secondary-bg: var(--dark-input-bg);
+    --upload-secondary-hover: var(--dark-hover-bg);
+  }
+
   display: grid;
   padding: 24px 24px 28px;
   gap: 16px;
@@ -110,6 +136,7 @@
       border-radius: 8px;
       background: transparent;
       flex: none;
+      transition: background-color $transition-fast ease;
     }
 
     svg {
@@ -163,12 +190,13 @@
       padding: 10px 22px;
       font-size: 14px;
       border-radius: 14px;
-      background: var(--dark-input-bg, #e5f1fc);
+      background-color: var(--upload-secondary-bg);
+      transition: background-color $transition-fast ease;
     }
 
     [type='submit'] {
-      color: #fff;
-      background: #050505;
+      color: var(--upload-submit-fg);
+      background-color: var(--upload-submit-bg);
     }
 
     [type='submit']:disabled {
@@ -305,8 +333,17 @@
     @include size(58px);
     padding: 0;
     border-radius: 50%;
-    background: #142336aa;
+    --attachment-preview-play-bg: #142336aa;
+    --attachment-preview-play-hover: #142336eb;
+    background-color: var(--attachment-preview-play-bg);
     color: #fff;
+    transition: background-color $transition-fast ease;
+
+    @media (hover: hover) and (pointer: fine) {
+      &:not(:disabled):hover {
+        background-color: var(--attachment-preview-play-hover);
+      }
+    }
 
     &[hidden] {
       display: none;
@@ -370,39 +407,46 @@
     display: grid;
     place-items: center;
     @include size(22px);
-    background: #162238;
+    --attachment-remove-bg: #162238;
+    --attachment-remove-danger: #c72c3a;
+    html[data-theme='dark'] & {
+      --attachment-remove-bg: #365f8c;
+    }
+    background-color: var(--attachment-remove-bg);
     color: #fff;
     border-radius: 50%;
     padding: 0;
-    transition: background-color 160ms ease;
+    transition: background-color $transition-fast ease;
 
     span {
       grid-area: 1 / 1;
       transition:
-        opacity 160ms ease,
-        transform 160ms ease;
+        opacity $transition-fast ease,
+        transform $transition-fast ease;
     }
 
     svg {
       @include size(14px);
     }
 
-    span:last-child {
-      opacity: 0;
-      transform: rotate(-35deg);
+    span:first-child {
+      opacity: var(--check-opacity, 1);
+      transform: rotate(var(--check-angle, 0deg));
     }
 
-    &:not(:disabled):is(:hover, :focus-visible, :active) {
-      background: #c72c3a;
+    span:last-child {
+      opacity: var(--cross-opacity, 0);
+      transform: rotate(var(--cross-angle, -35deg));
+    }
 
-      span:first-child {
-        opacity: 0;
-        transform: rotate(35deg);
-      }
+    &:not(:disabled):focus-visible,
+    &:not(:disabled):active {
+      @include attachment-remove-active;
+    }
 
-      span:last-child {
-        opacity: 1;
-        transform: rotate(0);
+    @media (hover: hover) and (pointer: fine) {
+      &:not(:disabled):hover {
+        @include attachment-remove-active;
       }
     }
   }
@@ -438,24 +482,29 @@
 }
 
 .attachment-panel {
-  header button:hover,
-  footer button:not(:disabled, [type='submit']):hover {
-    background: var(--dark-hover-bg, #dcecfb);
-  }
+  @media (hover: hover) and (pointer: fine) {
+    header button:not(:disabled):hover {
+      background-color: var(--control-hover-surface);
+    }
 
-  footer button[type='submit']:not(:disabled):hover {
-    background: #222b38;
+    footer [data-cancel]:not(:disabled):hover {
+      background-color: var(--upload-secondary-hover);
+    }
+
+    footer [type='submit']:not(:disabled):hover {
+      background-color: var(--control-hover-primary);
+    }
+
+    .attachment-drop:has(input:enabled):hover {
+      border-color: var(--dark-focus-border, #709ed4);
+      background-color: var(--control-hover-surface);
+    }
   }
 
   .attachment-drop {
     transition:
-      background-color 140ms ease,
-      border-color 140ms ease;
-
-    &:not(:has(input:disabled)):hover {
-      border-color: #709ed4;
-      background: var(--dark-hover-bg, #e6f2fd);
-    }
+      background-color $transition-fast ease,
+      border-color $transition-fast ease;
   }
 
   [data-status] {
@@ -499,11 +548,6 @@
     [data-duration] {
       visibility: hidden;
     }
-  }
-
-  .attachment-selected__preview[data-preview-state]:has(button[data-preview-play]:hover)
-    button[data-preview-play] {
-    background: #142336e0;
   }
 }
 
@@ -617,6 +661,11 @@
     animation: none;
   }
 
+  .attachment-menu button,
+  .attachment-panel header button,
+  .attachment-panel footer button,
+  .attachment-panel .attachment-drop,
+  .attachment-selected button.attachment-selected__play,
   .attachment-selected button.attachment-selected__remove,
   .attachment-selected button.attachment-selected__remove span {
     transition: none;

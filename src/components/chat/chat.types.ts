@@ -30,9 +30,6 @@ export interface MessageReplyView {
   stickerId?: string;
 }
 
-/** Вкладка пикера эмодзи и стикеров. */
-export type MessagePickerTab = 'emoji' | 'stickers';
-
 /** Настройки отображения области диалога. */
 export interface ChatAreaOptions {
   searchQuery?: string;
@@ -114,6 +111,7 @@ export interface GroupAction {
 }
 
 export interface GroupMembersView {
+  searchQuery?: string;
   inert?: boolean;
   loading?: boolean;
   error?: string;

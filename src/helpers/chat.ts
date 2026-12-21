@@ -173,6 +173,22 @@ export function toDisplayChat(chat: Chat): DisplayChat {
   };
 }
 
+function sameFields<T extends object>(left: T, right: T): boolean {
+  const keys = Object.keys(left) as (keyof T)[];
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every(
+      (key) => Object.prototype.hasOwnProperty.call(right, key) && left[key] === right[key],
+    )
+  );
+}
+
+export function sameDisplayChat(left: DisplayChat, right: DisplayChat): boolean {
+  const { last_message: a, ...leftFields } = left;
+  const { last_message: b, ...rightFields } = right;
+  return sameFields(leftFields, rightFields) && (a === b || Boolean(a && b && sameFields(a, b)));
+}
+
 export function sortChatsByLastMessage(chats: DisplayChat[]): DisplayChat[] {
   return [...chats].sort((left, right) => {
     const leftDate = left.last_message?.created_at ?? left.created_at ?? '';

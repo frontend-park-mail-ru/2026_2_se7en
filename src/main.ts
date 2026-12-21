@@ -9,6 +9,7 @@ import { RegisterPage } from '@/pages/RegisterPage/RegisterPage.ts';
 import { UserProfilePage } from '@/pages/UserProfilePage/UserProfilePage';
 import { UsersPage } from '@/pages/UsersPage/UsersPage.ts';
 import { bindAvatarFallbacks } from '@/components/core/AvatarImage';
+import { bindProfileAvatarViewer } from '@/components/profile/ProfileAvatar';
 import { bindTooltips } from '@/components/core/Tooltip.ts';
 import { chatSocket } from '@/api/ws/WebSocketApi.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
@@ -39,6 +40,7 @@ function initChats(): void {
 async function initApp() {
   initTheme();
   initNotificationSettings();
+  bindProfileAvatarViewer();
   bindAvatarFallbacks();
   initChats();
   await user.updateCurrentUser();
