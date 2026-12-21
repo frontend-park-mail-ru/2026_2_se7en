@@ -137,6 +137,9 @@ export interface ChatMessageReply {
 export interface ListMessagesResponse {
   items: ChatMessage[];
   first_unread_id?: string;
+  context_included?: boolean;
+  has_more_older?: boolean;
+  has_more_newer?: boolean;
   has_more?: boolean;
 }
 

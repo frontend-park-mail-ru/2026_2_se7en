@@ -13,6 +13,7 @@ export interface ProfileCardParams {
   avatarUrl?: string | null;
   initials?: string;
   canChangeAvatar?: boolean;
+  viewAvatarOwnerId?: string;
   isAvatarUploading?: boolean;
 }
 

@@ -13,8 +13,13 @@
     color: $gray-600;
   }
   &__remove.button {
-    color: $red-600;
+    color: var(--dark-danger-text, #{$red-800});
     border-color: $red-200;
+
+    @include control-hover {
+      background-color: var(--control-hover-danger);
+      color: var(--dark-danger-text, #{$red-800});
+    }
   }
 }
 

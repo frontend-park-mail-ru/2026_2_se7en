@@ -260,7 +260,8 @@ export class AttachmentComposer {
     ): void => {
       submit.disabled = pending || selected.length === 0;
       cancel.setAttribute('aria-label', pending ? 'Прервать загрузку' : 'Отмена');
-      input.disabled = caption.disabled = pending;
+      input.disabled = pending;
+      caption.readOnly = pending;
       list.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach((button) => {
         button.disabled = pending;
       });
@@ -376,14 +377,22 @@ export class AttachmentComposer {
         if (!selected.length) input.focus();
       }
     });
+    caption.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229)
+        return;
+
+      event.preventDefault();
+      if (!event.repeat && !submit.disabled) form.requestSubmit(submit);
+    });
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       if (pending || selected.length === 0) return;
+      const fromCaption = document.activeElement === caption;
       pending = true;
       failed = false;
       status.textContent = '';
       syncButtons();
-      cancel.focus();
+      if (!fromCaption) cancel.focus();
       const controller = new AbortController();
       this.transfer = controller;
       const reportError = (message: string): void => {
@@ -452,7 +461,7 @@ export class AttachmentComposer {
           if (controller.signal.aborted)
             status.textContent = 'Загрузка прервана. Можно отправить снова.';
           syncButtons();
-          if (failed || controller.signal.aborted) submit.focus();
+          if (!fromCaption && (failed || controller.signal.aborted)) submit.focus();
         });
     });
     dialog.addEventListener(

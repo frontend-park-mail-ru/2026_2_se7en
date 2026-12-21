@@ -140,7 +140,20 @@ function memberRow(
           'aria-pressed': String(Boolean(options.selected)),
         },
       })
-    : `<div class="group-view__member">${content}</div>`;
+    : `<div class="group-view__member" data-group-member-search-text="${escapeHtml(`${member.name} @${member.nickname ?? ''}`.toLocaleLowerCase('ru-RU'))}">${content}</div>`;
+}
+
+/** Фильтрует уже загруженных участников без перерисовки формы или сетевых запросов. */
+export function filterGroupMembers(section: Element, value: string): void {
+  const query = value.trim().toLocaleLowerCase('ru-RU');
+  const rows = section.querySelectorAll<HTMLElement>('[data-group-member-search-text]');
+  let visible = 0;
+  for (const row of rows) {
+    row.hidden = Boolean(query) && !row.dataset.groupMemberSearchText?.includes(query);
+    if (!row.hidden) visible += 1;
+  }
+  const empty = section.querySelector<HTMLElement>('[data-group-member-no-results]');
+  if (empty) empty.hidden = visible > 0;
 }
 
 /** Отображает выбор участников новой группы. */
@@ -338,7 +351,7 @@ export function renderGroupInfo(
       <header class="group-view__header">
         ${backButton()}
         <h2>Информация о группе</h2>
-        ${options.canManage ? Button({ text: 'Изменить', mode: 'unstyled', className: 'group-view__header-action', attrs: { 'data-open-group-edit': '' } }) : ''}
+        ${options.canManage ? Button({ text: '<span class="group-view__edit-label">Изменить</span><svg class="group-view__edit-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L9 17l-4 1 1-4Z"/></svg>', mode: 'unstyled', className: 'group-view__header-action', ariaLabel: 'Изменить группу', attrs: { 'data-open-group-edit': '' } }) : ''}
       </header>
       <div class="group-view__content">
         <div class="group-view__summary">
@@ -353,14 +366,13 @@ export function renderGroupInfo(
           <p>${escapeHtml(chat.description || 'Описание группы не добавлено')}</p>
         </div>
         ${chatMuteRow({ entity: 'этой группы', isMuted: chat.isMuted })}
-        ${options.canManage ? Button({ text: 'Изменить', mode: 'unstyled', className: 'group-view__mobile-edit', attrs: { 'data-open-group-edit': '' } }) : ''}
         <div class="attachment-gallery-tabs group-view__info-tabs" role="group" aria-label="Разделы группы">
-          ${GROUP_INFO_TABS.map(([kind, label]) => `<button type="button" data-group-info-tab="${kind}" aria-pressed="${tab === kind}"${kind !== 'members' && !options.attachmentBranchKey ? ' disabled' : ''}>${label}</button>`).join('')}
+          ${GROUP_INFO_TABS.map(([kind, label]) => `<button type="button" data-group-info-tab="${kind}" aria-pressed="${tab === kind}"${kind !== 'members' && !options.attachmentBranchKey ? ' disabled' : ''}>${label}${tab === kind ? '<span class="group-view__info-marker" aria-hidden="true"></span>' : ''}</button>`).join('')}
         </div>
         <div class="group-view__info-pane group-view__info-members"${tab === 'members' ? '' : ' hidden'}>
         <div class="group-view__info-toolbar">
           <div class="group-view__member-search">
-            ${PanelSearch({ label: 'Поиск участников', placeholder: 'Поиск участников', disabled: true })}
+            ${PanelSearch({ label: 'Поиск участников', placeholder: 'Поиск участников', name: 'group-member-search', value: options.searchQuery, maxLength: 100 })}
           </div>
           ${options.canManage ? Button({ text: 'Добавить', mode: 'unstyled', className: 'group-view__info-add', attrs: { 'data-group-add': '' } }) : ''}
         </div>
@@ -382,6 +394,7 @@ export function renderGroupInfo(
                       .join('')
                   : '<p class="group-view__empty">В группе пока нет участников</p>'
           }
+          ${!options.loading && !options.error && members.length ? '<p class="group-view__empty" data-group-member-no-results role="status" hidden>Участники не найдены</p>' : ''}
         </div>
         </div>
         <div class="group-view__info-pane group-view__info-attachments"${tab === 'members' ? ' hidden' : ''}>
@@ -405,13 +418,18 @@ export function renderGroupEdit(
   options: GroupMembersView = {},
 ): string {
   const memberToRemove = members.find((member) => member.id === options.removeMemberId);
+  const hasActions = members.some(
+    (member) =>
+      member.role !== 'creator' &&
+      Boolean(options.canManageRoles || (options.canManage && member.role === 'member')),
+  );
   return `
     <section class="group-view group-view_edit" aria-label="Редактирование группы" ${options.inert ? 'inert' : ''}>
       <header class="group-view__header">
         ${backButton()}
         <h2>
           <span class="group-view__desktop-title">Редактирование группы</span>
-          <span class="group-view__mobile-title">Редактирование</span>
+          <span class="group-view__mobile-title">Редактирование группы</span>
         </h2>
       </header>
       <form class="group-view__form" data-group-edit-form novalidate>
@@ -429,14 +447,16 @@ export function renderGroupEdit(
         </label>
         <div class="group-view__members-heading">
           <strong>Участники</strong>
-          <span>${chat.members_count ?? members.length} из 100 участников</span>
-          ${options.canManage ? Button({ text: 'Добавить', mode: 'unstyled', attrs: { 'data-group-add': '' } }) : ''}
         </div>
-        <div class="group-view__member-search">
-          ${PanelSearch({ label: 'Поиск участников', placeholder: 'Поиск участников', disabled: true })}
+        <div class="group-view__edit-toolbar">
+          <div class="group-view__member-search">
+            ${PanelSearch({ label: 'Поиск участников', placeholder: 'Поиск участников', name: 'group-member-search', value: options.searchQuery, maxLength: 100 })}
+          </div>
+          ${options.canManage ? Button({ text: 'Добавить', mode: 'unstyled', className: 'group-view__info-add', attrs: { 'data-group-add': '' } }) : ''}
         </div>
-        <div class="group-view__members" aria-busy="${Boolean(options.loading)}">
+        <div class="group-view__members${hasActions ? ' group-view__members_has-actions' : ''}" aria-busy="${Boolean(options.loading)}">
           ${options.loading ? '<p class="group-view__empty" role="status">Загрузка участников…</p>' : options.error ? `<div class="group-view__empty" role="alert"><p>${escapeHtml(options.error)}</p>${Button({ text: 'Повторить', mode: 'unstyled', attrs: { 'data-group-retry': '' } })}</div>` : members.length ? members.map((member) => memberRow(member, { showMenu: Boolean(options.canManageRoles || (options.canManage && member.role === 'member')), canManageRoles: options.canManageRoles, menuOpen: options.openMemberMenuId === member.id })).join('') : '<p class="group-view__empty">Участники пока не загружены</p>'}
+          ${!options.loading && !options.error && members.length ? '<p class="group-view__empty" data-group-member-no-results role="status" hidden>Участники не найдены</p>' : ''}
         </div>
         <p class="group-view__error" role="status">${escapeHtml(form.membersError || form.submitError)}</p>
       </div>

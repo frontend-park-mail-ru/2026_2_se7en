@@ -1,5 +1,6 @@
 import './PublicProfileModal.scss';
 import { Button } from '@/components/core/Button.ts';
+import { LabeledBack } from '@/components/core/LabeledBack';
 import { ProfileCard } from '@/components/profile/ProfileCard.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { user } from '@/store/User';
@@ -105,9 +106,23 @@ export function PublicProfileModal(
       <section class="public-profile-modal__dialog"${galleryKey ? ' data-attachment-scroll' : ''} role="dialog" aria-modal="true" aria-labelledby="public-profile-title">
         <header class="public-profile-modal__header">
           <h2 id="public-profile-title">${gallery ? 'Профиль пользователя' : 'Профиль'}</h2>
-          ${Button({ text: gallery ? '← К диалогу' : '×', mode: 'unstyled', className: 'public-profile-modal__close', ariaLabel: 'Закрыть профиль', attrs: { 'data-public-profile-close': '' } })}
+          ${
+            gallery
+              ? LabeledBack(
+                  'К диалогу',
+                  { attrs: { 'data-public-profile-close': '' } },
+                  'public-profile-modal__back',
+                )
+              : Button({
+                  text: '×',
+                  mode: 'unstyled',
+                  className: 'public-profile-modal__close',
+                  ariaLabel: 'Закрыть профиль',
+                  attrs: { 'data-public-profile-close': '' },
+                })
+          }
         </header>
-        ${ProfileCard({ name: displayName, subtitle: gallery ? `@${profile.nickname}` : 'Публичный профиль', avatarUrl: profile.avatarUrl, initials: profile.initials })}
+        ${ProfileCard({ name: displayName, subtitle: gallery ? `@${profile.nickname}` : 'Публичный профиль', avatarUrl: profile.avatarUrl, initials: profile.initials, viewAvatarOwnerId: profile.userId !== user.getId() ? profile.userId : undefined })}
         <dl class="public-profile-modal__details">
           <div class="public-profile-modal__field">
             <dt>Имя</dt>

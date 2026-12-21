@@ -16,15 +16,14 @@
     font-size: 0.875rem;
     line-height: 1.25rem;
     font-weight: 600;
+    -webkit-tap-highlight-color: transparent;
     transition:
       color $transition-fast $transition-easing,
       background-color $transition-fast $transition-easing;
 
-    @media (hover: hover) {
-      &:hover {
-        background-color: var(--profile-tab-fill);
-        color: var(--profile-tab-ink);
-      }
+    @include control-hover {
+      background-color: var(--profile-tab-fill);
+      color: var(--profile-tab-ink);
     }
 
     &:first-child {
@@ -35,6 +34,11 @@
     }
 
     &[aria-current] {
+      background-color: var(--profile-tab-fill);
+      color: var(--profile-tab-ink);
+    }
+
+    &:active {
       background-color: var(--profile-tab-fill);
       color: var(--profile-tab-ink);
     }

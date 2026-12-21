@@ -22,6 +22,10 @@
     }
   }
 
+  &__rows > &__row:last-child {
+    border-bottom: 0;
+  }
+
   &__info {
     @include flex-column;
     min-width: 0;
@@ -103,10 +107,10 @@
         outline-offset: -7px;
       }
 
-      @media (hover: hover) {
-        &:hover .profile-security__edit-icon {
-          color: var(--profile-icon-hover-ink);
-          background-color: var(--profile-icon-hover);
+      @include control-hover {
+        .profile-security__edit-icon {
+          color: var(--control-hover-text);
+          background-color: var(--control-hover-surface);
         }
       }
 

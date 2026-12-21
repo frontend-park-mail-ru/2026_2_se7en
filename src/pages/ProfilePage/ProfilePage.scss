@@ -1,7 +1,5 @@
 .profile-page {
   --profile-content-inset: 1.5rem;
-  --profile-icon-hover: #f5faff;
-  --profile-icon-hover-ink: #142033;
   display: block;
   flex: 1;
   min-width: 0;
@@ -88,10 +86,8 @@
       pointer-events: none;
     }
 
-    @media (hover: hover) {
-      &:hover {
-        background-color: var(--profile-icon-hover);
-      }
+    @include control-hover {
+      background-color: var(--control-hover-surface);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -127,7 +123,7 @@
     color: $gray-500;
   }
 
-  a:not(.profile-page__back):focus-visible,
+  a:not(.profile-page__back, .labeled-back):focus-visible,
   button:not(.profile-overview__copy):focus-visible {
     outline: 2px solid $blue-600;
     outline-offset: 2px;
@@ -144,6 +140,12 @@
     padding: 1rem;
     scrollbar-gutter: auto;
 
+    &__heading {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
     &__chat-back.button {
       display: inline-flex;
       margin-inline-start: -0.75rem;
@@ -153,8 +155,6 @@
 
 html[data-theme='dark'] .profile-page {
   --profile-focus: var(--dark-focus-border);
-  --profile-icon-hover: var(--dark-hover-bg);
-  --profile-icon-hover-ink: var(--dark-white);
 
   .profile-page__title,
   .profile-page__form-title,
@@ -198,7 +198,7 @@ html[data-theme='dark'] .profile-page {
   .profile-menu {
     --profile-tab-fill: var(--dark-hover-bg);
     --profile-tab-ink: var(--dark-strong-text);
-    --profile-tab-idle-ink: var(--dark-placeholder);
+    --profile-tab-idle-ink: var(--dark-strong-text);
   }
 
   .profile-menu__marker {
@@ -210,16 +210,20 @@ html[data-theme='dark'] .profile-page {
     background-color: transparent;
   }
 
-  .button_secondary {
-    color: var(--dark-text);
+  .button_secondary:not(.profile-contact-actions__remove) {
     background-color: var(--dark-input-bg);
+    color: var(--dark-text);
   }
 
-  @media (hover: hover) {
-    .button_ghost:not(.profile-overview__copy, .profile-page__back):hover,
-    .button_secondary:hover {
-      background-color: var(--dark-hover-bg);
-      color: var(--dark-strong-text);
+  .profile-contact-actions__remove {
+    color: var(--dark-danger-text);
+  }
+
+  .button_ghost:not(.profile-overview__copy, .profile-page__back),
+  .button_secondary:not(.profile-contact-actions__remove) {
+    @include control-hover {
+      background-color: var(--control-hover-surface);
+      color: var(--control-hover-text);
     }
   }
 
@@ -227,7 +231,7 @@ html[data-theme='dark'] .profile-page {
     color: var(--dark-focus-border);
   }
 
-  a:not(.profile-page__back):focus-visible,
+  a:not(.profile-page__back, .labeled-back):focus-visible,
   button:not(.profile-overview__copy):focus-visible {
     outline-color: var(--profile-focus);
   }
@@ -239,10 +243,6 @@ html[data-theme='dark'] .profile-page {
 
   .profile-field__toggle {
     color: var(--dark-placeholder);
-
-    &:hover {
-      color: var(--dark-strong-text);
-    }
   }
 
   .profile-field__input .input__field,

@@ -15,6 +15,7 @@ type BaseEvents = {
 
   'ws:event': WsServerEvent;
   'ws:reconnected': void;
+  'ws:disconnected': void;
 
   /** Сервер вернул 401 — сессия истекла, нужен редирект на логин. */
   'auth:unauthorized': void;

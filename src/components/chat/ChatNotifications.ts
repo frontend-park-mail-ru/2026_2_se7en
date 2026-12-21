@@ -5,6 +5,7 @@ import { MessageNotificationCard } from './MessageNotificationCard.ts';
 import type { MessageNotificationPreview } from '@/api/chats/chats.types.ts';
 import { ROUTES } from '@/constants/Routes.ts';
 import { STATUSES } from '@/constants/Statuses.ts';
+import { clearSystemNotifications } from '@/helpers/Notifications.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
 import notificationSound from './notification.wav';
 import { router } from '@/helpers/Router.ts';
@@ -58,11 +59,12 @@ export function initChatNotifications(): void {
   const cards = new Map<string, NotificationCard>();
   const seenMessages = new Set<string>();
 
-  const audio = new Audio(notificationSound);
-  audio.preload = 'auto';
+  const audio = new Audio();
 
   const playSound = () => {
-    if (!getNotificationSettings().sound) return;
+    const settings = getNotificationSettings();
+    if (!settings.browser || !settings.sound) return;
+    if (!audio.src) audio.src = notificationSound;
     audio.currentTime = 0;
     void audio.play().catch(() => undefined);
   };
@@ -87,7 +89,12 @@ export function initChatNotifications(): void {
   const updateMessage = async (card: NotificationCard, key: string) => {
     const message = card.message;
     if (!message) return;
-    if (!getNotificationSettings().showText) {
+    const settings = getNotificationSettings();
+    if (!settings.browser) {
+      removeCard(key);
+      return;
+    }
+    if (!settings.showText) {
       message.request?.abort();
       message.request = undefined;
       message.preview = undefined;
@@ -105,7 +112,15 @@ export function initChatNotifications(): void {
       );
       if (request.signal.aborted || cards.get(key) !== card || card.message !== message) return;
       message.request = undefined;
-      if (!getNotificationSettings().showText) return;
+      const current = getNotificationSettings();
+      if (!current.browser) {
+        removeCard(key);
+        return;
+      }
+      if (!current.showText) {
+        void updateMessage(card, key);
+        return;
+      }
       if (result.success) {
         message.preview = result.data;
       } else if (
@@ -123,6 +138,7 @@ export function initChatNotifications(): void {
   };
 
   const show = (chatId: string, kind: NotificationKind, messageId?: string) => {
+    if (!getNotificationSettings().browser) return;
     const key = kind + ':' + chatId;
     let card = cards.get(key);
     const isNew = !card;
@@ -180,20 +196,29 @@ export function initChatNotifications(): void {
     if (isNew) playSound();
   };
 
-  let showText = getNotificationSettings().showText;
-  eventBus.on('notifications:settings', (settings) => {
-    for (const [key, card] of cards) {
-      if (card.muteButton) updateMuteButton(card.muteButton);
-      if (card.message && showText !== settings.showText) void updateMessage(card, key);
-    }
-    showText = settings.showText;
-  });
-
   const clearCards = () => {
     for (const key of cards.keys()) removeCard(key);
     seenMessages.clear();
     audio.pause();
+    clearSystemNotifications();
   };
+  let showText = getNotificationSettings().showText;
+  eventBus.on('notifications:settings', () => {
+    const settings = getNotificationSettings();
+    if (!settings.browser) {
+      clearCards();
+    } else {
+      if (!settings.sound) audio.pause();
+      if (!settings.showText && showText) clearSystemNotifications();
+      for (const [key, card] of cards) {
+        if (card.muteButton) updateMuteButton(card.muteButton);
+        if (card.message && showText !== settings.showText) void updateMessage(card, key);
+      }
+    }
+    showText = settings.showText;
+  });
+
+  window.addEventListener('pagehide', clearCards);
   eventBus.on('user:logout', clearCards);
   eventBus.on('auth:unauthorized', clearCards);
   eventBus.on('user:login', clearCards);

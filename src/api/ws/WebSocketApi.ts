@@ -1,3 +1,4 @@
+import { batchSignals } from '@/reactive/Signal.ts';
 import { debugError } from '@/helpers/DebugError.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
 import {
@@ -26,6 +27,7 @@ export class WebSocketApi {
     private readonly onEvent: WsEventHandler,
     private readonly onError: WsErrorHandler,
     private readonly onConnected?: WsConnectedHandler,
+    private readonly onDisconnected?: () => void,
   ) {}
 
   isConnected(): boolean {
@@ -100,6 +102,7 @@ export class WebSocketApi {
         }
 
         this.socket = null;
+        this.onDisconnected?.();
         if (!this.stopped) {
           this.scheduleReconnect();
         }
@@ -155,6 +158,7 @@ export class WebSocketApi {
     const socket = this.socket;
     this.socket = null;
     socket?.close();
+    if (socket) this.onDisconnected?.();
     this.subscriptions.clear();
   }
 
@@ -179,9 +183,10 @@ export class WebSocketApi {
 }
 
 export const chatSocket = new WebSocketApi(
-  (event) => eventBus.emit('ws:event', event),
+  (event) => batchSignals(() => eventBus.emit('ws:event', event)),
   (error) => debugError('WebSocket: ' + String(error)),
   (reconnected) => {
     if (reconnected) eventBus.emit('ws:reconnected');
   },
+  () => eventBus.emit('ws:disconnected'),
 );

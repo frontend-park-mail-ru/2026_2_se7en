@@ -1,7 +1,9 @@
 import './ChannelCommentsModal.scss';
+import type { Attachment } from '@/api/chats/attachments/AttachmentsApi.ts';
 import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
 import type { ChatAreaOptions } from './chat.types.ts';
+import { MessageAttachments } from './attachments/MessageAttachments.ts';
 import { MessageEditForm } from './MessageEditForm.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { MessagePickerButton, MessageSendButton, renderMessagePicker } from './MessageSendForm.ts';
@@ -33,10 +35,12 @@ export interface ChannelCommentsModalOptions extends Pick<
   | 'replyingTo'
   | 'messageEditPickerOpen'
 > {
+  postId: string;
   channelName: string;
   inert?: boolean;
   postText: string;
   postStickerId?: string;
+  postAttachments?: Attachment[];
   postTime: string;
   comments: ChannelCommentView[];
   commentsCount: number;
@@ -110,7 +114,7 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
           `;
 
       return `
-        <article class="channel-comments__item chat-area__message-row chat-area__message-row_group${comment.isOwn ? ' channel-comments__item_own chat-area__message-row_outgoing' : ''}" data-channel-comment-id="${id}" data-scroll-row="${id}" data-message-id="${id}" tabindex="-1">
+        <article class="channel-comments__item chat-area__message-row chat-area__message-row_group${comment.isOwn ? ' channel-comments__item_own chat-area__message-row_outgoing' : ''}${menuOpen ? ' chat-area__message-row_context-open' : ''}" data-channel-comment-id="${id}" data-scroll-row="${id}" data-message-id="${id}" tabindex="-1">
           <div class="channel-comments__actions-anchor" data-message-actions aria-hidden="true"></div>
           ${avatar}
           ${comment.isDeleted ? content : `<div class="chat-area__message${comment.isOwn ? ' chat-area__message_outgoing' : ''}${!comment.isOwn ? ' chat-area__message_group' : ''}${comment.replyTo ? ' chat-area__message_reply' : ''}${comment.stickerId ? ' chat-area__message_sticker-only' : ''}">${content}</div>`}
@@ -162,8 +166,8 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
     : '';
 
   return `
-    <div class="channel-comments" data-channel-comments-backdrop${options.inert ? ' inert' : ''}>
-      <section class="channel-comments__dialog" role="dialog" aria-modal="true" aria-labelledby="channel-comments-title" tabindex="-1">
+    <div class="channel-comments" data-channel-comments-backdrop data-attachment-branch-key="channel-comments:${escapeHtml(options.postId)}"${options.inert ? ' inert' : ''}>
+      <section class="channel-comments__dialog" data-attachment-scroll role="dialog" aria-modal="true" aria-labelledby="channel-comments-title" tabindex="-1">
         <header class="channel-comments__header">
           <div>
             <h2 id="channel-comments-title">Обсуждение</h2>
@@ -176,7 +180,8 @@ export function ChannelCommentsModal(options: ChannelCommentsModalOptions): stri
             <span class="channel-comments__channel-mark" aria-hidden="true">${escapeHtml(options.channelName.slice(0, 1).toLocaleUpperCase('ru-RU'))}</span>
             <span><strong>${escapeHtml(options.channelName)}</strong><time>${escapeHtml(options.postTime)}</time></span>
           </div>
-          <p>${options.postStickerId ? `<span class="chat-area__sticker-message">${renderStickerImage(options.postStickerId)}</span>` : escapeHtml(options.postText)}</p>
+          ${options.postStickerId || options.postText ? `<p>${options.postStickerId ? `<span class="chat-area__sticker-message">${renderStickerImage(options.postStickerId)}</span>` : escapeHtml(options.postText)}</p>` : ''}
+          ${options.postAttachments?.length ? MessageAttachments(options.postAttachments) : ''}
         </article>
         <div class="channel-comments__list" data-channel-comments-list aria-live="polite" aria-busy="${options.loading}">
           ${options.hasMore ? Button({ text: 'Показать предыдущие комментарии', mode: 'unstyled', className: 'channel-comments__older', attrs: { 'data-channel-comments-older': '' } }) : ''}

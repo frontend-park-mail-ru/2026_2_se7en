@@ -2,6 +2,7 @@ import '@/pages/ProfilePage/ProfilePage.scss';
 import { Button } from '@/components/core/Button';
 import { ContactsApi } from '@/api/contacts/ContactsApi';
 import { DefaultLayout } from '@/layouts/DefaultLayout';
+import { LabeledBack } from '@/components/core/LabeledBack';
 import { Page } from '@/pages/Page';
 import { ProfileContactActions } from '@/components/profile/ProfileContactActions';
 import { ProfileOverview } from '@/components/profile/ProfileOverview';
@@ -10,6 +11,7 @@ import { USING_MOCK } from '@/api/api.constants';
 import { UserProfilePageModel } from './UserProfilePage.model';
 import { bindCopyValue } from '@/helpers/CopyValue';
 import { chatMuteRow } from '@/components/chat/ChatMuteRow';
+import { closeAttachmentViewer } from '@/components/chat/attachments/AttachmentImageViewer';
 import { escapeHtml } from '@/helpers/EscapeHtml';
 import { router } from '@/helpers/Router';
 import { user } from '@/store/User';
@@ -30,7 +32,7 @@ export class UserProfilePage extends Page {
       <div class="profile-page">
         <main class="profile-page__main">
           <header class="profile-page__header">
-            <a href="${ROUTES.CONTACTS}" class="profile-overview__back">← К контактам</a>
+            ${LabeledBack('К контактам', { href: ROUTES.CONTACTS }, 'profile-overview__back')}
             <h1 class="profile-page__title">Профиль пользователя</h1>
           </header>
           ${USING_MOCK.CONTACTS ? '<p class="profile-overview__notice">Демонстрационные профили. Контакты сохраняются в этом браузере.</p>' : ''}
@@ -123,6 +125,7 @@ export class UserProfilePage extends Page {
   }
 
   unmount(): void {
+    closeAttachmentViewer('profile-avatar:');
     window.removeEventListener('popstate', this.loadProfile);
     this.contactActions?.destroy();
     this.layout.unmount();

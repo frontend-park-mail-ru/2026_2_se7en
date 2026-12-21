@@ -111,6 +111,7 @@ export interface GroupAction {
 }
 
 export interface GroupMembersView {
+  searchQuery?: string;
   inert?: boolean;
   loading?: boolean;
   error?: string;

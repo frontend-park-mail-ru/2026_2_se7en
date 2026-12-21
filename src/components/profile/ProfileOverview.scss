@@ -1,9 +1,6 @@
 .profile-overview {
   &__back {
-    display: inline-block;
     margin-bottom: 0.75rem;
-    color: $blue-600;
-    font-size: 0.875rem;
   }
   &__notice {
     margin-bottom: 1rem;
@@ -203,7 +200,7 @@
 
     &::before {
       z-index: -1;
-      background: var(--profile-icon-hover);
+      background: var(--control-hover-surface);
       opacity: 0;
       transition: opacity $transition-fast ease-in-out;
     }
@@ -243,13 +240,12 @@
       display: flex;
     }
 
-    @media (hover: hover) {
-      &:hover {
-        color: var(--profile-icon-hover-ink);
+    @include control-hover {
+      background-color: transparent;
+      color: var(--control-hover-text);
 
-        &::before {
-          opacity: 1;
-        }
+      &::before {
+        opacity: 1;
       }
     }
 

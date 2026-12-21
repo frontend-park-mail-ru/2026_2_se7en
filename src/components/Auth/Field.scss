@@ -59,8 +59,8 @@
     transform: translateY(-50%);
     @include transition-colors;
 
-    &:hover {
-      color: $gray-700;
+    @include control-hover {
+      color: var(--control-hover-text);
     }
 
     .is-hidden {

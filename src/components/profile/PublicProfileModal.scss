@@ -39,10 +39,22 @@
     font-size: 28px;
     line-height: 1;
 
-    &:hover,
+    transition:
+      background-color $transition-fast ease,
+      color $transition-fast ease;
+
+    @include control-hover {
+      color: var(--control-hover-text);
+      background-color: var(--control-hover-surface);
+    }
+
     &:focus-visible {
-      color: $gray-900;
-      background: $gray-50;
+      outline: 2px solid var(--dark-focus-border, #{$blue-600});
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
     }
   }
 
@@ -73,15 +85,6 @@
     min-height: 38px;
     padding: 8px 16px;
     white-space: nowrap;
-
-    &::before {
-      content: '';
-      width: 10px;
-      height: 12px;
-      border: 1px solid currentColor;
-      border-radius: 2px;
-      box-shadow: -2px -2px 0 -1px currentColor;
-    }
   }
 
   &__actions {
@@ -136,9 +139,14 @@
     background-color 150ms ease,
     border-color 150ms ease;
 
-  &:hover:not(:disabled),
+  @include control-hover {
+    background-color: var(--control-hover-danger);
+    border-color: var(--remove-ink);
+    color: var(--remove-ink);
+  }
+
   &:active:not(:disabled) {
-    background: color-mix(in srgb, var(--remove-ink) 12%, transparent);
+    background-color: var(--control-hover-danger);
     border-color: var(--remove-ink);
   }
 
@@ -195,11 +203,6 @@ html[data-theme='dark'] .public-profile-modal__actions .public-profile-modal__re
   .public-profile-modal__header h2 {
     color: inherit;
   }
-  .public-profile-modal__close {
-    width: auto;
-    font-size: 13px;
-    padding-inline: 8px;
-  }
   .profile-card {
     background: var(--dark-surface, white);
   }
@@ -221,10 +224,8 @@ html[data-theme='dark'] .public-profile-modal__actions .public-profile-modal__re
     display: grid;
     gap: 8px;
   }
-  .public-profile-modal__close {
+  .public-profile-modal__back {
     grid-row: 1;
-    justify-self: start;
-    color: #267cca;
   }
   .profile-card {
     display: grid;
@@ -254,4 +255,9 @@ html[data-theme='dark'] .public-profile-modal__actions .public-profile-modal__re
   .public-profile-modal_dialog-gallery .public-profile-modal__dialog {
     width: 100%;
   }
+}
+
+html[data-theme='dark'] .public-profile-modal__field {
+  background-color: var(--dark-input-bg);
+  box-shadow: inset 0 0 0 1px var(--dark-border);
 }

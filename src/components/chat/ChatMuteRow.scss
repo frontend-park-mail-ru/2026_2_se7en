@@ -58,3 +58,15 @@
     line-height: 16px;
   }
 }
+
+.chat-mute-row {
+  @include transition-colors;
+
+  @include control-hover {
+    background-color: color-mix(
+      in srgb,
+      var(--control-hover-surface) 92%,
+      var(--control-hover-text)
+    );
+  }
+}

@@ -57,8 +57,9 @@ $chat-text-color: #142033;
     background: #000;
     border-radius: 14px;
 
-    &:hover {
-      background: #1d2531;
+    @include transition-colors;
+    @include control-hover {
+      background-color: var(--control-hover-primary);
     }
 
     &:focus-visible {
@@ -101,12 +102,18 @@ $chat-text-color: #142033;
       outline-offset: 2px;
     }
 
-    &:hover {
-      background: #dcecff;
+    @include transition-colors;
+    &:not(&_active) {
+      @include control-hover {
+        background-color: color-mix(
+          in srgb,
+          var(--control-hover-surface) 92%,
+          var(--control-hover-text)
+        );
+      }
     }
 
-    &_active,
-    &_active:hover {
+    &_active {
       color: #fff;
       background: #142033;
       border-color: #142033;
@@ -186,8 +193,9 @@ $chat-text-color: #142033;
     font-size: 14px;
     font-weight: 600;
 
-    &:hover {
-      background: #1d2531;
+    @include transition-colors;
+    @include control-hover {
+      background-color: var(--control-hover-primary);
     }
   }
 
@@ -254,7 +262,11 @@ $chat-text-color: #142033;
       font-size: 14px;
       font-weight: 600;
 
-      &:hover,
+      @include transition-colors;
+      @include control-hover {
+        background-color: var(--control-hover-surface);
+      }
+
       &:focus-visible {
         outline: none;
         background: #eaf5ff;
@@ -274,7 +286,13 @@ $chat-text-color: #142033;
   background: #fff;
   border-radius: 14px;
 
-  &:hover,
+  @include transition-colors;
+  &:not(.chat-item_active) {
+    @include control-hover {
+      background-color: var(--control-hover-surface);
+    }
+  }
+
   &_active {
     background: #eaf5ff;
   }
@@ -484,5 +502,17 @@ $chat-text-color: #142033;
     &:disabled {
       opacity: 0.65;
     }
+  }
+}
+
+.chat-panel__search-more {
+  @include transition-colors;
+
+  @include control-hover {
+    background-color: color-mix(
+      in srgb,
+      var(--control-hover-surface) 92%,
+      var(--control-hover-text)
+    );
   }
 }

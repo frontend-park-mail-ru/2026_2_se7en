@@ -40,8 +40,8 @@ export class ChatsApi extends ServerApi {
     return this._request<ChatsResponse>(`${GET_CHATS_URL}?${joinSearchParams(paramsWithDefaults)}`);
   }
 
-  static getChat(id: string): Promise<ApiResult<ChatDetailResponse>> {
-    return this._request<ChatDetailResponse>(chatUrl(id));
+  static getChat(id: string, signal?: AbortSignal): Promise<ApiResult<ChatDetailResponse>> {
+    return this._request<ChatDetailResponse>(chatUrl(id), { signal });
   }
 
   static setMuted(id: string, muted: boolean): Promise<ApiResult<ChatMuteResponse>> {
@@ -63,11 +63,17 @@ export class ChatsApi extends ServerApi {
     before?: string | MessageCursor,
     search?: string,
     limit = 50,
+    signal?: AbortSignal,
   ): Promise<ApiResult<ListMessagesResponse>> {
     const cursor = typeof before === 'string' ? { before } : before;
-    const query = joinSearchParams({ limit, ...cursor, q: search });
+    const query = joinSearchParams({
+      limit,
+      ...cursor,
+      ...(cursor?.from_unread && { context: true }),
+      q: search,
+    });
 
-    return this._request<ListMessagesResponse>(`${chatMessagesUrl(id)}?${query}`);
+    return this._request<ListMessagesResponse>(`${chatMessagesUrl(id)}?${query}`, { signal });
   }
 
   static searchMessages(
@@ -137,8 +143,8 @@ export class ChatsApi extends ServerApi {
     );
   }
 
-  static getMembers(id: string): Promise<ApiResult<ListMembersResponse>> {
-    return this._request<ListMembersResponse>(chatMembersUrl(id));
+  static getMembers(id: string, signal?: AbortSignal): Promise<ApiResult<ListMembersResponse>> {
+    return this._request<ListMembersResponse>(chatMembersUrl(id), { signal });
   }
 
   static createGroup(data: CreateGroupRequest): Promise<ApiResult<ChatDetailResponse>> {

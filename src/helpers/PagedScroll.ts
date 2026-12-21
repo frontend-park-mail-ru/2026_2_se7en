@@ -20,7 +20,7 @@ export function renderPageControl(
           ? 'Повторить загрузку'
           : label,
     mode: 'unstyled',
-    className,
+    className: ['pagination-control', className].filter(Boolean).join(' '),
     disabled: state.pending !== null,
     attrs: {
       'data-page-direction': direction,
@@ -36,6 +36,12 @@ export class PagedScroll {
   private key: string | undefined;
   private top = 0;
   private pinned = false;
+  private fillFrame = 0;
+  private lastFill?: {
+    key: string | undefined;
+    edge: string;
+    direction: PageDirection;
+  };
   private anchor: { id: string; top: number } | null = null;
 
   constructor(
@@ -47,6 +53,7 @@ export class PagedScroll {
   capture(container: HTMLElement): void {
     this.disconnect();
     const root = container.querySelector<HTMLElement>(this.rootSelector);
+    if (root?.dataset.scrollKey !== this.key) this.lastFill = undefined;
     this.key = root?.dataset.scrollKey;
     this.anchor = null;
     this.top = root?.scrollTop ?? 0;
@@ -56,7 +63,7 @@ export class PagedScroll {
     const bounds = root.getBoundingClientRect();
     this.pinned =
       this.startAtBottom &&
-      !root.querySelector('[data-page-direction="previous"]') &&
+      root.dataset.hasNewer !== 'true' &&
       root.scrollHeight - root.clientHeight - root.scrollTop <= 2;
     for (const row of root.querySelectorAll<HTMLElement>('[data-scroll-row]')) {
       const rect = row.getBoundingClientRect();
@@ -71,22 +78,27 @@ export class PagedScroll {
     const root = container.querySelector<HTMLElement>(this.rootSelector);
     if (!root) return;
 
+    const currentTop = root.scrollTop;
+    let desiredTop = this.top;
     if (this.key !== root.dataset.scrollKey || this.pinned) {
-      root.scrollTop = this.startAtBottom ? root.scrollHeight : 0;
-    } else {
-      root.scrollTop = this.top;
-      const anchor = this.anchor;
-      if (anchor) {
-        const row = [...root.querySelectorAll<HTMLElement>('[data-scroll-row]')].find(
-          (item) => item.dataset.scrollRow === anchor.id,
-        );
-        if (row) {
-          root.scrollTop +=
-            row.getBoundingClientRect().top - root.getBoundingClientRect().top - anchor.top;
-        }
-      }
+      desiredTop = this.startAtBottom ? Math.max(0, root.scrollHeight - root.clientHeight) : 0;
+    } else if (this.anchor) {
+      const row = root.querySelector<HTMLElement>(
+        `[data-scroll-row="${CSS.escape(this.anchor.id)}"]`,
+      );
+      if (row)
+        desiredTop =
+          currentTop +
+          row.getBoundingClientRect().top -
+          root.getBoundingClientRect().top -
+          this.anchor.top;
     }
+    if (Math.abs(currentTop - desiredTop) > 0.5) root.scrollTop = desiredTop;
 
+    if (this.startAtBottom) {
+      this.bindHistoryPagination(root);
+      return;
+    }
     const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-page-direction]')];
     for (const button of buttons) {
       button.onclick = () => this.load(button.dataset.pageDirection as PageDirection);
@@ -94,10 +106,6 @@ export class PagedScroll {
     if (!buttons.some((button) => !button.disabled && button.hasAttribute('data-page-observe')))
       return;
 
-    if (this.startAtBottom) {
-      this.bindHistoryPagination(root, buttons);
-      return;
-    }
     if (!buttons.some((button) => !button.disabled) || typeof IntersectionObserver === 'undefined')
       return;
 
@@ -120,7 +128,7 @@ export class PagedScroll {
     }
   }
 
-  private bindHistoryPagination(root: HTMLElement, buttons: HTMLButtonElement[]): void {
+  private bindHistoryPagination(root: HTMLElement): void {
     this.gestureListeners = new AbortController();
     const options = { passive: true, signal: this.gestureListeners.signal };
     let lastTop = root.scrollTop;
@@ -129,25 +137,63 @@ export class PagedScroll {
     let touchY: number | null = null;
     let requested = false;
 
+    const available = (direction: PageDirection): boolean =>
+      root.dataset[direction === 'next' ? 'hasOlder' : 'hasNewer'] === 'true';
     const loadNearEdge = (direction: PageDirection): void => {
-      if (requested || !root.isConnected || !root.clientHeight) return;
-      const button = buttons.find(
-        (item) =>
-          item.dataset.pageDirection === direction &&
-          !item.disabled &&
-          item.hasAttribute('data-page-observe'),
-      );
-      if (!button) return;
-      const view = root.getBoundingClientRect();
-      const bounds = button.getBoundingClientRect();
-      const distance = direction === 'next' ? view.top - bounds.bottom : bounds.top - view.bottom;
+      if (
+        requested ||
+        !root.isConnected ||
+        !root.clientHeight ||
+        root.getAttribute('aria-busy') === 'true' ||
+        !available(direction) ||
+        root.dataset.pageError === direction
+      )
+        return;
+      const distance =
+        direction === 'next'
+          ? root.scrollTop
+          : root.scrollHeight - root.clientHeight - root.scrollTop;
       if (distance > PAGINATION_EDGE_DISTANCE_PX) return;
       requested = true;
       this.load(direction);
     };
 
+    for (const button of root.querySelectorAll<HTMLButtonElement>('[data-history-retry]')) {
+      button.onclick = () => {
+        this.lastFill = undefined;
+        this.load(button.dataset.historyRetry as PageDirection);
+      };
+    }
+    if (!available('next') && !available('previous')) return;
+    this.fillFrame = requestAnimationFrame(() => {
+      const height = root.clientHeight;
+      if (
+        !root.isConnected ||
+        !height ||
+        root.scrollHeight - height > 1 ||
+        root.getAttribute('aria-busy') === 'true' ||
+        root.dataset.pageError
+      )
+        return;
+      const direction = available('next') ? 'next' : 'previous';
+      const rows = root.querySelectorAll<HTMLElement>('[data-scroll-row]');
+      const edge = rows[direction === 'next' ? 0 : rows.length - 1]?.dataset.scrollRow;
+      const key = root.dataset.scrollKey;
+      if (
+        !edge ||
+        (this.lastFill &&
+          this.lastFill.key === key &&
+          this.lastFill.direction === direction &&
+          this.lastFill.edge === edge)
+      )
+        return;
+      this.lastFill = { key, edge, direction };
+      loadNearEdge(direction);
+    });
+
     const navigate = (direction: PageDirection): void => {
       lastTop = root.scrollTop;
+      this.lastFill = undefined;
       gesture = { direction, validUntil: performance.now() + PAGINATION_GESTURE_LIFETIME_MS };
       loadNearEdge(direction);
     };
@@ -260,6 +306,7 @@ export class PagedScroll {
   }
 
   disconnect(): void {
+    cancelAnimationFrame(this.fillFrame);
     this.gestureListeners?.abort();
     this.gestureListeners = null;
     this.observer?.disconnect();

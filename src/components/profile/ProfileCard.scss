@@ -37,8 +37,8 @@
         opacity: 1;
       }
 
-      @media (hover: hover) {
-        &:hover .profile-card__avatar-overlay {
+      @include control-hover {
+        .profile-card__avatar-overlay {
           opacity: 1;
         }
       }
@@ -57,7 +57,11 @@
       font-size: 0.625rem;
       font-weight: 600;
       opacity: 0;
-      transition: opacity 140ms ease;
+      transition: opacity $transition-fast ease;
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
 
       .icon {
         width: 20px;

@@ -33,6 +33,7 @@ import type {
   ChatsResponse,
   ListMembersResponse,
   ListMessagesResponse,
+  MessageCursor,
 } from '@/api/chats/chats.types.ts';
 import {
   allMockChannels,
@@ -95,11 +96,12 @@ export class ChannelsApi extends ServerApi {
   static async getChannelDetail(
     id: string,
     preview = false,
+    signal?: AbortSignal,
   ): Promise<ApiResult<ChannelDetailResponse>> {
     if (!USING_MOCK.CHANNELS) {
       const result = await this._request<BackendChannelDetail>(
         preview ? `${chatUrl(id)}/preview` : chatUrl(id),
-        { method: 'GET' },
+        { method: 'GET', signal },
       );
       if (result instanceof ApiError) return result;
       return new ApiSuccess(toChannelDetail(result.data), result.status);
@@ -113,12 +115,13 @@ export class ChannelsApi extends ServerApi {
   }
 
   /** Публикации канала. */
-  static async getChannelPosts(id: string): Promise<ApiResult<ListMessagesResponse>> {
-    if (!USING_MOCK.CHANNELS) {
-      return this._request<ListMessagesResponse>(`${channelMessagesUrl(id)}?limit=50`, {
-        method: 'GET',
-      });
-    }
+  static async getChannelPosts(
+    id: string,
+    cursor: Pick<MessageCursor, 'before' | 'after'>,
+    limit: number,
+    signal?: AbortSignal,
+  ): Promise<ApiResult<ListMessagesResponse>> {
+    if (!USING_MOCK.CHANNELS) return ChatsApi.getMessages(id, cursor, undefined, limit, signal);
 
     await delay();
     const channel = findMockChannel(id);
@@ -145,7 +148,17 @@ export class ChannelsApi extends ServerApi {
       updated_at: post.createdAt,
     }));
 
-    return new ApiSuccess({ items }, 200);
+    const ordered = items.sort(
+      (left, right) =>
+        left.created_at.localeCompare(right.created_at) || left.id.localeCompare(right.id),
+    );
+    const boundary = cursor.after ?? cursor.before;
+    const index = boundary ? ordered.findIndex((post) => post.id === boundary) : ordered.length;
+    const candidates = cursor.after ? ordered.slice(index + 1) : ordered.slice(0, index).reverse();
+    return new ApiSuccess(
+      { items: candidates.slice(0, limit), has_more: candidates.length > limit },
+      200,
+    );
   }
 
   static async getPostComments(

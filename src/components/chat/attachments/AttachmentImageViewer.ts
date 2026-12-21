@@ -15,6 +15,27 @@ export function closeAttachmentViewer(sourcePrefix?: string): void {
     activeViewer?.close();
 }
 
+function snapshot(
+  image: HTMLImageElement,
+  alt: string,
+  width: string,
+): HTMLCanvasElement | undefined {
+  const { naturalWidth, naturalHeight } = image;
+  const scale = Math.min(1, 1800 / Math.max(naturalWidth, naturalHeight));
+  const preview = document.createElement('canvas');
+  preview.width = Math.max(1, Math.round(naturalWidth * scale));
+  preview.height = Math.max(1, Math.round(naturalHeight * scale));
+  const context = preview.getContext('2d');
+  if (!context) return;
+  context.drawImage(image, 0, 0, preview.width, preview.height);
+  preview.className = 'attachment-image-viewer__photo attachment-image-viewer__photo_preview';
+  preview.setAttribute('role', 'img');
+  preview.setAttribute('aria-label', alt);
+  preview.style.setProperty('--image-viewer-preview-width', width);
+  preview.style.setProperty('--image-viewer-preview-ratio', String(naturalWidth / naturalHeight));
+  return preview;
+}
+
 function viewerPreview(
   link: HTMLElement,
   source: string,
@@ -29,32 +50,23 @@ function viewerPreview(
   )
     return;
 
-  const { naturalWidth, naturalHeight } = thumb;
-  const scale = Math.min(1, 1800 / Math.max(naturalWidth, naturalHeight));
-  const preview = document.createElement('canvas');
-  preview.width = Math.max(1, Math.round(naturalWidth * scale));
-  preview.height = Math.max(1, Math.round(naturalHeight * scale));
-  const context = preview.getContext('2d');
-  if (!context) return;
-  context.drawImage(thumb, 0, 0, preview.width, preview.height);
-  preview.className = 'attachment-image-viewer__photo attachment-image-viewer__photo_preview';
-  preview.setAttribute('role', 'img');
-  preview.setAttribute('aria-label', alt);
   const originalWidth = Number(link.dataset.mediaWidth);
   const width =
-    Number.isSafeInteger(originalWidth) && originalWidth > 0 ? originalWidth : naturalWidth;
-  preview.style.setProperty('--image-viewer-preview-width', `${width}px`);
-  preview.style.setProperty('--image-viewer-preview-ratio', String(naturalWidth / naturalHeight));
-  return preview;
+    Number.isSafeInteger(originalWidth) && originalWidth > 0 ? originalWidth : thumb.naturalWidth;
+  return snapshot(thumb, alt, `${width}px`);
 }
 
-export function openAttachmentImage(link: HTMLElement, source: string): void {
+function openViewer(
+  link: HTMLElement,
+  source: string,
+  label: string,
+  onClose?: () => void,
+): HTMLDialogElement {
   closeAttachmentViewer();
-  const generation = attachmentCacheGeneration();
   const dialog = document.createElement('dialog');
   dialog.className = 'attachment-image-viewer';
   dialog.dataset.attachmentViewerSource = source;
-  dialog.setAttribute('aria-label', 'Просмотр фотографии');
+  dialog.setAttribute('aria-label', label);
 
   const close = document.createElement('button');
   close.className = 'attachment-image-viewer__close';
@@ -63,23 +75,24 @@ export function openAttachmentImage(link: HTMLElement, source: string): void {
   close.setAttribute('aria-label', 'Закрыть фотографию');
   close.innerHTML = attachmentIcon('close');
 
-  const alt = link.dataset.attachmentName || 'Фотография';
-  const preview = viewerPreview(link, source, alt);
   dialog.append(close);
-  if (preview) dialog.append(preview);
-
-  let objectUrl: string | undefined;
-  const isCurrent = () =>
-    dialog.open && activeViewer === dialog && generation === attachmentCacheGeneration();
-
   dialog.addEventListener(
     'close',
     () => {
-      if (objectUrl) releaseAttachmentObjectUrl(objectUrl);
+      onClose?.();
       const shouldRestoreFocus = activeViewer === dialog;
       if (shouldRestoreFocus) activeViewer = undefined;
       dialog.remove();
-      if (shouldRestoreFocus && link.isConnected) link.focus({ preventScroll: true });
+      if (!shouldRestoreFocus) return;
+      const ownerId = link.dataset.viewProfileAvatar;
+      const trigger = link.isConnected
+        ? link
+        : ownerId
+          ? document.querySelector<HTMLElement>(
+              `[data-view-profile-avatar="${CSS.escape(ownerId)}"]`,
+            )
+          : null;
+      trigger?.focus({ preventScroll: true });
     },
     { once: true },
   );
@@ -97,6 +110,34 @@ export function openAttachmentImage(link: HTMLElement, source: string): void {
   document.body.append(dialog);
   dialog.showModal();
   close.focus({ preventScroll: true });
+
+  return dialog;
+}
+
+export function openRenderedProfileAvatar(link: HTMLButtonElement, image: HTMLImageElement): void {
+  if (!image.complete || !image.naturalWidth || !image.naturalHeight || !link.contains(image))
+    return;
+  const canvas = snapshot(image, 'Фото профиля', '100vw');
+  if (!canvas) return;
+  const dialog = openViewer(
+    link,
+    `profile-avatar:${link.dataset.viewProfileAvatar}`,
+    'Просмотр фото профиля',
+  );
+  dialog.append(canvas);
+}
+
+export function openAttachmentImage(link: HTMLElement, source: string): void {
+  const generation = attachmentCacheGeneration();
+  let objectUrl: string | undefined;
+  const dialog = openViewer(link, source, 'Просмотр фотографии', () => {
+    if (objectUrl) releaseAttachmentObjectUrl(objectUrl);
+  });
+  const alt = link.dataset.attachmentName || 'Фотография';
+  const preview = viewerPreview(link, source, alt);
+  if (preview) dialog.append(preview);
+  const isCurrent = () =>
+    dialog.open && activeViewer === dialog && generation === attachmentCacheGeneration();
 
   const showError = () => {
     if (!isCurrent()) return;

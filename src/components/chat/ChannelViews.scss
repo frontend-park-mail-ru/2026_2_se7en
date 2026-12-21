@@ -44,8 +44,13 @@
     font-size: 13px;
     font-weight: 600;
 
-    &:hover {
-      background: #eaf3fb;
+    @include transition-colors;
+    @include control-hover {
+      background-color: color-mix(
+        in srgb,
+        var(--control-hover-surface) 92%,
+        var(--control-hover-text)
+      );
     }
   }
 
@@ -175,8 +180,13 @@
         font-size: 11px;
       }
 
-      &:hover {
-        background: #eaf3fb;
+      @include transition-colors;
+      @include control-hover {
+        background-color: color-mix(
+          in srgb,
+          var(--control-hover-surface) 92%,
+          var(--control-hover-text)
+        );
       }
 
       &:focus-visible {
@@ -219,7 +229,14 @@
       background: #eaf3fb;
       border: 1px solid #718cac;
 
-      &:hover,
+      @include transition-colors;
+      @include control-hover {
+        background-color: color-mix(
+          in srgb,
+          var(--control-hover-surface) 92%,
+          var(--control-hover-text)
+        );
+      }
       &:focus-visible {
         background: #d7e9fc;
       }
@@ -229,7 +246,10 @@
       color: #fff;
       background: #000;
 
-      &:hover:not(:disabled),
+      @include transition-colors;
+      @include control-hover {
+        background-color: var(--control-hover-primary);
+      }
       &:focus-visible {
         background: #23466a;
       }
@@ -251,7 +271,10 @@
     font-weight: 600;
     cursor: pointer;
 
-    &:hover:not(:disabled),
+    @include transition-colors;
+    @include control-hover {
+      background-color: var(--control-hover-primary);
+    }
     &:focus-visible {
       background: #23466a;
     }
@@ -274,8 +297,13 @@
     font-size: 13px;
     font-weight: 600;
 
-    &:hover {
-      background: #eaf3fb;
+    @include transition-colors;
+    @include control-hover {
+      background-color: color-mix(
+        in srgb,
+        var(--control-hover-surface) 92%,
+        var(--control-hover-text)
+      );
     }
   }
 
@@ -464,8 +492,13 @@
     font-size: 11px;
     cursor: pointer;
 
-    &:hover {
-      background: #eaf3fb;
+    @include transition-colors;
+    @include control-hover {
+      background-color: color-mix(
+        in srgb,
+        var(--control-hover-surface) 92%,
+        var(--control-hover-text)
+      );
     }
   }
 
@@ -485,8 +518,9 @@
     font-weight: 600;
     cursor: pointer;
 
-    &:hover {
-      background: #1d2531;
+    @include transition-colors;
+    @include control-hover {
+      background-color: var(--control-hover-primary);
     }
   }
 }
@@ -505,7 +539,7 @@
       display: grid;
       grid-template-columns: 36px minmax(0, 1fr) auto;
       flex-basis: 64px;
-      padding: 0 10px;
+      padding: 0 16px;
       border-bottom: 0;
 
       h2 {
@@ -591,4 +625,16 @@
       flex: none;
     }
   }
+}
+
+.channel-view__back {
+  @include transition-colors;
+
+  @include control-hover {
+    background-color: var(--control-hover-surface);
+  }
+}
+
+label.channel-view__photo {
+  border-radius: $radius-sm;
 }
