@@ -157,7 +157,7 @@ export function PublicProfileModal(
         <div class="public-profile-modal__actions">
           ${
             profile.userId === user.getId()
-              ? ''
+              ? '<span>Это вы</span>'
               : Button({
                   text: profile.isRemovingContact
                     ? 'Удаляем…'

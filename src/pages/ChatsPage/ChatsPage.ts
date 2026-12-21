@@ -57,7 +57,7 @@ import type {
   ReturningChatPosition,
 } from './ChatsPage.types.ts';
 import { CHAT_HISTORY_LIMIT, GALLERY_LOADER_DELAY_MS } from './chats.constants.ts';
-import type { ChannelDetailResponse, ChannelSubscriber } from '@/api/channels/channels.types.ts';
+import type { ChannelDetailResponse } from '@/api/channels/channels.types.ts';
 import type {
   ChannelFormView,
   ContactPreview,
@@ -122,7 +122,7 @@ function toGroupMemberView(member: ChatMember): GroupMemberView {
     name,
     nickname: member.profile.nickname,
     initials,
-    status: member.is_online ? 'в сети' : member.profile.nickname,
+    status: member.is_online ? 'в сети' : 'не в сети',
     avatarUrl: member.profile.icon_url ?? undefined,
     role: member.role,
   };
@@ -234,7 +234,7 @@ export class ChatsPage extends Page {
   private channelAvatarFile: File | null = null;
   /** Модалка кадрирования аватара: цель — в какую форму попал файл. */
   private avatarCrop: AvatarCropState | null = null;
-  private channelSubscribers: ChannelSubscriber[] = [];
+  private channelSubscribers: ChatMember[] = [];
   private channelSubscriberQuery = '';
   private channelCommentsPostId: string | null = null;
   private channelComments: ChatMessage[] = [];
@@ -620,7 +620,7 @@ export class ChatsPage extends Page {
     if (chat && (detailView === 'channel-info' || detailView === 'channel-edit')) {
       const channelRole = role === 'creator' ? 'creator' : role ? 'subscriber' : 'guest';
       const subscriberOptions = {
-        subscribers: this.channelSubscribers,
+        subscribers: this.channelSubscribers.map(toGroupMemberView),
         searchQuery: this.channelSubscriberQuery,
         currentUserId,
         openMemberMenuId: this.openMemberMenuId,
@@ -963,7 +963,12 @@ export class ChatsPage extends Page {
     const active = this.model.activeChat.value;
     const dialog = contact ? null : active;
     const member = this.model.members.value.find((candidate) => candidate.user_id === userId);
-    let profile: Omit<PublicProfileData, 'id'> | undefined = contact ?? member?.profile;
+    const subscriber =
+      active?.type === 'channel' && (this.view === 'channel-info' || this.view === 'channel-edit')
+        ? this.channelSubscribers.find((candidate) => candidate.user_id === userId)
+        : undefined;
+    let profile: Omit<PublicProfileData, 'id'> | undefined =
+      contact ?? member?.profile ?? subscriber?.profile;
     const postId = this.channelCommentsPostId;
     if (!profile && !(commentId && postId)) return;
     const origin: PublicProfileOrigin = {
@@ -986,7 +991,7 @@ export class ChatsPage extends Page {
       profile = result.data;
     }
 
-    if (!contact && !this.contactsLoaded) {
+    if (userId !== user.getId() && !contact && !this.contactsLoaded) {
       await this.loadContacts();
       if (!this.container || !this.ownsPublicProfile(origin)) return;
       if (!this.contactsLoaded) {

@@ -78,6 +78,28 @@ export function updateMemberRowState(row: HTMLElement, selected: boolean): void 
   }
 }
 
+export function renderMemberIdentity(member: GroupMemberView, selectable = false): string {
+  const isOnline = member.status === 'в сети';
+  const caption = !selectable && member.role && !isOnline ? 'не в сети' : member.status;
+  const memberAvatar = avatar(member.initials, selectable, isOnline, member.avatarUrl);
+  const memberText = `
+    <span class="group-view__member-text">
+      <strong data-tooltip="${escapeHtml(member.name)}">${escapeHtml(member.name)}</strong>
+      ${!selectable && member.nickname ? `<small title="${escapeHtml('@' + member.nickname)}">${escapeHtml('@' + member.nickname)}</small>` : ''}
+      <small>${escapeHtml(caption)}</small>
+    </span>
+  `;
+  return selectable
+    ? `${memberAvatar}${memberText}`
+    : Button({
+        text: `${memberAvatar}${memberText}`,
+        mode: 'unstyled',
+        className: 'group-view__member-profile',
+        ariaLabel: `Открыть профиль ${member.name}`,
+        attrs: { 'data-open-user-profile': member.id },
+      });
+}
+
 function memberRow(
   member: GroupMemberView,
   options: {
@@ -88,27 +110,8 @@ function memberRow(
     menuOpen?: boolean;
   } = {},
 ): string {
-  const isOnline = member.status === 'в сети';
-  const caption = !options.selectable && member.role && !isOnline ? 'не в сети' : member.status;
-  const memberAvatar = avatar(member.initials, options.selectable, isOnline, member.avatarUrl);
-  const memberText = `
-    <span class="group-view__member-text">
-      <strong data-tooltip="${escapeHtml(member.name)}">${escapeHtml(member.name)}</strong>
-      ${!options.selectable && member.nickname ? `<small title="${escapeHtml('@' + member.nickname)}">${escapeHtml('@' + member.nickname)}</small>` : ''}
-      <small>${escapeHtml(caption)}</small>
-    </span>
-  `;
-  const memberIdentity = options.selectable
-    ? `${memberAvatar}${memberText}`
-    : Button({
-        text: `${memberAvatar}${memberText}`,
-        mode: 'unstyled',
-        className: 'group-view__member-profile',
-        ariaLabel: `Открыть профиль ${member.name}`,
-        attrs: { 'data-open-user-profile': member.id },
-      });
   const content = `
-      ${memberIdentity}
+      ${renderMemberIdentity(member, options.selectable)}
       ${options.selectable ? checkIcon(Boolean(options.selected)) : ''}
       ${!options.selectable && member.role ? `<span class="group-view__role">${member.role === 'creator' ? 'Создатель' : member.role === 'admin' ? 'Администратор' : 'Участник'}</span>` : ''}
       ${

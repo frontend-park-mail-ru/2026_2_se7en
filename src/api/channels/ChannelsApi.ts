@@ -20,7 +20,6 @@ import {
 } from '@/api/channels/channels.constants.ts';
 import type {
   ChannelDetailResponse,
-  ChannelSubscriber,
   CreateChannelRequest,
   RecordChannelViewsRequest,
   RecordChannelViewsResponse,
@@ -503,22 +502,9 @@ export class ChannelsApi extends ServerApi {
   }
 
   /** Подписчики канала (участники чата). */
-  static async getSubscribers(id: string): Promise<ApiResult<{ items: ChannelSubscriber[] }>> {
+  static async getSubscribers(id: string): Promise<ApiResult<ListMembersResponse>> {
     if (!USING_MOCK.CHANNELS) {
-      const result = await this._request<ListMembersResponse>(`${chatUrl(id)}/members`, {
-        method: 'GET',
-      });
-      if (result instanceof ApiError) return result;
-      const items: ChannelSubscriber[] = result.data.items.map((member) => ({
-        user_id: member.user_id,
-        name:
-          [member.profile.first_name, member.profile.last_name].filter(Boolean).join(' ').trim() ||
-          member.profile.nickname,
-        initials: member.profile.nickname.slice(0, 2).toUpperCase(),
-        status: member.is_online ? 'в сети' : 'не в сети',
-        avatarUrl: member.profile.icon_url ?? null,
-      }));
-      return new ApiSuccess({ items }, result.status);
+      return this._request<ListMembersResponse>(`${chatUrl(id)}/members`);
     }
 
     await delay();
