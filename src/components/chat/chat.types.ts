@@ -1,10 +1,14 @@
 import type { PaginationState } from '@/helpers/PagedWindow.ts';
 import type { ChannelPublishPolicy, Message, MessageDeleteScope } from '@/api/chats/chats.types.ts';
 
+/** Вкладка общего пикера эмодзи, стикеров и текстовых смайликов. */
+export type MessagePickerTab = 'emoji' | 'stickers' | 'kaomoji';
+
 /** Роль пользователя в канале. */
 export type ChannelRole = 'creator' | 'subscriber' | 'guest';
 
 export interface MessageEditView {
+  allowEmpty?: boolean;
   draft?: string;
   error?: string;
 }
@@ -19,9 +23,11 @@ export interface MessageDeleteView {
 }
 
 export interface MessageReplyView {
+  thumbnail?: string;
   id: string;
   authorName: string;
   text: string;
+  stickerId?: string;
 }
 
 /** Настройки отображения области диалога. */
@@ -53,6 +59,9 @@ export interface ChatAreaOptions {
   messageActionPending?: boolean;
   replyTargetId?: string;
   channelRole?: ChannelRole;
+  messagePickerOpen?: boolean;
+  messagePickerTab?: MessagePickerTab;
+  messageEditPickerOpen?: boolean;
 }
 
 /** Доступные фильтры списка чатов. */
@@ -95,7 +104,14 @@ export interface GroupFormView {
   submitting?: boolean;
 }
 
+export interface GroupAction {
+  leave: boolean;
+  transfer: boolean;
+  userId: string;
+}
+
 export interface GroupMembersView {
+  searchQuery?: string;
   inert?: boolean;
   loading?: boolean;
   error?: string;
@@ -104,7 +120,8 @@ export interface GroupMembersView {
   canManage?: boolean;
   canManageRoles?: boolean;
   canDeleteGroup?: boolean;
-  leaveConfirmOpen?: boolean;
+  action?: GroupAction | null;
+  pending?: boolean;
 }
 
 /** Состояние формы создания/редактирования канала. */

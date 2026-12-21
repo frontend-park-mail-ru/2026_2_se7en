@@ -1,31 +1,69 @@
 .profile-menu {
-  @include flex-column;
-  gap: 0.25rem;
-  padding: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  --profile-tab-fill: #{$gray-100};
+  --profile-tab-ink: #{$gray-900};
+  border-bottom: 1px solid $gray-200;
 
   &__item {
     @include flex-align-center;
-    width: 100%;
-    padding: 0.75rem 1rem;
-    text-align: left;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    position: relative;
+    border-radius: $radius-md $radius-md 0 0;
+    color: var(--profile-tab-idle-ink, #{$gray-600});
     font-size: 0.875rem;
-    font-weight: 500;
-    color: $gray-500;
-    border-radius: $radius-md;
-    transition: all $transition-fast $transition-easing;
-    justify-content: flex-start;
+    line-height: 1.25rem;
+    font-weight: 600;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      color $transition-fast $transition-easing,
+      background-color $transition-fast $transition-easing;
 
-    &:hover {
-      background-color: $gray-50;
+    @include control-hover {
+      background-color: var(--profile-tab-fill);
+      color: var(--profile-tab-ink);
     }
 
-    &_active {
-      background-color: $blue-50;
-      color: $gray-900;
-
-      &:hover {
-        background-color: $blue-50;
-      }
+    &:first-child {
+      min-width: min(100%, 10.125rem);
+      justify-content: center;
+      padding-inline: 0.4375rem;
+      text-align: center;
     }
+
+    &[aria-current] {
+      background-color: var(--profile-tab-fill);
+      color: var(--profile-tab-ink);
+    }
+
+    &:active {
+      background-color: var(--profile-tab-fill);
+      color: var(--profile-tab-ink);
+    }
+
+    &:focus-visible {
+      outline: 2px solid $blue-600;
+      outline-offset: -2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  &__marker {
+    position: absolute;
+    inset: auto 0.75rem -1px;
+    z-index: 1;
+    height: 2px;
+    background: $blue-600;
+    pointer-events: none;
+    transform-origin: left center;
+  }
+
+  &__item:first-child &__marker {
+    inset-inline: 0.4375rem;
   }
 }

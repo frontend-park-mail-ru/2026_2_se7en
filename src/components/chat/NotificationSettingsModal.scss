@@ -1,0 +1,216 @@
+// Модалка «Уведомления»: центр настроек уведомлений.
+
+.notification-settings {
+  --settings-track-off: #{$gray-500};
+  --settings-track-on: #{$blue-600};
+  --settings-track-disabled: #{$gray-300};
+  --settings-knob: #{$white};
+  --settings-knob-on: #{$white};
+  --settings-knob-disabled: #{$gray-50};
+  --settings-muted: #{$gray-500};
+  --settings-close-hover: #{$gray-100};
+  --settings-close-pressed: #{$slate-200};
+  --settings-focus: #{$blue-600};
+
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  background: rgba($gray-900, 0.4);
+
+  &__dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: min(420px, calc(100vw - 32px));
+    max-height: calc(100vh - 64px);
+    padding: 20px;
+    border-radius: $radius-lg;
+    background: $white;
+    box-shadow: $shadow-lg;
+    overflow-y: auto;
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    h2 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+  }
+
+  &__close {
+    display: grid;
+    place-items: center;
+    @include size(44px);
+    margin-block: -6px;
+    margin-inline-end: -6px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    font-size: 1.5rem;
+    line-height: 1;
+
+    span {
+      display: grid;
+      place-items: center;
+      @include size(30px);
+      border-radius: inherit;
+      transition: background-color $transition-fast ease-in-out;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover span {
+        background: var(--settings-close-hover);
+      }
+    }
+
+    &:active span {
+      background: var(--settings-close-pressed);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--settings-focus);
+      outline-offset: -6px;
+    }
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+    border-top: 1px solid $gray-200;
+  }
+
+  &__row:has(button:disabled) {
+    .notification-settings__title,
+    .notification-settings__hint,
+    .notification-settings__icon {
+      color: var(--settings-muted);
+    }
+  }
+
+  .notification-settings__switch.toggle-switch {
+    position: relative;
+    background: var(--settings-track-off);
+    transition: background-color $transition-fast ease;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -10px 0;
+    }
+
+    .toggle-switch__knob {
+      background: var(--settings-knob);
+    }
+
+    &[aria-checked='true'] {
+      background: var(--settings-track-on);
+
+      .toggle-switch__knob {
+        background: var(--settings-knob-on);
+      }
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:not(:disabled):hover {
+        background-color: color-mix(in srgb, var(--settings-track-off) 78%, var(--settings-knob));
+      }
+
+      &[aria-checked='true']:not(:disabled):hover {
+        background-color: color-mix(in srgb, var(--settings-track-on) 78%, var(--settings-knob));
+      }
+    }
+
+    &:disabled {
+      background: var(--settings-track-disabled);
+      opacity: 1;
+
+      .toggle-switch__knob {
+        background: var(--settings-knob-disabled);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--settings-focus);
+      outline-offset: 3px;
+    }
+  }
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    color: #6c7b91;
+  }
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__title {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  &__hint {
+    margin: 2px 0 0;
+    color: #6c7b91;
+    font-size: 0.8rem;
+
+    &_visible {
+      color: $blue-600;
+    }
+  }
+
+  [data-browser-hint] {
+    display: grid;
+
+    span {
+      grid-area: 1 / 1;
+    }
+
+    &:not(.notification-settings__hint_visible) span:last-child,
+    &.notification-settings__hint_visible span:first-child {
+      visibility: hidden;
+    }
+  }
+
+  @media (max-width: 700px) {
+    align-items: end;
+
+    &__dialog {
+      width: 100%;
+      border-radius: $radius-lg $radius-lg 0 0;
+    }
+  }
+}
+
+html[data-theme='dark'] .notification-settings {
+  --settings-track-off: var(--dark-check-border);
+  --settings-track-on: var(--dark-focus-border);
+  --settings-track-disabled: var(--dark-border);
+  --settings-knob: var(--dark-text);
+  --settings-knob-on: var(--dark-page-bg);
+  --settings-knob-disabled: var(--dark-placeholder);
+  --settings-muted: var(--dark-placeholder);
+  --settings-close-hover: var(--dark-hover-bg);
+  --settings-close-pressed: var(--dark-check-border);
+  --settings-focus: var(--dark-focus-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notification-settings__close span,
+  .notification-settings .notification-settings__switch.toggle-switch,
+  .notification-settings__switch .toggle-switch__knob {
+    transition: none;
+  }
+}

@@ -13,9 +13,9 @@
 
   &__logo {
     @include flex-center;
-    width: 56px;
-    height: 56px;
+    @include size(56px);
     overflow: hidden;
+    position: relative;
     background-color: $black;
     border-radius: 15px;
 
@@ -42,6 +42,7 @@
     width: 100%;
 
     &-item {
+      @include transition-colors;
       @include flex-column;
       flex: 0 0 64px;
       align-items: center;
@@ -55,17 +56,17 @@
       color: #9aa8ba;
       text-align: center;
 
-      &:hover {
-        color: #142033;
-        background-color: #eaf5ff;
+      @include control-hover {
+        color: var(--control-hover-text);
+        background-color: var(--control-hover-surface);
       }
 
       &_active {
         background-color: #eaf5ff;
         color: #142033;
 
-        &:hover {
-          background-color: #eaf5ff;
+        @include control-hover {
+          background-color: var(--control-hover-nav-selected);
         }
       }
 
@@ -84,17 +85,56 @@
   }
 
   &__bottom {
-    @include flex-column;
+    display: grid;
     flex: 0 0 auto;
-    align-items: center;
+    justify-items: center;
+    width: 50px;
     gap: 8px;
   }
 
+  &__theme-button {
+    @include transition-colors;
+    display: grid;
+    place-items: center;
+    @include size(44px);
+    padding: 0;
+    color: #6c7b91;
+    border-radius: 50%;
+
+    @include control-hover {
+      color: #142033;
+      background: #f5faff;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #78b8f1;
+      outline-offset: 2px;
+    }
+  }
+
+  &__theme-icon {
+    @include size(23px);
+
+    &_sun {
+      display: none;
+    }
+  }
+
+  :root[data-theme='dark'] &__theme-icon_moon {
+    display: none;
+  }
+
+  :root[data-theme='dark'] &__theme-icon_sun {
+    display: block;
+  }
+
   #logout-button {
+    display: grid;
+    place-items: center;
     position: static;
     flex: 0 0 44px;
-    width: 44px;
-    height: 44px;
+    @include size(44px);
+    padding: 0;
     opacity: 1;
     pointer-events: auto;
     color: #6c7b91;
@@ -103,7 +143,12 @@
     border-radius: 50%;
     box-shadow: none;
 
-    &:hover {
+    .button__icon {
+      display: grid;
+      place-items: center;
+    }
+
+    @include control-hover {
       color: #142033;
       background: #f5faff;
       box-shadow: none;
@@ -123,16 +168,14 @@
     flex: 0 0 50px;
     align-items: center;
     justify-content: center;
-    width: 50px;
-    height: 50px;
+    @include size(50px);
     background: #e8f3ff url('/design-assets/69aeb.svg') center / 50px 50px no-repeat;
     border-radius: 50%;
 
     &-box {
       position: relative;
       flex: 0 0 50px;
-      width: 50px;
-      height: 50px;
+      @include size(50px);
       margin: 0 auto;
     }
 
@@ -144,26 +187,51 @@
     }
   }
 
+  &__logo,
+  &__avatar-box {
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      box-shadow: inset 0 0 0 2px var(--dark-focus-border, #78b8f1);
+      opacity: 0;
+      transition: opacity $transition-fast $transition-easing;
+      @media (prefers-reduced-motion: reduce) {
+        transition-duration: 0s;
+      }
+    }
+
+    @include control-hover {
+      &::after {
+        opacity: 1;
+      }
+    }
+  }
+
+  &__avatar-box {
+    border-radius: 50%;
+  }
+
   &__status {
     position: absolute;
     right: 0;
     bottom: 0;
-    width: 11px;
-    height: 11px;
+    @include size(11px);
     background: url('/design-assets/d4a6f.svg') center / contain no-repeat;
   }
 
   &__avatar-image {
     position: absolute;
     inset: 0;
-    width: 100%;
-    height: 100%;
+    @include size(100%);
     object-fit: cover;
     border-radius: 50%;
   }
 }
 
-@media (max-width: 700px) {
+@include mobile {
   .sidebar {
     display: none;
   }

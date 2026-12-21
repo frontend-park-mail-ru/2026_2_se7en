@@ -1,4 +1,5 @@
-import type { Chat, DisplayChat } from '@/api/chats/chats.types.ts';
+import { stickerEmoji } from '@/components/chat/stickers.ts';
+import type { Chat, ChatMessage, DisplayChat } from '@/api/chats/chats.types.ts';
 
 /**
  * Форматирует дату последнего сообщения.
@@ -120,6 +121,34 @@ export function formatViewsCount(views: number): string {
 /**
  * Преобразует чат из ответа backend в формат для UI.
  */
+export function attachmentCaption(
+  message: Pick<ChatMessage, 'content' | 'type' | 'attachments'>,
+): string {
+  if (message.content) return message.content;
+  if (message.type !== 'attachment') return '';
+  const count = message.attachments?.length ?? 0;
+  if (count > 1) return `Альбом · ${count} ${count < 5 ? 'файла' : 'файлов'}`;
+  const item = message.attachments?.[0];
+  return item?.kind === 'image'
+    ? 'Фото'
+    : item?.kind === 'video'
+      ? 'Видео'
+      : (item?.name ?? 'Вложение');
+}
+
+export function updateReplyPreview(current: ChatMessage, updated: ChatMessage): ChatMessage {
+  if (current.reply_to?.id !== updated.id) return current;
+  const deleted = updated.is_deleted || updated.deleted_for_me;
+  return {
+    ...current,
+    reply_to: {
+      ...current.reply_to,
+      content: deleted ? null : attachmentCaption(updated),
+      is_deleted: deleted,
+    },
+  };
+}
+
 export function toDisplayChat(chat: Chat): DisplayChat {
   const name = chat.name ?? '';
 
@@ -133,10 +162,31 @@ export function toDisplayChat(chat: Chat): DisplayChat {
     ...chat,
     initials,
     isOnline: chat.is_online ?? false,
+    isMuted: chat.is_muted,
     time: formatMessageTime(messageDate),
-    lastMessage: chat.last_message?.content ?? '',
+    lastMessage:
+      chat.last_message?.type === 'sticker'
+        ? 'Стикер ' + stickerEmoji(chat.last_message.sticker_id ?? undefined)
+        : chat.last_message?.content ||
+          (chat.last_message?.type === 'attachment' ? 'Вложение' : ''),
     unreadCount: chat.unread_count ?? 0,
   };
+}
+
+function sameFields<T extends object>(left: T, right: T): boolean {
+  const keys = Object.keys(left) as (keyof T)[];
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every(
+      (key) => Object.prototype.hasOwnProperty.call(right, key) && left[key] === right[key],
+    )
+  );
+}
+
+export function sameDisplayChat(left: DisplayChat, right: DisplayChat): boolean {
+  const { last_message: a, ...leftFields } = left;
+  const { last_message: b, ...rightFields } = right;
+  return sameFields(leftFields, rightFields) && (a === b || Boolean(a && b && sameFields(a, b)));
 }
 
 export function sortChatsByLastMessage(chats: DisplayChat[]): DisplayChat[] {

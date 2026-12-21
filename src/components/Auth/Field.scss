@@ -44,6 +44,10 @@
 
     &_error {
       border-color: $red-500;
+
+      &:focus {
+        @include focus-ring($red-500);
+      }
     }
   }
 
@@ -55,8 +59,8 @@
     transform: translateY(-50%);
     @include transition-colors;
 
-    &:hover {
-      color: $gray-700;
+    @include control-hover {
+      color: var(--control-hover-text);
     }
 
     .is-hidden {

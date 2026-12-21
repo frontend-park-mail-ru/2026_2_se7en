@@ -8,16 +8,10 @@ import { ProfileMenu } from '@/components/profile/ProfileMenu';
 import { ProfileOverview } from './ProfileOverview';
 import { ProfileSecurity } from '@/components/profile/ProfileSecurity';
 import { ROUTES } from '@/constants/Routes';
+import { designAsset } from '@/helpers/PublicArt.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml';
 import { getProfileErrorMessage } from '@/pages/ProfilePage/profile.helpers';
 import type { FormFieldParams, FormRenderOptions, ProfileContentParams } from './profile.types';
-
-/** Разделы мобильного экрана выбора раздела профиля (таб menu). */
-const PROFILE_MENU_SECTIONS = [
-  { path: ROUTES.PROFILE, label: 'Профиль' },
-  { path: ROUTES.PROFILE_PUBLIC, label: 'Публичная информация' },
-  { path: ROUTES.PROFILE_SECURITY, label: 'Аккаунт и безопасность' },
-];
 
 /**
  * Генерирует HTML разметку формы публичного профиля.
@@ -161,6 +155,7 @@ function renderPasswordForm({
  */
 export function ProfileContent({
   profile,
+  overview,
   activeTab,
   formValues,
   fieldErrors,
@@ -169,177 +164,89 @@ export function ProfileContent({
   errorMessage,
   isAvatarUploading = false,
 }: ProfileContentParams): string {
-  if (errorMessage) {
-    return `
-      <div class="profile-page">
-        <aside class="profile-page__sidebar">
-          ${ProfileMenu(activeTab)}
-        </aside>
-        <main class="profile-page__main">
-          <div class="profile-page__content">
-            <div class="profile-page__error" role="alert">
-              ${BannerErrorIcon}
-              <p>${escapeHtml(errorMessage)}</p>
-            </div>
-            ${Button({ text: 'Повторить загрузку', mode: 'secondary', attrs: { 'data-profile-retry': '' } })}
-          </div>
-        </main>
-      </div>
-    `;
-  }
-
-  if (!profile) {
-    return `
-      <div class="profile-page">
-        <aside class="profile-page__sidebar">
-          ${ProfileMenu(activeTab)}
-        </aside>
-        <main class="profile-page__main">
-          <div class="profile-page__loading" role="status">Загрузка…</div>
-        </main>
-      </div>
-    `;
-  }
-
-  if (activeTab === 'overview') {
-    return `
-      <div class="profile-page">
-        <aside class="profile-page__sidebar">${ProfileMenu(activeTab)}</aside>
-        <main class="profile-page__main">
-          <header class="profile-page__header">
-            <div class="profile-page__mobile-bar">
-              <a href="${ROUTES.PROFILE_MENU}" class="profile-page__mobile-back" aria-label="Назад к разделам">
-                ${Image({ src: '/design-assets/63b18.svg', alt: '', className: 'profile-page__mobile-back-icon' })}
-              </a>
-              <h2 class="profile-page__mobile-title">Профиль</h2>
-            </div>
-            <h1 class="profile-page__title profile-page__title_desktop">Мой профиль</h1>
-          </header>
-          ${ProfileOverview(profile)}
-        </main>
-      </div>
-    `;
-  }
-
-  // Мобильный экран выбора раздела профиля.
-  if (activeTab === 'menu') {
-    return `
-      <div class="profile-page">
-        <aside class="profile-page__sidebar">${ProfileMenu(activeTab)}</aside>
-        <main class="profile-page__main">
-          <header class="profile-page__header">
-            <div class="profile-menu-hub__bar">
-              ${Button({
-                text: Image({
-                  src: '/design-assets/63b18.svg',
-                  alt: '',
-                  className: 'profile-menu-hub__back-icon',
-                }),
-                mode: 'unstyled',
-                className: 'profile-menu-hub__back',
-                ariaLabel: 'Назад к чатам',
-                attrs: { 'data-profile-menu-back': '' },
-              })}
-              <h1 class="profile-menu-hub__title">Настройки</h1>
-            </div>
-          </header>
-          <nav class="profile-menu-hub" aria-label="Разделы профиля">
-            ${PROFILE_MENU_SECTIONS.map(
-              (section) => `
-              <a href="${section.path}" class="profile-menu-hub__item">
-                <span>${escapeHtml(section.label)}</span>
-                <span class="profile-menu-hub__chevron" aria-hidden="true"></span>
-              </a>
-            `,
-            ).join('')}
-          </nav>
-        </main>
-      </div>
-    `;
-  }
-
-  let headerTitle = '';
-  let cardSubtitle = '';
-  let contentHtml = '';
-
   const formOptions: FormRenderOptions = {
     values: formValues,
     errors: fieldErrors,
     isSubmitting,
     formError,
   };
+  const displayName =
+    [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') ||
+    PROFILE_TEXTS.FALLBACK_NAME;
+  const formPages = {
+    public: [PROFILE_TEXTS.TITLE_PUBLIC, ROUTES.PROFILE, renderPublicForm],
+    phone: [
+      profile?.phone_number ? PROFILE_TEXTS.TITLE_PHONE : 'Добавить телефон',
+      ROUTES.PROFILE_SECURITY,
+      renderPhoneForm,
+    ],
+    email: [PROFILE_TEXTS.TITLE_EMAIL, ROUTES.PROFILE_SECURITY, renderEmailForm],
+    password: [PROFILE_TEXTS.TITLE_PASSWORD, ROUTES.PROFILE_SECURITY, renderPasswordForm],
+  } as const;
 
-  switch (activeTab) {
-    case 'public':
-      headerTitle = PROFILE_TEXTS.TITLE_PUBLIC;
-      cardSubtitle = PROFILE_TEXTS.SUBTITLE_PUBLIC;
-      contentHtml = renderPublicForm(formOptions);
-      break;
-    case 'phone':
-      headerTitle = PROFILE_TEXTS.TITLE_PHONE;
-      cardSubtitle = PROFILE_TEXTS.SUBTITLE_SECURITY;
-      contentHtml = renderPhoneForm(formOptions);
-      break;
-    case 'password':
-      headerTitle = PROFILE_TEXTS.TITLE_PASSWORD;
-      cardSubtitle = PROFILE_TEXTS.SUBTITLE_SECURITY;
-      contentHtml = renderPasswordForm(formOptions);
-      break;
-    case 'email':
-      headerTitle = PROFILE_TEXTS.TITLE_EMAIL;
-      cardSubtitle = PROFILE_TEXTS.SUBTITLE_SECURITY;
-      contentHtml = renderEmailForm(formOptions);
-      break;
-    case 'security':
-    default:
-      headerTitle = PROFILE_TEXTS.TITLE_SECURITY;
-      cardSubtitle = PROFILE_TEXTS.SUBTITLE_SECURITY;
-      contentHtml = ProfileSecurity({
-        email: profile.email,
-        phone: profile.phone_number || '',
-        passwordMask: PROFILE_TEXTS.PASSWORD_MASK,
-      });
-      break;
-  }
-
-  const displayName = profile.first_name || PROFILE_TEXTS.FALLBACK_NAME;
-
-  let mobileBackHref: string;
-  switch (activeTab) {
-    case 'public':
-    case 'security':
-      mobileBackHref = ROUTES.PROFILE_MENU;
-      break;
-    default:
-      mobileBackHref = ROUTES.PROFILE_MENU;
+  let content = '';
+  if (errorMessage) {
+    content = `
+      <div class="profile-page__content">
+        <div class="profile-page__error" role="alert">
+          ${BannerErrorIcon}
+          <p>${escapeHtml(errorMessage)}</p>
+        </div>
+        ${Button({ text: 'Повторить загрузку', mode: 'secondary', attrs: { 'data-profile-retry': '' } })}
+      </div>
+    `;
+  } else if (activeTab === 'overview' && (profile || overview)) {
+    content = ProfileOverview((profile ?? overview)!);
+  } else if (!profile) {
+    content =
+      '<div class="profile-page__content profile-page__loading" role="status">Загрузка…</div>';
+  } else if (activeTab === 'security') {
+    content = `
+      <div class="profile-page__content">
+        ${ProfileSecurity({ email: profile.email, phone: profile.phone_number || '' })}
+      </div>
+    `;
+  } else {
+    const [title, backHref, renderForm] = formPages[activeTab];
+    const isPublic = activeTab === 'public';
+    content = `
+      <div class="profile-page__content">
+        <header class="profile-page__form-header">
+          <a href="${backHref}" class="button button_ghost profile-page__back"
+            aria-label="${isPublic ? 'Назад к публичному профилю' : 'Назад к аккаунту'}">
+            ${Image({ src: designAsset('63b18.svg'), alt: '', className: 'profile-page__back-icon' })}
+          </a>
+          <h2 class="profile-page__form-title">${title}</h2>
+        </header>
+        ${
+          isPublic
+            ? ProfileCard({
+                name: displayName,
+                subtitle: 'Фотография профиля',
+                avatarUrl: profile.icon_url,
+                canChangeAvatar: true,
+                isAvatarUploading,
+              })
+            : ''
+        }
+        ${renderForm(formOptions)}
+      </div>
+    `;
   }
 
   return `
     <div class="profile-page">
-      <aside class="profile-page__sidebar">
-        ${ProfileMenu(activeTab)}
-      </aside>
       <main class="profile-page__main">
         <header class="profile-page__header">
-          <div class="profile-page__mobile-bar">
-            <a href="${mobileBackHref}" class="profile-page__mobile-back" aria-label="Назад">
-              ${Image({ src: '/design-assets/63b18.svg', alt: '', className: 'profile-page__mobile-back-icon' })}
+          <div class="profile-page__heading">
+            <a href="${ROUTES.HOME}" class="button button_ghost profile-page__back profile-page__chat-back" aria-label="Назад к чатам">
+              ${Image({ src: designAsset('63b18.svg'), alt: '', className: 'profile-page__back-icon' })}
             </a>
-            <h2 class="profile-page__mobile-title">${escapeHtml(headerTitle)}</h2>
+            <h1 class="profile-page__title">Мой профиль</h1>
           </div>
-          <h1 class="profile-page__title profile-page__title_desktop">${headerTitle}</h1>
+          ${ProfileMenu(activeTab)}
         </header>
-
-        <div class="profile-page__content">
-          ${ProfileCard({
-            name: displayName,
-            subtitle: cardSubtitle,
-            avatarUrl: profile.icon_url,
-            canChangeAvatar: true,
-            isAvatarUploading,
-          })}
-          ${contentHtml}
-        </div>
+        <div data-profile-content>${content}</div>
       </main>
     </div>
   `;

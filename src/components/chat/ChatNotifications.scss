@@ -1,0 +1,129 @@
+.chat-notifications {
+  --notification-bg: #{$white};
+  --notification-message-hover: #{$blue-100};
+  --notification-color: #{$gray-900};
+  --notification-border: #{$gray-200};
+  --notification-mute-color: #{$blue-600};
+
+  position: fixed;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  z-index: 1100;
+  display: grid;
+  gap: 0.5rem;
+  width: min(380px, calc(100vw - 40px));
+  pointer-events: none;
+
+  &__message {
+    width: 100%;
+    padding: 0;
+    border-radius: $radius-md;
+    background: none;
+    box-shadow: $shadow-lg;
+    pointer-events: auto;
+
+    .message-notification-card {
+      transition: background-color $transition-fast ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:not(:disabled):hover .message-notification-card {
+        background-color: var(--notification-message-hover);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--dark-focus-border, #{$blue-500});
+      outline-offset: 2px;
+    }
+  }
+
+  &__card {
+    width: 100%;
+    max-width: 22rem;
+    justify-self: end;
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    overflow: hidden;
+    border: 1px solid var(--notification-border);
+    border-radius: $radius-md;
+    background: var(--notification-bg);
+    color: var(--notification-color);
+    box-shadow: $shadow-lg;
+    pointer-events: auto;
+  }
+
+  &__open {
+    flex: 1;
+    min-width: 0;
+    padding: 0.75rem 0.5rem 0.875rem 0.75rem;
+    font-weight: 600;
+    text-align: left;
+    line-height: 1.3;
+  }
+
+  &__mute {
+    flex: 0 0 auto;
+    align-self: center;
+    margin-right: 0.5rem;
+    padding: 0.25rem;
+    color: var(--notification-mute-color);
+    font-size: 0.75rem;
+
+    border-radius: $radius-xs;
+  }
+
+  &__open,
+  &__mute {
+    transition: background-color $transition-fast ease;
+
+    @media (hover: hover) and (pointer: fine) {
+      &:not(:disabled):hover {
+        background-color: var(--control-hover-surface);
+      }
+    }
+  }
+
+  &__open:focus-visible,
+  &__mute:focus-visible {
+    outline: 2px solid var(--notification-mute-color);
+    outline-offset: -2px;
+  }
+
+  &__progress {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    background: var(--notification-border);
+    pointer-events: none;
+
+    span {
+      display: block;
+      height: 100%;
+      background: $blue-500;
+      transform-origin: left center;
+      animation: chat-notification-countdown var(--notification-duration) linear forwards;
+    }
+  }
+}
+
+@keyframes chat-notification-countdown {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+html[data-theme='dark'] .chat-notifications {
+  --notification-message-hover: var(--dark-hover-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-notifications__message .message-notification-card,
+  .chat-notifications__open,
+  .chat-notifications__mute {
+    transition: none;
+  }
+}

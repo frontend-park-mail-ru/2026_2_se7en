@@ -1,57 +1,113 @@
 .profile-page {
-  @include flex;
+  --profile-content-inset: 1.5rem;
+  display: block;
   flex: 1;
-  padding: 1.5rem;
-  gap: 1.5rem;
-  background-color: $gray-50;
+  min-width: 0;
+  min-height: 0;
   height: 100%;
-  overflow: hidden;
-
-  &__sidebar {
-    width: 15rem;
-    flex-shrink: 0;
-    background-color: $white;
-    border-radius: $radius-xl;
-    box-shadow: $shadow-card;
-    height: fit-content;
-  }
+  padding: 1.5rem;
+  background-color: $gray-50;
+  overflow: auto;
+  scrollbar-gutter: stable;
 
   &__main {
-    flex: 1;
-    min-width: 0;
-    @include flex-column;
-    align-items: center;
-    /* Центрирование по вертикали делают auto-маргины детей: так
-       при переполнении контент остаётся доступным для скролла. */
-    padding: 1.5rem 0;
-    overflow-y: auto;
+    width: min(100%, 36rem);
+    margin-inline: auto;
+  }
+
+  // При переходе между вкладками меню остаётся на месте — появляется только содержимое.
+  &[data-enter] {
+    animation: none;
+
+    .profile-page__main {
+      @include content-enter;
+    }
   }
 
   &__header {
-    width: min(100%, 36rem);
-    margin-top: auto;
-    margin-bottom: 1.5rem;
+    margin-bottom: 1rem;
+  }
+
+  &__heading {
+    display: grid;
+    justify-items: start;
+    gap: 0.25rem;
+    margin-bottom: 0.75rem;
+  }
+
+  &__form-header {
+    @include flex-align-center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  &__title,
+  &__form-title {
+    color: $gray-900;
+    font-weight: 700;
   }
 
   &__title {
     font-size: 1.5rem;
-    font-weight: 700;
-    color: $gray-900;
+  }
+
+  &__form-title {
+    font-size: 1.125rem;
   }
 
   &__content {
-    width: min(100%, 36rem);
     background-color: $white;
     border-radius: $radius-xl;
-    padding: 2rem;
+    padding: var(--profile-content-inset);
     box-shadow: $shadow-card;
-    margin-bottom: auto;
+  }
+
+  &__back.button {
+    padding: 0;
+    @include size(44px);
+    flex: 0 0 auto;
+    position: relative;
+    border-radius: 50%;
+    background-color: transparent;
+    transition: background-color $transition-fast ease-in-out;
+
+    &:focus,
+    &:active {
+      outline: none;
+      box-shadow: none;
+    }
+
+    &:focus-visible::after {
+      content: '';
+      position: absolute;
+      inset: 6px;
+      border: 2px solid var(--profile-focus, #{$blue-600});
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    @include control-hover {
+      background-color: var(--control-hover-surface);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  &__back-icon {
+    @include size(20px);
+  }
+
+  &__chat-back.button {
+    display: none;
   }
 
   &__error {
     @include flex-align-center;
     gap: 0.75rem;
     padding: 1rem;
+    margin-bottom: 0.75rem;
     color: $red-500;
     background-color: $red-50;
     border: 1px solid $red-200;
@@ -64,151 +120,133 @@
   }
 
   &__loading {
-    width: min(100%, 36rem);
-    padding: 2rem;
     color: $gray-500;
   }
 
-  // Мобильная шапка экрана: «назад + заголовок (+ действие)».
-  &__mobile {
-    &-bar {
-      @include flex-align-center;
-      gap: 0.75rem;
-      margin-bottom: 1.25rem;
-    }
+  a:not(.profile-page__back, .labeled-back):focus-visible,
+  button:not(.profile-overview__copy):focus-visible {
+    outline: 2px solid $blue-600;
+    outline-offset: 2px;
+  }
 
-    &-back {
-      @include flex-center;
-      @include size(40px);
-      background: $gray-50;
-      border-radius: $radius-full;
-    }
-
-    &-back-icon {
-      @include size(20px);
-    }
-
-    &-title {
-      flex: 1;
-      color: $gray-900;
-      font-size: 1.125rem;
-      font-weight: 700;
-      text-align: center;
-    }
-
-    &-edit {
-      @include wrap-long-words;
-      font-size: 0.875rem;
-      font-weight: 600;
-    }
+  .profile-menu__item:focus-visible {
+    outline-offset: -2px;
   }
 }
 
-// Мобильный экран выбора раздела профиля.
-.profile-menu-hub {
-  width: min(100%, 36rem);
-  padding: 0 1rem 1.5rem;
-
-  &__bar {
-    @include flex;
-    @include flex-align-center;
-    margin-bottom: 1.25rem;
-  }
-
-  &__title {
-    color: $gray-900;
-    font-size: 1.5rem;
-    line-height: 2rem;
-    font-weight: 700;
-  }
-
-  &__back {
-    @include flex-center;
-    @include size(40px);
-    margin-right: 0.75rem;
-    background: $gray-50;
-    border: 0;
-    border-radius: $radius-full;
-    cursor: pointer;
-  }
-
-  &__back-icon {
-    @include size(20px);
-  }
-
-  &__item {
-    @include flex;
-    @include flex-align-center;
-    justify-content: space-between;
-    width: 100%;
-    padding: 1.125rem 1.25rem;
-    color: $gray-900;
-    background: $white;
-    border-bottom: 1px solid $gray-100;
-    font-size: 1rem;
-    font-weight: 600;
-    cursor: pointer;
-
-    &:first-child {
-      border-top-left-radius: $radius-xl;
-      border-top-right-radius: $radius-xl;
-    }
-
-    &:last-child {
-      border-bottom: 0;
-      border-bottom-left-radius: $radius-xl;
-      border-bottom-right-radius: $radius-xl;
-    }
-  }
-
-  // Шеврон из двух сторон рамки, без отдельной иконки.
-  &__chevron {
-    width: 8px;
-    height: 8px;
-    border-right: 2px solid $gray-400;
-    border-bottom: 2px solid $gray-400;
-    transform: rotate(-45deg);
-  }
-}
-
-@media (max-width: 900px) {
+@include mobile {
   .profile-page {
-    flex-direction: column;
+    --profile-content-inset: 1rem;
     padding: 1rem;
-    overflow-y: auto;
+    scrollbar-gutter: auto;
 
-    &__sidebar {
-      width: 100%;
+    &__heading {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
     }
-    &__main {
-      flex: none;
-      overflow-y: visible;
-    }
-    &__content {
-      padding: 1.25rem;
+
+    &__chat-back.button {
+      display: inline-flex;
+      margin-inline-start: -0.75rem;
     }
   }
 }
 
-.profile-page__mobile-bar {
-  display: none;
-}
+html[data-theme='dark'] .profile-page {
+  --profile-focus: var(--dark-focus-border);
 
-// Хаб профиля предназначен для мобильной навигации.
-@media (min-width: 701px) {
-  .profile-menu-hub__back {
-    display: none;
-  }
-}
-
-// Мобильные экраны профиля.
-@media (max-width: 700px) {
-  .profile-page__sidebar,
-  .profile-page__title_desktop {
-    display: none;
+  .profile-page__title,
+  .profile-page__form-title,
+  .profile-overview__name,
+  .profile-overview__heading,
+  .profile-card__name,
+  .profile-security__title,
+  .profile-security__value {
+    color: var(--dark-strong-text);
   }
 
-  .profile-page__mobile-bar {
-    @include flex;
+  .profile-page__content,
+  .profile-overview_own {
+    background-color: var(--dark-surface);
+  }
+
+  .profile-overview__cover {
+    background: linear-gradient(120deg, var(--dark-avatar-bg), var(--dark-hover-bg));
+  }
+
+  .profile-page__loading,
+  .profile-security__info,
+  .profile-overview__nickname,
+  .profile-overview__muted,
+  .profile-card__subtitle,
+  .profile-field__label,
+  .profile-field__hint {
+    color: var(--dark-placeholder);
+  }
+
+  .profile-overview__bio:not(.profile-overview__muted) {
+    color: var(--dark-text);
+  }
+
+  .profile-menu,
+  .profile-security__row,
+  .profile-overview__section {
+    border-color: var(--dark-border);
+  }
+
+  .profile-menu {
+    --profile-tab-fill: var(--dark-hover-bg);
+    --profile-tab-ink: var(--dark-strong-text);
+    --profile-tab-idle-ink: var(--dark-strong-text);
+  }
+
+  .profile-menu__marker {
+    background-color: var(--profile-focus);
+  }
+
+  .button_ghost:not(.profile-page__back) {
+    color: var(--dark-text);
+    background-color: transparent;
+  }
+
+  .button_secondary:not(.profile-contact-actions__remove) {
+    background-color: var(--dark-input-bg);
+    color: var(--dark-text);
+  }
+
+  .profile-contact-actions__remove {
+    color: var(--dark-danger-text);
+  }
+
+  .button_ghost:not(.profile-overview__copy, .profile-page__back),
+  .button_secondary:not(.profile-contact-actions__remove) {
+    @include control-hover {
+      background-color: var(--control-hover-surface);
+      color: var(--control-hover-text);
+    }
+  }
+
+  .profile-overview_own .profile-overview__copy[data-copied] {
+    color: var(--dark-focus-border);
+  }
+
+  a:not(.profile-page__back, .labeled-back):focus-visible,
+  button:not(.profile-overview__copy):focus-visible {
+    outline-color: var(--profile-focus);
+  }
+
+  .profile-field__label_error,
+  .profile-field__error {
+    color: var(--dark-error-border);
+  }
+
+  .profile-field__toggle {
+    color: var(--dark-placeholder);
+  }
+
+  .profile-field__input .input__field,
+  .profile-field__input .input__field:focus {
+    background-color: var(--dark-input-bg);
   }
 }

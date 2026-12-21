@@ -1,3 +1,6 @@
+import { batchSignals } from '@/reactive/Signal.ts';
+import { debugError } from '@/helpers/DebugError.ts';
+import { eventBus } from '@/helpers/EventBus.ts';
 import {
   WS_RECONNECT_BASE_DELAY_MS,
   WS_RECONNECT_MAX_DELAY_MS,
@@ -24,7 +27,12 @@ export class WebSocketApi {
     private readonly onEvent: WsEventHandler,
     private readonly onError: WsErrorHandler,
     private readonly onConnected?: WsConnectedHandler,
+    private readonly onDisconnected?: () => void,
   ) {}
+
+  isConnected(): boolean {
+    return this.socket?.readyState === WebSocket.OPEN;
+  }
 
   /** Открывает соединение, если оно ещё не открыто и не открывается. */
   connect(): void {
@@ -94,6 +102,7 @@ export class WebSocketApi {
         }
 
         this.socket = null;
+        this.onDisconnected?.();
         if (!this.stopped) {
           this.scheduleReconnect();
         }
@@ -123,6 +132,10 @@ export class WebSocketApi {
     this.send({ type: 'unsubscribe', chat_id: chatId });
   }
 
+  unsubscribeAll(): void {
+    for (const chatId of this.subscriptions) this.unsubscribe(chatId);
+  }
+
   /** Отправляет действие серверу, если соединение открыто. */
   send(action: WsClientAction): boolean {
     if (this.socket?.readyState !== WebSocket.OPEN) {
@@ -137,6 +150,7 @@ export class WebSocketApi {
   disconnect(): void {
     this.stopped = true;
     this.hasConnected = false;
+    this.reconnectAttempt = 0;
 
     window.clearTimeout(this.reconnectTimer ?? undefined);
     this.reconnectTimer = null;
@@ -144,6 +158,7 @@ export class WebSocketApi {
     const socket = this.socket;
     this.socket = null;
     socket?.close();
+    if (socket) this.onDisconnected?.();
     this.subscriptions.clear();
   }
 
@@ -166,3 +181,12 @@ export class WebSocketApi {
     }, delay);
   }
 }
+
+export const chatSocket = new WebSocketApi(
+  (event) => batchSignals(() => eventBus.emit('ws:event', event)),
+  (error) => debugError('WebSocket: ' + String(error)),
+  (reconnected) => {
+    if (reconnected) eventBus.emit('ws:reconnected');
+  },
+  () => eventBus.emit('ws:disconnected'),
+);

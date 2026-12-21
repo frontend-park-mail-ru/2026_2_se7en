@@ -1,46 +1,98 @@
 import './ChatsPage.scss';
 import { ApiError } from '@/api/ApiResponse.ts';
+import { AttachmentComposer } from '@/components/chat/attachments/AttachmentComposer.ts';
+import { AttachmentsApi } from '@/api/chats/attachments/AttachmentsApi.ts';
 import { AvatarCropModal } from '@/components/profile/AvatarCropModal.ts';
+import { Button } from '@/components/core/Button.ts';
+import type { ChannelCommentView } from '@/components/chat/ChannelCommentsModal.ts';
+import { ChannelCommentsModal } from '@/components/chat/ChannelCommentsModal.ts';
 import { ChannelsApi } from '@/api/channels/ChannelsApi.ts';
 import { ChatArea } from '@/components/chat/ChatArea.ts';
 import { ChatMessageActions } from '@/components/chat/ChatMessageActions.ts';
+import { ChatsApi } from '@/api/chats/ChatsApi.ts';
 import { ChatsPageModel } from './ChatsPage.model.ts';
-import { ChatsView } from './ChatsPage.types.ts';
+import { ComposerDrafts } from './ComposerDrafts.ts';
 import { Contact } from '@/api/contacts/contacts.types.ts';
 import { ContactsApi } from '@/api/contacts/ContactsApi.ts';
-import type { CropState } from '@/helpers/ImageCrop.ts';
 import { DefaultLayout } from '@/layouts/DefaultLayout.ts';
+import { EnterAnimation } from '@/helpers/EnterAnimation.ts';
 import { Page } from '@/pages/Page.ts';
 import { PagedScroll } from '@/helpers/PagedScroll.ts';
+import { ProfileApi } from '@/api/profile/ProfileApi.ts';
+import type { PublicProfileData } from '@/api/profile/profile.types.ts';
 import { PublicProfileModal } from '@/components/profile/PublicProfileModal.ts';
 import { PublicProfileView } from '@/components/profile/PublicProfileModal.ts';
 import { ROUTES } from '@/constants/Routes.ts';
+import { STATUSES } from '@/constants/Statuses.ts';
 import { SidebarSearchModel } from './SidebarSearch.model.ts';
+import { afterSignalBatch } from '@/reactive/Signal.ts';
 import { bindAvatarCrop } from '@/components/profile/AvatarCropModal.ts';
+import { bindCopyValue } from '@/helpers/CopyValue.ts';
+import { captureProfileGalleryAnchor } from '@/components/profile/PublicProfileModal.ts';
+import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
 import { handleMessageSendKeydown } from '@/components/chat/MessageSendForm.ts';
+import { insertTextAtSelection } from '@/helpers/InsertText.ts';
 import { renderContactPicker } from '@/components/chat/ContactPicker.ts';
+import { restoreProfileGalleryAnchor } from '@/components/profile/PublicProfileModal.ts';
 import { router } from '@/helpers/Router.ts';
 import { toDisplayChat } from '@/helpers/chat.ts';
 import { user } from '@/store/User.ts';
+import type { Attachment, AttachmentsPage } from '@/api/chats/attachments/AttachmentsApi.ts';
+import type {
+  AvatarCropState,
+  AvatarCropTarget,
+  ChatPosition,
+  ChatsView,
+  GalleryCacheEntry,
+  GalleryKind,
+  GalleryRequest,
+  GalleryState,
+  GallerySurface,
+  GroupGalleryTab,
+  MemberPickerReturnView,
+  MessagePickerOwner,
+  MessageSearchState,
+  PublicProfileOrigin,
+  ReturningChatPosition,
+} from './ChatsPage.types.ts';
+import { CHAT_HISTORY_LIMIT, GALLERY_LOADER_DELAY_MS } from './chats.constants.ts';
 import type { ChannelDetailResponse, ChannelSubscriber } from '@/api/channels/channels.types.ts';
 import type {
   ChannelFormView,
   ContactPreview,
+  GroupAction,
   GroupFormView,
   GroupMemberView,
+  MessagePickerTab,
+  MessageReplyView,
 } from '@/components/chat/chat.types.ts';
 import { type ChatFilter, ChatList } from '@/components/chat/ChatList.ts';
 import type { ChatMember, ChatMessage, Message } from '@/api/chats/chats.types.ts';
+import {
+  MessageAttachments,
+  closeAttachmentViewer,
+  handleAttachmentAction,
+  handleAttachmentMediaEvent,
+  hydrateAttachmentMedia,
+  releaseAttachmentBranch,
+} from '@/components/chat/attachments/MessageAttachments.ts';
 import { SEARCH_SECTIONS, type SearchSection } from '@/components/chat/SidebarSearch.ts';
 import {
+  attachmentCacheGeneration,
+  forgetChatAttachmentCache,
+} from '@/components/chat/attachments/AttachmentMediaCache.ts';
+import {
+  attachmentCaption,
   formatMessageDate,
   formatMessageTime,
   formatViewsCount,
   getChatInitials,
   sortChatsByLastMessage,
+  updateReplyPreview,
 } from '@/helpers/chat.ts';
 import {
+  filterGroupMembers,
   groupSelectionCountText,
   renderGroupCreateDetails,
   renderGroupCreateMembers,
@@ -48,6 +100,10 @@ import {
   renderGroupInfo,
   updateMemberRowState,
 } from '@/components/chat/GroupViews.ts';
+import {
+  preserveAttachmentBranches,
+  updateChatList,
+} from '@/components/chat/attachments/AttachmentRenderStability.ts';
 import {
   renderChannelCreate,
   renderChannelEdit,
@@ -72,6 +128,10 @@ function toGroupMemberView(member: ChatMember): GroupMemberView {
   };
 }
 
+const galleryCacheDuration = 60_000;
+const maxGalleryCacheEntries = 12;
+const maxGalleryCachePages = 4;
+
 /**
  * Страница чатов и связанных с ней экранов группы.
  */
@@ -80,14 +140,30 @@ export class ChatsPage extends Page {
 
   private readonly model = new ChatsPageModel();
   private readonly layout = new DefaultLayout();
+  private attachmentViewGeneration = attachmentCacheGeneration();
+  private offSelect?: () => void;
   private readonly chatList = new ChatList();
   private readonly chatScroll = new PagedScroll('[data-chat-list]', (direction) => {
     void this.model.loadMoreChats(direction);
   });
+  private readonly attachmentComposer = new AttachmentComposer();
+  private gallery: GalleryState | null = null;
+  private groupInfoTab: GroupGalleryTab = 'members';
+  private groupMemberQuery = '';
+  private groupMarkerAnimationEndsAt = 0;
+  private backgroundGallery: GalleryState | null = null;
+  private galleryLoadingTimer?: number;
+  private profileGalleryMinBlockSize = 0;
+  private readonly galleryCache = new Map<string, GalleryCacheEntry>();
+  private galleryEventUnsubscribers: Array<() => void> = [];
   private readonly chatArea = new ChatArea();
+  private readonly chatListEnter = new EnterAnimation();
   private readonly messageActions = new ChatMessageActions(
     this.model,
-    () => (this.messageSearch?.query.trim() ? this.messageSearch.items : this.model.messages.value),
+    () => [
+      ...(this.messageSearch?.query.trim() ? this.messageSearch.items : this.model.messages.value),
+      ...this.channelComments,
+    ],
     () => this.update(),
   );
   private readonly messageScroll = new PagedScroll(
@@ -103,7 +179,7 @@ export class ChatsPage extends Page {
   private dialogMenuOpen = false;
   private deleteConfirmOpen = false;
   private deleteError = '';
-  private leaveConfirmOpen = false;
+  private groupAction: GroupAction | null = null;
   private openMemberMenuId: string | null = null;
   private removeMemberId: string | null = null;
   private chatFilter: ChatFilter = 'all';
@@ -116,17 +192,20 @@ export class ChatsPage extends Page {
   private highlightedMessage: HTMLElement | null = null;
   private messageSearchTimer?: number;
   private messageSearchVersion = 0;
-  private messageSearch: {
-    chatId: string;
-    query: string;
-    currentId?: string;
-    scrollTop: number;
-    items: ChatMessage[];
-    before?: string;
-    loading: boolean;
-    error: boolean;
-  } | null = null;
-  private messageDraft = '';
+  private messageSearch: MessageSearchState | null = null;
+  private readonly messageDrafts = new ComposerDrafts();
+  private readonly chatPositions = new Map<string, ChatPosition>();
+  private returningPosition?: ReturningChatPosition;
+
+  private get messageDraft(): string {
+    const id = this.model.activeChat.value?.id;
+    return this.messageDrafts.get(id);
+  }
+
+  private set messageDraft(value: string) {
+    const id = this.model.activeChat.value?.id;
+    this.messageDrafts.set(id, value);
+  }
   private actionPending = false;
   private createForm: GroupFormView = {};
   private editForm: GroupFormView = {};
@@ -142,9 +221,10 @@ export class ChatsPage extends Page {
   private contactsError = '';
   private contactRequestVersion = 0;
   private publicProfile: PublicProfileView | null = null;
+  private publicProfileOrigin: PublicProfileOrigin | null = null;
   private readonly selectedMemberIds = new Set<string>();
   private readonly selectedAdditionalMemberIds = new Set<string>();
-  private memberPickerReturnView: 'group-info' | 'group-edit' | 'channel-info' = 'group-info';
+  private memberPickerReturnView: MemberPickerReturnView = 'group-info';
   private channelForm: ChannelFormView = {
     isPublic: true,
     publishPolicy: 'creator',
@@ -153,15 +233,39 @@ export class ChatsPage extends Page {
   private channelAvatarObjectUrl: string | null = null;
   private channelAvatarFile: File | null = null;
   /** Модалка кадрирования аватара: цель — в какую форму попал файл. */
-  private avatarCrop:
-    | (CropState & {
-        src: string;
-        fileName: string;
-        target: 'group-create' | 'group-edit' | 'channel-create' | 'channel-edit';
-      })
-    | null = null;
+  private avatarCrop: AvatarCropState | null = null;
   private channelSubscribers: ChannelSubscriber[] = [];
   private channelSubscriberQuery = '';
+  private channelCommentsPostId: string | null = null;
+  private channelComments: ChatMessage[] = [];
+  private channelCommentsLoading = false;
+  private channelCommentsHasMore = false;
+  private channelCommentsError = '';
+  private readonly commentStickerSends = new Set<string>();
+
+  private get commentDraftKey(): string | undefined {
+    const chat = this.model.activeChat.value?.id;
+    return chat && this.channelCommentsPostId ? `${chat}:${this.channelCommentsPostId}` : undefined;
+  }
+
+  private get channelCommentDraft(): string {
+    return this.messageDrafts.get(this.commentDraftKey);
+  }
+
+  private get channelCommentSending(): boolean {
+    const key = this.commentDraftKey;
+    return Boolean(key && (this.messageDrafts.pending(key) || this.commentStickerSends.has(key)));
+  }
+
+  private channelCommentsRequestVersion = 0;
+  private channelCommentReply: MessageReplyView | null = null;
+  private channelCommentsExtra: ChatMessage[] = [];
+  private previousBodyOverflow = '';
+  private messagePickerOpen = false;
+  private messagePickerTab: MessagePickerTab = 'emoji';
+  private messagePickerOwner: MessagePickerOwner | null = null;
+
+  private readonly renderFromSignals = (): void => this.update();
 
   constructor() {
     super();
@@ -174,7 +278,6 @@ export class ChatsPage extends Page {
         this.model.messages,
         this.model.firstUnreadId,
         this.model.members,
-        this.model.typingUsers,
         this.model.isLoading,
         this.model.hasNetworkError,
         this.model.messagesLoading,
@@ -184,24 +287,69 @@ export class ChatsPage extends Page {
         this.model.sendError,
         this.model.sending,
         this.model.messagePagination.state,
-        this.model.chatPagination.state,
+        this.model.chatListPaging,
       ],
-      () => this.update(),
+      () => afterSignalBatch(this.renderFromSignals),
     );
+    this.model.typingUsers.subscribe(this.handleTypingChange);
     this.model.messageMutation.subscribe(this.handleMessageMutation);
+    this.model.channelCommentMutation.subscribe(this.handleChannelCommentMutation);
     this.model.messageViewCounts.subscribe(() => {
       this.chatArea.updateViewCounts(this.container, this.model.messageViewCounts.value);
     });
   }
 
-  private readonly handleMessageMutation = (): void => {
-    const message = this.model.messageMutation.value;
-    if (!message || this.messageSearch?.chatId !== message.chat_id) return;
-    this.updateSearchMessage(message);
-    this.update();
+  private typingLabel(): string {
+    const ids = this.model.typingUsers.value;
+    if (!ids.length) return '';
+    if (ids.length > 1) return 'Несколько участников печатают…';
+    if (this.model.activeChat.value?.type !== 'group') return 'печатает…';
+    const member = this.model.members.value.find((item) => item.user_id === ids[0]);
+    return member ? `${toGroupMemberView(member).name} печатает…` : 'Участник печатает…';
+  }
+
+  private readonly handleTypingVisibility = (): void => {
+    if (document.hidden) this.model.stopTyping();
   };
 
-  render(): string {
+  private readonly handleTypingChange = (): void => {
+    this.chatArea.updateTypingStatus(this.container, this.typingLabel());
+  };
+
+  private readonly handleMessageMutation = (): void => {
+    const message = this.model.messageMutation.value;
+    if (!message) return;
+    const deleted = message.is_deleted || message.deleted_for_me;
+    if (deleted) {
+      forgetChatAttachmentCache(message.chat_id);
+      this.invalidateGallery(message.chat_id);
+    } else if (message.type === 'attachment') {
+      this.invalidateGallery(message.chat_id, false);
+    }
+    if (this.messageSearch?.chatId !== message.chat_id) return;
+    this.updateSearchMessage(message);
+    afterSignalBatch(this.renderFromSignals);
+  };
+
+  private readonly handleChannelCommentMutation = (): void => {
+    const comment = this.model.channelCommentMutation.value;
+    if (!comment || !this.channelCommentsPostId) return;
+    const replyToId = comment.reply_to?.id;
+    const isDirectComment = replyToId === this.channelCommentsPostId;
+    const isReplyToComment = this.channelComments.some((item) => item.id === replyToId);
+    if (!isDirectComment && !isReplyToComment) return;
+    // Ответ на комментарий может не вернуться из списка сервера — держим его локально.
+    if (
+      isReplyToComment &&
+      !this.channelComments.some((item) => item.id === comment.id) &&
+      !this.channelCommentsExtra.some((item) => item.id === comment.id)
+    ) {
+      this.channelCommentsExtra.push(comment);
+    }
+    void this.loadChannelPostComments();
+  };
+
+  render(existingRows?: ReadonlyMap<string, Element>): string {
     const chat = this.model.activeChat.value;
     if (this.messageSearch && this.messageSearch.chatId !== chat?.id) this.messageSearch = null;
     const chats = this.model.chats.value;
@@ -213,71 +361,71 @@ export class ChatsPage extends Page {
       chat?.type === 'dialog'
         ? this.model.members.value.find((member) => member.user_id !== currentUserId)?.user_id
         : undefined;
-    const typingUsers = this.model.typingUsers.value;
-    const typingName =
-      groupMembers.find((member) => member.id === typingUsers[0])?.name ?? 'Кто-то';
-    const typingLabel =
-      typingUsers.length > 1
-        ? 'Несколько печатают…'
-        : typingUsers.length === 1
-          ? chat?.type === 'group'
-            ? `${typingName} печатает…`
-            : 'Собеседник печатает…'
-          : '';
+    const memberById = new Map(groupMembers.map((member) => [member.id, member]));
     const role = this.model.role.value;
     const searchingMessages = Boolean(this.messageSearch?.query.trim());
     const messageItems = searchingMessages
       ? (this.messageSearch?.items ?? [])
       : this.model.messages.value;
+    const messageById = new Map(messageItems.map((message) => [message.id, message]));
     const messages: Message[] = messageItems.map((message) => {
       const isOutgoing = message.user_id === currentUserId;
-      const author = !isOutgoing
-        ? groupMembers.find((member) => member.id === message.user_id)
-        : undefined;
+      const author = !isOutgoing ? memberById.get(message.user_id) : undefined;
+      const senderName =
+        author?.nickname || message.author?.nickname || author?.name || message.author?.first_name;
       const messageAuthor =
-        chat?.type === 'group' && author?.nickname
+        chat?.type === 'group' && !isOutgoing
           ? {
-              id: author.id,
-              name: author.nickname,
-              avatarUrl: author.avatarUrl,
-              initials: getChatInitials(author.nickname),
+              id: author ? message.user_id : undefined,
+              name: senderName || 'Участник',
+              avatarUrl: author?.avatarUrl ?? message.author?.icon_url ?? undefined,
+              initials: senderName ? getChatInitials(senderName) : '?',
             }
           : chat?.type === 'channel' && author
             ? { name: author.name }
             : undefined;
-      const replySource = message.reply_to?.id
-        ? messageItems.find((candidate) => candidate.id === message.reply_to?.id)
-        : undefined;
+      const replySource = message.reply_to?.id ? messageById.get(message.reply_to.id) : undefined;
+      const quote = message.reply_to;
+      const replyAuthorId = quote?.user_id ?? replySource?.user_id;
+      const replyDeleted = Boolean(quote?.is_deleted || replySource?.is_deleted);
+      const replyAttachment = replySource?.attachments?.find((item) => item.kind !== 'document');
       return {
         id: message.id,
         text: message.content ?? '',
+        attachments: message.attachments,
+        stickerId: message.sticker_id ?? undefined,
         isOutgoing,
         isRead: message.is_read,
         isChannel: chat?.type === 'channel',
+        commentsCount: message.comments_count,
+        commentsEnabled: chat?.commentsEnabled ?? false,
         trackView: chat?.type === 'channel',
         time: formatMessageTime(new Date(message.created_at)),
         author: messageAuthor,
-        replyTo: message.reply_to?.nickname
+        replyTo: quote
           ? {
-              id: message.reply_to.id,
-              authorName: message.reply_to.nickname,
-              text: message.reply_to.is_deleted
+              id: quote.id,
+              authorName:
+                (replyAuthorId === currentUserId ? user.getName() : undefined) ||
+                (replyAuthorId && memberById.get(replyAuthorId)?.name) ||
+                quote.nickname ||
+                'Пользователь',
+              text: replyDeleted
                 ? 'Сообщение удалено'
-                : (message.reply_to.content ?? ''),
+                : replySource
+                  ? attachmentCaption(replySource)
+                  : (quote.content ?? 'Исходное сообщение'),
+              stickerId: replyDeleted
+                ? undefined
+                : (replySource?.sticker_id ?? quote.sticker_id ?? undefined),
+              thumbnail: replyDeleted ? undefined : replyAttachment?.preview_url,
             }
-          : replySource
-            ? {
-                id: replySource.id,
-                authorName:
-                  replySource.user_id === currentUserId
-                    ? user.getName()
-                    : (groupMembers.find((member) => member.id === replySource.user_id)?.nickname ??
-                      'Пользователь'),
-                text: replySource.is_deleted ? 'Сообщение удалено' : (replySource.content ?? ''),
-              }
-            : undefined,
+          : undefined,
         dateLabel: formatMessageDate(new Date(message.created_at)),
-        canEdit: isOutgoing && message.type === 'text' && !message.is_deleted,
+        canEdit:
+          isOutgoing &&
+          (message.type === 'text' || message.type === 'attachment') &&
+          !message.is_deleted,
         canDelete: !message.is_deleted,
         canCopy: !message.is_deleted && message.type === 'text' && Boolean(message.content),
         isDeleted: message.is_deleted,
@@ -286,7 +434,10 @@ export class ChatsPage extends Page {
         viewsLabel:
           chat?.type === 'channel' && message.views_count !== undefined
             ? formatViewsCount(
-                this.model.messageViewCounts.value.get(message.id) ?? message.views_count,
+                Math.max(
+                  this.model.messageViewCounts.value.get(message.id) ?? 0,
+                  message.views_count,
+                ),
               )
             : undefined,
       };
@@ -305,47 +456,64 @@ export class ChatsPage extends Page {
               ? user.getName()
               : (groupMembers.find((member) => member.id === replyTarget.user_id)?.nickname ??
                 'Пользователь'),
-          text: replyTarget.is_deleted ? 'Сообщение удалено' : (replyTarget.content ?? ''),
+          text: replyTarget.is_deleted ? 'Сообщение удалено' : attachmentCaption(replyTarget),
+          thumbnail: replyTarget.is_deleted
+            ? undefined
+            : replyTarget.attachments?.find((item) => item.kind !== 'document')?.preview_url,
+          stickerId: replyTarget.is_deleted ? undefined : (replyTarget.sticker_id ?? undefined),
         }
       : undefined;
-    const chatContent = this.chatArea.render(chat, chats, loading, networkError, {
-      messages,
-      firstUnreadId: this.model.firstUnreadId.value,
-      searchQuery: this.messageSearch?.query,
-      searchMessageId: this.messageSearch?.currentId,
-      messagesLoading: searchingMessages
-        ? this.messageSearch?.loading && !messages.length
-        : this.model.messagesLoading.value,
-      messagesError: searchingMessages
-        ? this.messageSearch?.error
-          ? 'Не удалось найти сообщения'
-          : ''
-        : this.model.messagesError.value,
-      sendError: this.model.sendError.value,
-      sending: this.model.sending.value,
-      messagePagination: searchingMessages ? undefined : this.model.messagePagination.state.value,
-      moreSearchResults: Boolean(
-        searchingMessages && this.messageSearch?.before && !this.messageSearch.loading,
-      ),
-      draft: this.messageDraft,
-      replyingTo,
-      typingLabel,
-      peerUserId,
-      canEditGroup: role === 'creator' || role === 'admin',
-      canDeleteGroup: role === 'creator',
-      menuOpen: this.dialogMenuOpen,
-      deleteConfirmOpen: this.deleteConfirmOpen,
-      deleteError: this.deleteError,
-      channelRole:
-        chat?.type === 'channel'
-          ? role === 'creator'
-            ? 'creator'
-            : role
-              ? 'subscriber'
-              : 'guest'
-          : undefined,
-      ...this.messageActions.getOptions(currentUserId),
-    });
+    const chatContent = this.chatArea.render(
+      chat,
+      chats,
+      loading,
+      networkError,
+      {
+        messages,
+        firstUnreadId: this.model.firstUnreadId.value,
+        searchQuery: this.messageSearch?.query,
+        searchMessageId: this.messageSearch?.currentId,
+        messagesLoading: searchingMessages
+          ? this.messageSearch?.loading && !messages.length
+          : this.model.messagesLoading.value,
+        messagesError: searchingMessages
+          ? this.messageSearch?.error
+            ? 'Не удалось найти сообщения'
+            : ''
+          : this.model.messagesError.value,
+        sendError: this.messageDrafts.error(chat?.id) || this.model.sendError.value,
+        sending: this.model.sending.value || this.messageDrafts.pending(chat?.id),
+        messagePagination: searchingMessages ? undefined : this.model.messagePagination.state.value,
+        moreSearchResults: Boolean(
+          searchingMessages && this.messageSearch?.before && !this.messageSearch.loading,
+        ),
+        draft: this.messageDraft,
+        replyingTo,
+        typingLabel: this.typingLabel(),
+        messagePickerOpen: this.messagePickerOpen && this.messagePickerOwner === 'composer',
+        messagePickerTab: this.messagePickerTab,
+        messageEditPickerOpen:
+          this.messagePickerOpen &&
+          this.messagePickerOwner === 'edit' &&
+          !this.channelCommentsPostId,
+        peerUserId,
+        canEditGroup: role === 'creator' || role === 'admin',
+        canDeleteGroup: role === 'creator',
+        menuOpen: this.dialogMenuOpen,
+        deleteConfirmOpen: this.deleteConfirmOpen,
+        deleteError: this.deleteError,
+        channelRole:
+          chat?.type === 'channel'
+            ? role === 'creator'
+              ? 'creator'
+              : role
+                ? 'subscriber'
+                : 'guest'
+            : undefined,
+        ...(this.channelCommentsPostId ? {} : this.messageActions.getOptions(currentUserId)),
+      },
+      existingRows,
+    );
 
     const adding = this.view === 'group-add-members';
     const detailView = adding ? this.memberPickerReturnView : this.view;
@@ -394,7 +562,7 @@ export class ChatsPage extends Page {
       ? memberPicker
       : this.chatList.render(chats, chat, loading, this.createMenuOpen, {
           filter: this.chatFilter,
-          pagination: this.model.chatPagination.state.value,
+          pagination: this.model.chatListPaging.value,
           query: this.searchQuery,
           results: this.sidebarSearch?.results,
           networkError: networkError && !chat,
@@ -405,21 +573,29 @@ export class ChatsPage extends Page {
         detailView === 'group-info'
           ? renderGroupInfo(chat, groupMembers, {
               inert: adding,
+              searchQuery: this.groupMemberQuery,
               canManage: role === 'creator' || role === 'admin',
               canManageRoles: role === 'creator',
               openMemberMenuId: this.openMemberMenuId,
               removeMemberId: this.removeMemberId,
-              leaveConfirmOpen: this.leaveConfirmOpen,
+              action: this.groupAction,
+              pending: this.actionPending,
               loading: membersLoading,
               error: membersError,
+              tab: this.groupInfoTab,
+              attachmentBranchKey: role && chat.id ? `group-gallery:${chat.id}` : undefined,
+              attachmentPanes: role && chat.id ? this.renderGroupAttachmentGallery(chat.id) : '',
             })
           : renderGroupEdit(chat, groupMembers, this.editForm, {
               inert: adding,
+              searchQuery: this.groupMemberQuery,
               canManage: role === 'creator' || role === 'admin',
               openMemberMenuId: this.openMemberMenuId,
               removeMemberId: this.removeMemberId,
               canManageRoles: role === 'creator',
               canDeleteGroup: role === 'creator',
+              action: this.groupAction,
+              pending: this.actionPending,
               loading: membersLoading,
               error: membersError,
             });
@@ -467,10 +643,284 @@ export class ChatsPage extends Page {
 
   private renderLayout(content: string, modifier = ''): string {
     const avatarCropHtml = this.avatarCrop ? AvatarCropModal({ src: this.avatarCrop.src }) : '';
+    const gallery = this.renderAttachmentGallery();
+    const galleryKey = gallery ? this.profileGalleryBranchKey() : '';
     return this.layout.render(
-      `${content}${PublicProfileModal(this.publicProfile)}${avatarCropHtml}`,
+      `${content}${this.renderChannelCommentsModal()}${PublicProfileModal(this.publicProfile, gallery, galleryKey)}${avatarCropHtml}`,
       modifier,
     );
+  }
+
+  private renderChannelCommentsModal(): string {
+    const postId = this.channelCommentsPostId;
+    const chat = this.model.activeChat.value;
+    if (!postId || chat?.type !== 'channel') return '';
+    const post = this.model.messages.value.find((message) => message.id === postId);
+    if (!post) return '';
+    const knownComments = [...this.channelComments, ...this.channelCommentsExtra];
+    const comments = knownComments
+      .filter(
+        (comment, index) =>
+          knownComments.findIndex((candidate) => candidate.id === comment.id) === index,
+      )
+      .map((comment) => this.toChannelCommentView(comment, postId));
+    return ChannelCommentsModal({
+      inert: Boolean(this.publicProfile),
+      postId,
+      channelName: chat.name ?? 'Канал',
+      postText: post.content ?? '',
+      postStickerId: post.sticker_id ?? undefined,
+      postAttachments: post.attachments,
+      postTime: formatMessageTime(new Date(post.created_at)),
+      comments,
+      commentsCount: post.comments_count ?? comments.length,
+      commentsEnabled: chat.commentsEnabled ?? true,
+      canComment: Boolean(this.model.role.value && chat.isSubscribed),
+      loading: this.channelCommentsLoading,
+      hasMore: this.channelCommentsHasMore,
+      error: this.messageDrafts.error(this.commentDraftKey) || this.channelCommentsError,
+      draft: this.channelCommentDraft,
+      sending: this.channelCommentSending,
+      messagePickerOpen: this.messagePickerOpen && this.messagePickerOwner === 'comments',
+      messagePickerTab: this.messagePickerTab,
+      messageEditPickerOpen: this.messagePickerOpen && this.messagePickerOwner === 'edit',
+      replyingTo: this.channelCommentReply ?? undefined,
+      ...this.messageActions.getOptions(user.getId()),
+    });
+  }
+
+  /** Собирает вид одного комментария с цитатой ответа. */
+  private toChannelCommentView(comment: ChatMessage, postId: string | null): ChannelCommentView {
+    const currentUserId = user.getId();
+    const authorId = comment.user_id || comment.author?.user_id;
+    const authorName = this.channelCommentAuthorName(comment);
+    const replyTarget = comment.reply_to;
+    let replyTo: MessageReplyView | undefined;
+    if (replyTarget && replyTarget.id !== postId) {
+      const source = [...this.channelComments, ...this.channelCommentsExtra].find(
+        (candidate) => candidate.id === replyTarget.id,
+      );
+      replyTo = {
+        id: replyTarget.id,
+        authorName: source
+          ? this.channelCommentAuthorName(source)
+          : (replyTarget.nickname ?? 'Участник канала'),
+        text: replyTarget.is_deleted
+          ? 'Комментарий удалён'
+          : (replyTarget.content ?? source?.content ?? ''),
+        stickerId: replyTarget.is_deleted
+          ? undefined
+          : (replyTarget.sticker_id ?? source?.sticker_id ?? undefined),
+      };
+    }
+    return {
+      id: comment.id,
+      authorId,
+      authorName,
+      initials: getChatInitials(authorName),
+      avatarUrl: comment.author?.icon_url ?? undefined,
+      text: comment.content ?? '',
+      time: formatMessageTime(new Date(comment.created_at)),
+      isOwn: Boolean(currentUserId && authorId === currentUserId),
+      isEdited: comment.is_edited,
+      isDeleted: comment.is_deleted,
+      stickerId: comment.sticker_id ?? undefined,
+      replyTo,
+    };
+  }
+
+  private channelCommentAuthorName(comment: ChatMessage): string {
+    const author = comment.author;
+    const fullName = [author?.first_name, author?.last_name].filter(Boolean).join(' ').trim();
+    const member = this.model.members.value.find((item) => item.user_id === comment.user_id);
+    return (
+      author?.nickname ||
+      member?.profile.nickname ||
+      fullName ||
+      (comment.user_id === user.getId() ? user.getName() : 'Участник канала')
+    );
+  }
+
+  private setChannelCommentReply(commentId: string): void {
+    const comment = [...this.channelComments, ...this.channelCommentsExtra].find(
+      (candidate) => candidate.id === commentId,
+    );
+    if (!comment || comment.is_deleted) return;
+    this.channelCommentReply = {
+      id: comment.id,
+      authorName: this.channelCommentAuthorName(comment),
+      text: comment.content ?? '',
+      stickerId: comment.sticker_id ?? undefined,
+    };
+    this.update();
+    this.container?.querySelector<HTMLTextAreaElement>('[data-channel-comment-input]')?.focus();
+  }
+
+  private openChannelComments(postId: string): void {
+    const chat = this.model.activeChat.value;
+    if (chat?.type !== 'channel' || !this.model.messages.value.some((post) => post.id === postId))
+      return;
+    this.channelCommentsRequestVersion += 1;
+    this.messageActions.reset();
+    this.channelCommentsPostId = postId;
+    this.channelComments = [];
+    this.channelCommentsExtra = [];
+    this.channelCommentsLoading = true;
+    this.channelCommentsHasMore = false;
+    this.channelCommentsError = '';
+    this.channelCommentReply = null;
+    this.messagePickerOpen = false;
+    this.messagePickerOwner = null;
+    this.previousBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    this.update();
+    this.container?.querySelector<HTMLButtonElement>('[data-channel-comments-close]')?.focus();
+    void this.loadChannelPostComments();
+  }
+
+  private closeChannelComments(): void {
+    if (!this.channelCommentsPostId) return;
+    this.channelCommentsRequestVersion += 1;
+    this.messageActions.reset();
+    this.channelCommentsPostId = null;
+    this.channelComments = [];
+    this.channelCommentsExtra = [];
+    this.channelCommentsLoading = false;
+    this.channelCommentsHasMore = false;
+    this.channelCommentsError = '';
+    this.channelCommentReply = null;
+    this.messagePickerOpen = false;
+    this.messagePickerOwner = null;
+    document.body.style.overflow = this.previousBodyOverflow;
+    this.update();
+  }
+
+  private async loadChannelPostComments(before?: string): Promise<void> {
+    const channelId = this.model.activeChat.value?.id;
+    const postId = this.channelCommentsPostId;
+    if (!channelId || !postId) return;
+    const requestVersion = ++this.channelCommentsRequestVersion;
+    this.channelCommentsLoading = true;
+    this.channelCommentsError = '';
+    this.update();
+    const result = await ChannelsApi.getPostComments(channelId, postId, before);
+    if (
+      requestVersion !== this.channelCommentsRequestVersion ||
+      this.channelCommentsPostId !== postId
+    )
+      return;
+    this.channelCommentsLoading = false;
+    if (result instanceof ApiError) {
+      this.channelCommentsError = result.message;
+      this.update();
+      return;
+    }
+    const page = [...result.data.items].filter((comment) => !comment.deleted_for_me).reverse();
+    if (before) {
+      const existingIds = new Set(this.channelComments.map((comment) => comment.id));
+      this.channelComments = [
+        ...page.filter((comment) => !existingIds.has(comment.id)),
+        ...this.channelComments,
+      ];
+    } else {
+      this.channelComments = page;
+    }
+    this.channelCommentsHasMore = Boolean(result.data.has_more);
+    this.update();
+    if (!before) {
+      const list = this.container?.querySelector<HTMLElement>('[data-channel-comments-list]');
+      if (list) list.scrollTop = list.scrollHeight;
+    }
+  }
+
+  private sendChannelCommentSticker(stickerId: string): void {
+    const chat = this.model.activeChat.value;
+    const postId = this.channelCommentsPostId;
+    if (
+      chat?.type !== 'channel' ||
+      !chat.id ||
+      !postId ||
+      !chat.commentsEnabled ||
+      this.channelCommentSending
+    )
+      return;
+    const key = this.commentDraftKey!;
+    const reply = this.channelCommentReply?.id;
+    this.commentStickerSends.add(key);
+    this.channelCommentsError = '';
+    this.update();
+    void ChannelsApi.commentWithStickerOnPost(chat.id, postId, stickerId, reply).then((result) => {
+      if (!this.commentStickerSends.delete(key) || this.commentDraftKey !== key) return;
+      if (result instanceof ApiError) this.channelCommentsError = result.message;
+      else {
+        if (this.channelCommentReply?.id === reply) this.channelCommentReply = null;
+        this.model.recordChannelComment(result.data);
+      }
+      this.update();
+    });
+  }
+
+  private async submitChannelComment(): Promise<void> {
+    const chat = this.model.activeChat.value;
+    const post = this.channelCommentsPostId;
+    const key = this.commentDraftKey;
+    if (!chat?.id || !chat.commentsEnabled || !post || !key || this.channelCommentSending) return;
+    const submitted = this.messageDrafts.begin(key);
+    if (!submitted) return;
+    const reply = this.channelCommentReply?.id;
+    this.channelCommentsError = '';
+    this.update();
+    const result = await ChannelsApi.commentOnPost(chat.id, post, submitted.text.trim(), reply);
+    if (
+      !this.messageDrafts.finish(
+        key,
+        submitted,
+        result instanceof ApiError ? result.message : undefined,
+      )
+    )
+      return;
+    if (this.commentDraftKey !== key) return;
+    if (!(result instanceof ApiError)) {
+      if (this.channelCommentReply?.id === reply) this.channelCommentReply = null;
+      this.model.recordChannelComment(result.data);
+    }
+    this.update();
+  }
+
+  private async submitMessage(): Promise<void> {
+    const chat = this.model.activeChat.value;
+    const id = chat?.id;
+    if (!id || this.model.sending.value) return;
+    const submitted = this.messageDrafts.begin(id);
+    if (!submitted) return;
+    const reply = this.messageActions.getReplyTargetId();
+    this.update();
+    const result =
+      chat.type === 'channel'
+        ? await ChannelsApi.publishPost(id, submitted.text)
+        : await this.model.sendMessage(submitted.text, reply ?? undefined);
+    const error =
+      result instanceof ApiError
+        ? result.message
+        : !result
+          ? 'Не удалось отправить сообщение'
+          : undefined;
+    if (!this.messageDrafts.finish(id, submitted, error)) return;
+    if (this.model.activeChat.value?.id !== id) return;
+    if (result && !(result instanceof ApiError)) {
+      if (chat.type === 'channel') this.model.addChannelPost(result.data);
+      else if (this.messageActions.getReplyTargetId() === reply)
+        this.messageActions.clearReplyTarget();
+    }
+    this.update();
+    if (
+      result?.success &&
+      (await this.model.loadLatestMessages()) &&
+      this.model.activeChat.value?.id === id &&
+      this.container
+    ) {
+      this.chatArea.scrollToLatest(this.container, id);
+    }
   }
 
   /** Обновляет канал в стейте после ответа ChannelsApi (подписка, звук и т.д.). */
@@ -505,13 +955,40 @@ export class ChatsPage extends Page {
     this.update();
   }
 
-  private async openPublicProfile(userId: string, contact?: Contact): Promise<void> {
+  private async openPublicProfile(
+    userId: string,
+    contact?: Contact,
+    commentId?: string,
+  ): Promise<void> {
+    const active = this.model.activeChat.value;
+    const dialog = contact ? null : active;
     const member = this.model.members.value.find((candidate) => candidate.user_id === userId);
-    const profile = contact ?? member?.profile;
-    if (!profile) return;
+    let profile: Omit<PublicProfileData, 'id'> | undefined = contact ?? member?.profile;
+    const postId = this.channelCommentsPostId;
+    if (!profile && !(commentId && postId)) return;
+    const origin: PublicProfileOrigin = {
+      chatId: active?.id ?? null,
+      generation: attachmentCacheGeneration(),
+      comment: commentId && postId ? { id: commentId, postId } : undefined,
+    };
+    this.publicProfileOrigin = origin;
+    if (!profile) {
+      const result = await ProfileApi.getUserProfile(userId);
+      if (!this.container || !this.ownsPublicProfile(origin)) return;
+      if (result instanceof ApiError) {
+        this.resetPublicProfile();
+        eventBus.emit('snackbar:show', {
+          text: result.message || 'Не удалось открыть профиль',
+          type: 'error',
+        });
+        return;
+      }
+      profile = result.data;
+    }
 
     if (!contact && !this.contactsLoaded) {
       await this.loadContacts();
+      if (!this.container || !this.ownsPublicProfile(origin)) return;
       if (!this.contactsLoaded) {
         eventBus.emit('snackbar:show', {
           text: this.contactsError || 'Не удалось проверить список контактов. Попробуйте ещё раз.',
@@ -527,14 +1004,356 @@ export class ChatsPage extends Page {
       firstName: profile.first_name,
       lastName: profile.last_name,
       nickname: profile.nickname,
-      bio: member?.profile?.bio,
+      bio: profile.bio ?? member?.profile?.bio,
       avatarUrl: profile.icon_url,
       initials: getChatInitials(fullName || profile.nickname),
       isContact: Boolean(contact) || this.contacts.some((item) => item.id === userId),
     };
+    if (this.gallery?.surface !== 'group') this.resetGallery();
+    if (dialog?.type === 'dialog' && dialog.id && dialog.id === this.model.activeChat.value?.id) {
+      void this.loadAttachmentGallery(dialog.id, 'media');
+    }
     this.dialogMenuOpen = false;
     this.update();
-    this.container?.querySelector<HTMLButtonElement>('[data-public-profile-close]')?.focus();
+    this.container
+      ?.querySelector<HTMLButtonElement>('[data-public-profile-close]')
+      ?.focus({ preventScroll: true });
+  }
+
+  private async removePublicContact(): Promise<void> {
+    const profile = this.publicProfile;
+    if (!profile?.isContact || profile.isRemovingContact) return;
+    profile.isRemovingContact = true;
+    this.update();
+    const result = await ContactsApi.deleteContact({ contact_user_id: profile.userId });
+    profile.isRemovingContact = false;
+    if (result.success) {
+      profile.isContact = false;
+      if (this.publicProfile?.userId === profile.userId) this.publicProfile.isContact = false;
+      this.contacts = this.contacts.filter((item) => item.id !== profile.userId);
+      const found = this.sidebarSearch?.results.users.items.find(
+        (item) => item.id === profile.userId,
+      );
+      if (found?.profile) found.profile.isContact = false;
+    }
+    this.update();
+    if (this.publicProfile === profile) {
+      this.container
+        ?.querySelector<HTMLButtonElement>(
+          '[data-public-profile-remove-contact], [data-public-profile-add-contact]',
+        )
+        ?.focus({ preventScroll: true });
+    }
+    eventBus.emit(
+      'snackbar:show',
+      result.success
+        ? { text: 'Контакт удалён', type: 'success' }
+        : {
+            text: result instanceof ApiError ? result.message : 'Не удалось удалить контакт',
+            type: 'error',
+          },
+    );
+  }
+
+  private resetGallery(): void {
+    window.clearTimeout(this.galleryLoadingTimer);
+    this.gallery = null;
+    this.backgroundGallery = null;
+    this.profileGalleryMinBlockSize = 0;
+  }
+
+  private galleryCacheKey(chat: string, kind: GalleryKind): string {
+    return JSON.stringify([chat, kind]);
+  }
+
+  private forgetGalleryCache(chat?: string): void {
+    for (const [key, entry] of this.galleryCache) {
+      if (!chat || entry.chat === chat) this.galleryCache.delete(key);
+    }
+  }
+
+  private cachedGallery(chat: string, kind: GalleryKind): AttachmentsPage[] | undefined {
+    const key = this.galleryCacheKey(chat, kind);
+    const cached = this.galleryCache.get(key);
+    if (!cached) return;
+    this.galleryCache.delete(key);
+    if (cached.generation !== attachmentCacheGeneration() || cached.expires <= Date.now()) return;
+    this.galleryCache.set(key, cached);
+    return cached.pages;
+  }
+
+  private rememberGallery(gallery: GalleryState): void {
+    const key = this.galleryCacheKey(gallery.chat, gallery.kind);
+    const now = Date.now();
+    for (const [previousKey, previous] of this.galleryCache) {
+      if (previous.expires <= now || previous.generation !== gallery.generation) {
+        this.galleryCache.delete(previousKey);
+      }
+    }
+    this.galleryCache.delete(key);
+    this.galleryCache.set(key, {
+      chat: gallery.chat,
+      generation: gallery.generation,
+      expires: now + galleryCacheDuration,
+      pages: gallery.pages.slice(0, maxGalleryCachePages),
+    });
+    while (this.galleryCache.size > maxGalleryCacheEntries) {
+      this.galleryCache.delete(this.galleryCache.keys().next().value!);
+    }
+  }
+
+  private invalidateGallery(chat: string, discard = true, refresh = true): void {
+    this.forgetGalleryCache(chat);
+    if (discard && this.backgroundGallery?.chat === chat) this.backgroundGallery = null;
+    const gallery = this.gallery;
+    if (!gallery || gallery.chat !== chat) return;
+    if (discard) {
+      gallery.pages = [];
+      gallery.ready = false;
+    }
+    if (refresh)
+      void this.loadAttachmentGallery(chat, gallery.kind, 'refresh', true, gallery.surface);
+    else if (gallery.surface === 'profile') this.closePublicProfile();
+    else {
+      this.resetGallery();
+      this.groupInfoTab = 'members';
+      this.update();
+    }
+  }
+
+  private canReadGallery(chat: string, surface: GallerySurface): boolean {
+    const active = this.model.activeChat.value;
+    if (active?.id !== chat) return false;
+    return surface === 'profile'
+      ? Boolean(this.publicProfile)
+      : active.type === 'group' &&
+          Boolean(this.model.role.value) &&
+          (this.view === 'group-info' ||
+            (this.view === 'group-add-members' && this.memberPickerReturnView === 'group-info'));
+  }
+
+  private profileGalleryBranchKey(): string {
+    return this.gallery?.surface === 'profile' && this.publicProfile
+      ? `gallery:${this.gallery.chat}:${this.publicProfile.userId}`
+      : '';
+  }
+
+  private renderAttachmentGallery(): string {
+    const gallery = this.gallery;
+    if (
+      gallery?.surface !== 'profile' ||
+      gallery.generation !== attachmentCacheGeneration() ||
+      !this.canReadGallery(gallery.chat, 'profile')
+    )
+      return '';
+    return `<section data-profile-gallery style="--profile-gallery-min-block-size:${this.profileGalleryMinBlockSize}px" aria-label="Общие вложения"><div class="attachment-gallery-tabs">
+      ${Button({
+        text: 'Медиа',
+        mode: 'unstyled',
+        attrs: { 'data-gallery-kind': 'media', 'aria-pressed': String(gallery.kind === 'media') },
+      })}
+      ${Button({
+        text: 'Файлы',
+        mode: 'unstyled',
+        attrs: { 'data-gallery-kind': 'file', 'aria-pressed': String(gallery.kind === 'file') },
+      })}
+      </div>
+      ${this.renderGalleryPanes(gallery)}
+    </section>`;
+  }
+
+  private renderGroupAttachmentGallery(chat: string): string {
+    const gallery = this.gallery;
+    if (
+      gallery?.surface !== 'group' ||
+      gallery.chat !== chat ||
+      gallery.generation !== attachmentCacheGeneration() ||
+      !this.canReadGallery(chat, 'group')
+    )
+      return '';
+    return this.renderGalleryPanes(gallery);
+  }
+
+  private renderGalleryPanes(gallery: GalleryState): string {
+    const background = this.backgroundGallery;
+    return (['media', 'file'] as const)
+      .map((kind) => {
+        const state =
+          gallery.kind === kind
+            ? gallery
+            : background?.kind === kind &&
+                background.surface === gallery.surface &&
+                background.generation === gallery.generation &&
+                background.chat === gallery.chat
+              ? background
+              : undefined;
+        return state
+          ? `<div id="${gallery.surface}-attachment-${kind}"${state === gallery ? '' : ' hidden'}>${this.renderGalleryPane(state)}</div>`
+          : '';
+      })
+      .join('');
+  }
+
+  private pauseGalleryPane(gallery: GalleryState): void {
+    for (const video of this.container?.querySelectorAll<HTMLVideoElement>(
+      `#${gallery.surface}-attachment-${gallery.kind} video`,
+    ) ?? []) {
+      video.pause();
+    }
+  }
+
+  private renderGalleryPane(gallery: GalleryState): string {
+    const items: Attachment[] = [];
+    const seen = new Set<string>();
+    for (const { items: page } of gallery.pages) {
+      for (const item of page) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        items.push(item);
+      }
+    }
+    const cursor = gallery.pages[gallery.pages.length - 1]?.next_cursor;
+    const emptyText =
+      gallery.surface === 'group'
+        ? gallery.kind === 'media'
+          ? 'В группе пока нет медиа'
+          : 'В группе пока нет документов'
+        : 'Здесь пока нет вложений';
+    return `
+      ${items.length ? MessageAttachments(items, true) : ''}
+      ${gallery.loadingVisible ? '<p role="status">Загрузка…</p>' : ''}
+      ${gallery.error ? `<p role="alert">${escapeHtml(gallery.error)}</p><button type="button" data-gallery-retry>Повторить</button>` : ''}
+      ${gallery.ready && !gallery.error && !items.length ? `<p>${emptyText}</p>` : ''}
+      ${!gallery.error && cursor ? `<button type="button" data-gallery-more${gallery.request ? ' disabled' : ''}>Показать ещё</button>` : ''}
+    `;
+  }
+
+  private async loadAttachmentGallery(
+    chat: string,
+    kind: GalleryKind,
+    request: GalleryRequest = 'refresh',
+    restart = false,
+    surface: GallerySurface = 'profile',
+    activatedTab?: GalleryKind,
+  ): Promise<void> {
+    if (!this.canReadGallery(chat, surface)) return;
+    const generation = attachmentCacheGeneration();
+    let gallery = this.gallery;
+    if (
+      !gallery ||
+      gallery.chat !== chat ||
+      gallery.surface !== surface ||
+      gallery.kind !== kind ||
+      gallery.generation !== generation
+    ) {
+      if (request === 'append') return;
+      if (
+        gallery?.chat === chat &&
+        gallery.surface === surface &&
+        gallery.generation === generation
+      ) {
+        const previous = gallery;
+        this.pauseGalleryPane(previous);
+        previous.requestId += 1;
+        previous.request = undefined;
+        previous.loadingVisible = false;
+        window.clearTimeout(this.galleryLoadingTimer);
+        gallery = this.backgroundGallery ?? null;
+        this.backgroundGallery = previous.ready ? previous : null;
+      } else {
+        this.resetGallery();
+        gallery = null;
+      }
+      if (
+        !gallery ||
+        gallery.chat !== chat ||
+        gallery.surface !== surface ||
+        gallery.kind !== kind ||
+        gallery.generation !== generation
+      ) {
+        const cached = this.cachedGallery(chat, kind);
+        gallery = {
+          chat,
+          kind,
+          surface,
+          generation,
+          pages: cached ?? [],
+          ready: Boolean(cached),
+          requestId: 0,
+          loadingVisible: false,
+        };
+      }
+      this.gallery = gallery;
+    } else if (gallery.request && !restart) return;
+
+    const cursor = gallery.pages[gallery.pages.length - 1]?.next_cursor;
+    if (request === 'append' && !cursor) return;
+
+    const currentGallery = gallery;
+    const requestId = ++gallery.requestId;
+    const isCurrent = () =>
+      this.gallery === currentGallery &&
+      currentGallery.requestId === requestId &&
+      attachmentCacheGeneration() === generation &&
+      this.canReadGallery(chat, surface);
+    gallery.request = request;
+    gallery.error = undefined;
+    gallery.retry = undefined;
+    gallery.loadingVisible = false;
+    window.clearTimeout(this.galleryLoadingTimer);
+    if (!gallery.ready) {
+      this.galleryLoadingTimer = window.setTimeout(() => {
+        if (!isCurrent()) return;
+        currentGallery.loadingVisible = true;
+        this.update();
+      }, GALLERY_LOADER_DELAY_MS);
+    }
+    this.update(surface === 'profile' ? activatedTab : undefined);
+
+    const nextPages: AttachmentsPage[] = [];
+    let nextCursor = request === 'append' ? cursor : undefined;
+    const refreshCount = request === 'append' ? 1 : Math.max(1, gallery.pages.length);
+    let error = '';
+    for (let index = 0; index < refreshCount; index += 1) {
+      const result = await AttachmentsApi.list(chat, kind, nextCursor);
+      if (!isCurrent()) return;
+      if (result.success === false) {
+        error = result.message || 'Не удалось загрузить вложения';
+        if (
+          result.status === STATUSES.UNAUTHORIZED ||
+          result.status === STATUSES.FORBIDDEN ||
+          result.status === STATUSES.NOT_FOUND
+        ) {
+          this.forgetGalleryCache(chat);
+          forgetChatAttachmentCache(chat, true);
+          this.backgroundGallery = null;
+          currentGallery.pages = [];
+          currentGallery.ready = false;
+        }
+        break;
+      }
+      const returnedCursor = result.data.next_cursor;
+      if (returnedCursor && returnedCursor === nextCursor) {
+        nextPages.push({ ...result.data, next_cursor: null });
+        break;
+      }
+      nextPages.push(result.data);
+      if (!returnedCursor) break;
+      nextCursor = returnedCursor;
+    }
+    window.clearTimeout(this.galleryLoadingTimer);
+    currentGallery.request = undefined;
+    currentGallery.loadingVisible = false;
+    if (error) {
+      currentGallery.error = error;
+      currentGallery.retry = request === 'append' && currentGallery.ready ? request : 'refresh';
+    } else {
+      currentGallery.pages =
+        request === 'append' ? [...currentGallery.pages, ...nextPages] : nextPages;
+      currentGallery.ready = true;
+      this.rememberGallery(currentGallery);
+    }
+    this.update();
   }
 
   private async addPublicProfileToContacts(profile = this.publicProfile): Promise<void> {
@@ -573,16 +1392,67 @@ export class ChatsPage extends Page {
     }
   }
 
-  private closePublicProfile(): void {
-    this.publicProfile = null;
-    this.update();
+  private ownsPublicProfile(origin = this.publicProfileOrigin): boolean {
+    return (
+      origin !== null &&
+      origin === this.publicProfileOrigin &&
+      origin.chatId === (this.model.activeChat.value?.id ?? null) &&
+      (!origin.comment || this.channelCommentsPostId === origin.comment.postId) &&
+      origin.generation === attachmentCacheGeneration()
+    );
   }
 
-  private update(): void {
+  private resetPublicProfile(): void {
+    this.publicProfileOrigin = null;
+    this.publicProfile = null;
+    if (this.gallery?.surface === 'profile') this.resetGallery();
+  }
+
+  private closePublicProfile(): void {
+    const wasOpen = this.publicProfile !== null;
+    const comment = this.publicProfileOrigin?.comment;
+    this.resetPublicProfile();
+    if (!wasOpen) return;
+    this.update();
+    if (comment && this.channelCommentsPostId === comment.postId) {
+      const source =
+        this.container?.querySelector<HTMLButtonElement>(
+          `[data-channel-comment-id="${CSS.escape(comment.id)}"] [data-open-user-profile]`,
+        ) ?? this.container?.querySelector<HTMLButtonElement>('[data-channel-comments-close]');
+      source?.focus({ preventScroll: true });
+    }
+  }
+
+  private update(activatedProfileTab?: GalleryKind): void {
+    const active = this.model.activeChat.value;
+    if (this.publicProfileOrigin && !this.ownsPublicProfile()) this.resetPublicProfile();
+    if (this.gallery?.surface === 'group') {
+      if (
+        active?.id !== this.gallery.chat ||
+        this.gallery.generation !== attachmentCacheGeneration()
+      ) {
+        this.resetGallery();
+        this.groupInfoTab = 'members';
+      } else if (!this.model.role.value) {
+        this.forgetGalleryCache(this.gallery.chat);
+        forgetChatAttachmentCache(this.gallery.chat, true);
+        this.resetGallery();
+        this.groupInfoTab = 'members';
+      }
+    }
+    if (this.attachmentComposer.chat && this.attachmentComposer.chat !== active?.id)
+      this.attachmentComposer.close();
     if (!this.container) {
       return;
     }
 
+    const previousGroupMarker = this.container.querySelector<HTMLElement>(
+      '.group-view__info-marker',
+    );
+    const previousGroupTab =
+      previousGroupMarker?.closest<HTMLButtonElement>('[data-group-info-tab]')?.dataset
+        .groupInfoTab;
+    const previousGroupMarkerRect = previousGroupMarker?.getBoundingClientRect();
     const activeElement = document.activeElement;
     const focusedInput =
       (activeElement instanceof HTMLInputElement || activeElement instanceof HTMLTextAreaElement) &&
@@ -600,19 +1470,121 @@ export class ChatsPage extends Page {
     const selectionEnd = focusedInput?.selectionEnd;
     const selectionDirection = focusedInput?.selectionDirection;
     const inputScrollTop = focusedInput?.scrollTop;
+    const messageSelections = [
+      ...this.container.querySelectorAll<HTMLTextAreaElement>(
+        '[data-message-input], [data-channel-comment-input], [data-message-edit-input]',
+      ),
+    ].map((input) => ({
+      node: input,
+      name: input.name,
+      value: input.value,
+      start: input.selectionStart,
+      end: input.selectionEnd,
+      direction: input.selectionDirection,
+      scrollTop: input.scrollTop,
+    }));
+    const previousPicker = this.container.querySelector<HTMLElement>('[data-message-picker]');
+    const previousGrid = previousPicker?.querySelector<HTMLElement>('[data-picker-grid]');
+    const pickerScroll = previousGrid?.scrollTop;
+    const previousComments = this.container.querySelector<HTMLElement>(
+      '[data-channel-comments-list]',
+    );
+    const commentsScroll = previousComments?.scrollTop;
     const previousForm = this.container.querySelector('.channel-view__form, .group-view__content');
     const formScroll = previousForm?.scrollTop;
     const formClass = previousForm?.closest('section')?.className;
     const searchButton = document.activeElement?.closest<HTMLButtonElement>('[data-search-step]');
-    const focusedMessageId =
-      document.activeElement?.closest<HTMLElement>('[data-message-id]')?.dataset.messageId;
+    const focusedMessageId = focusedInput
+      ? undefined
+      : document.activeElement?.closest<HTMLElement>('[data-message-id]')?.dataset.messageId;
     const previousHistory = this.container.querySelector<HTMLElement>('[data-message-history]');
     const historyScroll = previousHistory?.scrollTop;
     const historyKey = previousHistory?.dataset.scrollKey;
+    const filters = this.container.querySelector('.chat-panel__filters');
+    const filterScroll = filters?.scrollLeft;
+    const focusedFilter = filters?.contains(activeElement)
+      ? activeElement?.closest<HTMLButtonElement>('[data-chat-filter]')?.dataset.chatFilter
+      : undefined;
     this.chatScroll.capture(this.container);
     this.messageScroll.capture(this.container);
-    this.replaceContent(this.render());
+    const generation = attachmentCacheGeneration();
+    const profileAnchor =
+      generation === this.attachmentViewGeneration
+        ? captureProfileGalleryAnchor(this.container, this.profileGalleryBranchKey())
+        : undefined;
+    if (profileAnchor?.minBlockSize !== undefined)
+      this.profileGalleryMinBlockSize = profileAnchor.minBlockSize;
+    const sameGeneration = generation === this.attachmentViewGeneration;
+    const reusableRows =
+      sameGeneration && previousHistory && active?.id && active.id === historyKey
+        ? new Map(
+            [
+              ...previousHistory.querySelectorAll<HTMLElement>(
+                '.chat-area__messages > [data-message-id]',
+              ),
+            ].map((row) => [row.dataset.messageId!, row] as const),
+          )
+        : undefined;
+    DefaultLayout.update(this.container, this.render(reusableRows), {
+      updateChatList: sameGeneration ? updateChatList : undefined,
+      preserve:
+        generation === this.attachmentViewGeneration
+          ? (current, next) => preserveAttachmentBranches(current, next, releaseAttachmentBranch)
+          : undefined,
+      dispose: releaseAttachmentBranch,
+    });
+    const groupSection = this.container.querySelector('.group-view_info, .group-view_edit');
+    if (groupSection) filterGroupMembers(groupSection, this.groupMemberQuery);
+    const nextGroupMarker = this.container.querySelector<HTMLElement>('.group-view__info-marker');
+    const nextGroupTab =
+      nextGroupMarker?.closest<HTMLButtonElement>('[data-group-info-tab]')?.dataset.groupInfoTab;
+    const groupTabChanged = Boolean(nextGroupTab && nextGroupTab !== previousGroupTab);
+    const groupMarkerWasReplaced = previousGroupMarker !== nextGroupMarker;
+    if (
+      previousGroupMarkerRect?.width &&
+      nextGroupMarker &&
+      (groupTabChanged ||
+        (groupMarkerWasReplaced && Date.now() < this.groupMarkerAnimationEndsAt)) &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      const nextRect = nextGroupMarker.getBoundingClientRect();
+      if (nextRect.width) {
+        const duration = groupTabChanged
+          ? 200
+          : Math.max(1, this.groupMarkerAnimationEndsAt - Date.now());
+        if (groupTabChanged) this.groupMarkerAnimationEndsAt = Date.now() + duration;
+        nextGroupMarker.animate(
+          [
+            {
+              transform: `translate(${previousGroupMarkerRect.x - nextRect.x}px, ${previousGroupMarkerRect.y - nextRect.y}px) scaleX(${previousGroupMarkerRect.width / nextRect.width})`,
+            },
+            { transform: 'none' },
+          ],
+          { duration, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' },
+        );
+      }
+    }
+    this.attachmentViewGeneration = generation;
+    this.chatArea.rememberRows(this.container);
+    hydrateAttachmentMedia(this.container);
+    const nextGrid = this.container.querySelector<HTMLElement>('[data-picker-grid]');
+    if (nextGrid && nextGrid.dataset.pickerGrid === previousGrid?.dataset.pickerGrid) {
+      nextGrid.scrollTop = pickerScroll ?? 0;
+    }
+    const nextComments = this.container.querySelector<HTMLElement>('[data-channel-comments-list]');
+    if (nextComments && commentsScroll !== undefined) nextComments.scrollTop = commentsScroll;
+    for (const selection of messageSelections) {
+      const input = this.container.querySelector<HTMLTextAreaElement>(
+        `textarea[name="${CSS.escape(selection.name)}"]`,
+      );
+      if (input === selection.node || input?.value !== selection.value) continue;
+      input.setSelectionRange(selection.start, selection.end, selection.direction);
+      input.scrollTop = selection.scrollTop;
+    }
     this.bindEvents();
+    this.chatListEnter.apply(this.container.querySelector('.chat-panel__list'));
+    if (profileAnchor)
+      restoreProfileGalleryAnchor(this.container, profileAnchor, activatedProfileTab);
 
     const nextForm = this.container.querySelector('.channel-view__form, .group-view__content');
     if (
@@ -623,13 +1595,29 @@ export class ChatsPage extends Page {
       nextForm.scrollTop = formScroll;
     }
 
+    const nextFilters = this.container.querySelector('.chat-panel__filters');
+    if (nextFilters && nextFilters !== filters && filterScroll !== undefined) {
+      nextFilters.scrollLeft = filterScroll;
+      if (focusedFilter) {
+        nextFilters
+          .querySelector<HTMLButtonElement>(`[data-chat-filter="${focusedFilter}"]`)
+          ?.focus({ preventScroll: true });
+      }
+    }
+
     if (inputSelector) {
       const nextInput = this.container.querySelector<HTMLInputElement | HTMLTextAreaElement>(
         inputSelector,
       );
-      nextInput?.focus({ preventScroll: true });
+      if (nextInput && document.activeElement !== nextInput)
+        nextInput.focus({ preventScroll: true });
 
-      if (nextInput && selectionStart != null && selectionEnd != null) {
+      if (
+        nextInput &&
+        nextInput !== focusedInput &&
+        selectionStart != null &&
+        selectionEnd != null
+      ) {
         nextInput.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
         nextInput.scrollTop = inputScrollTop ?? 0;
       }
@@ -645,19 +1633,17 @@ export class ChatsPage extends Page {
       (id) => {
         if (!this.openingMessage) this.model.markVisibleMessageRead(id);
       },
-      () =>
-        this.model.activeChat.value?.type === 'channel'
-          ? Promise.resolve(true)
-          : this.model.loadLatestMessages(),
+      () => this.model.loadLatestMessages(),
       (ids) => this.model.markChannelMessagesViewed(ids),
     );
 
     const history = this.container.querySelector<HTMLElement>('[data-message-history]');
+    this.restoreChatPosition(history);
     if (history && historyKey === history.dataset.scrollKey) {
       if (this.messageSearch?.query.trim() && historyScroll !== undefined) {
         history.scrollTop = historyScroll;
       }
-      if (focusedMessageId) {
+      if (focusedMessageId && (!activeElement || !history.contains(activeElement))) {
         history
           .querySelector<HTMLElement>(`[data-message-id="${CSS.escape(focusedMessageId)}"]`)
           ?.focus({ preventScroll: true });
@@ -756,6 +1742,8 @@ export class ChatsPage extends Page {
     if (this.actionPending) return;
     this.actionPending = true;
     const fromContactPicker = this.view === 'contact-picker';
+    this.closePublicProfile();
+    this.saveChatPosition();
     const result = await this.model.createDialog(userId);
     this.actionPending = false;
     if (!this.container) return;
@@ -766,7 +1754,6 @@ export class ChatsPage extends Page {
     } else {
       this.view = 'chat';
       this.contactsError = '';
-      this.messageDraft = '';
       this.dialogMenuOpen = false;
       this.deleteConfirmOpen = false;
       this.messageActions.reset();
@@ -778,6 +1765,7 @@ export class ChatsPage extends Page {
   }
 
   private readonly openChannelFromLocation = (): void => {
+    this.closePublicProfile();
     const match = ROUTES.CHANNEL_PATTERN.exec(window.location.pathname);
     if (!match) return;
 
@@ -794,52 +1782,141 @@ export class ChatsPage extends Page {
     });
   };
 
+  private saveChatPosition(): void {
+    const history = this.container?.querySelector<HTMLElement>('[data-message-history]');
+    const chatId = history?.dataset.scrollKey;
+    if (
+      !history ||
+      !chatId ||
+      !history.clientHeight ||
+      this.messageSearch?.query.trim() ||
+      this.returningPosition?.chatId === chatId
+    )
+      return;
+    const bounds = history.getBoundingClientRect();
+    const rows = [...history.querySelectorAll<HTMLElement>('[data-message-id]')];
+    const index = rows.findIndex((row) => row.getBoundingClientRect().bottom > bounds.top);
+    const row = rows[index];
+    if (!row?.dataset.messageId) return;
+    this.chatPositions.delete(chatId);
+    this.chatPositions.set(chatId, {
+      messageId: row.dataset.messageId,
+      top: row.getBoundingClientRect().top - bounds.top,
+      before: rows.find((item) => item.getBoundingClientRect().top > bounds.bottom)?.dataset
+        .messageId,
+      after: rows[index - 1]?.dataset.messageId,
+      pinned:
+        history.dataset.hasNewer !== 'true' &&
+        history.scrollHeight - history.clientHeight - history.scrollTop < 32,
+    });
+    while (this.chatPositions.size > CHAT_HISTORY_LIMIT) {
+      const oldest = this.chatPositions.keys().next().value;
+      if (oldest === undefined) break;
+      this.chatPositions.delete(oldest);
+    }
+  }
+
+  private restoreChatPosition(history: HTMLElement | null): void {
+    const pending = this.returningPosition;
+    if (
+      !history ||
+      !pending ||
+      history.dataset.scrollKey !== pending.chatId ||
+      history.getAttribute('aria-busy') === 'true'
+    )
+      return;
+    const { position } = pending;
+    if (position.pinned) {
+      if (history.dataset.hasNewer === 'true' || !history.querySelector('[data-message-id]'))
+        return;
+      history.scrollTop = history.scrollHeight;
+    } else {
+      const row = history.querySelector<HTMLElement>(
+        `[data-message-id="${CSS.escape(position.messageId)}"]`,
+      );
+      if (!row) return;
+      history.scrollTop +=
+        row.getBoundingClientRect().top - history.getBoundingClientRect().top - position.top;
+    }
+    this.returningPosition = undefined;
+  }
+
   private openChat(chatId: string, messageId?: string, channelResult = false): void {
+    this.closePublicProfile();
+    const active = this.model.activeChat.value;
+    if (
+      !messageId &&
+      this.view === 'chat' &&
+      active?.id === chatId &&
+      active.isSubscribed !== false
+    )
+      return;
+    closeAttachmentViewer();
+    this.saveChatPosition();
     if (ROUTES.CHANNEL_PATTERN.test(window.location.pathname)) router.replaceState(ROUTES.HOME);
     const version = ++this.chatNavigationVersion;
-    this.openingMessage = Boolean(messageId);
+    const position = !messageId ? this.chatPositions.get(chatId) : undefined;
+    const pending = position ? { chatId, position } : undefined;
+    this.returningPosition = pending;
+    const targetId = messageId ?? (position && !position.pinned ? position.messageId : undefined);
+    this.openingMessage = Boolean(targetId);
     window.clearTimeout(this.messageSearchTimer);
     this.messageSearch = null;
     this.view = 'chat';
-    this.messageDraft = '';
     this.deleteConfirmOpen = false;
-    this.leaveConfirmOpen = false;
+    this.groupAction = null;
+    this.groupMemberQuery = '';
     this.openMemberMenuId = null;
     this.removeMemberId = null;
     this.createMenuOpen = false;
     this.dialogMenuOpen = false;
+    this.messagePickerOpen = false;
+    this.messagePickerOwner = null;
     this.messageActions.reset();
 
-    if (!messageId) {
-      if (channelResult) {
-        void this.model.selectChat(chatId, undefined, 'search').then((found) => {
-          if (!found && version === this.chatNavigationVersion) {
+    void this.model
+      .selectChat(
+        chatId,
+        targetId,
+        channelResult ? 'search' : undefined,
+        position && !position.pinned
+          ? position.after
+            ? { after: position.after }
+            : { before: position.before }
+          : undefined,
+        Boolean(position),
+      )
+      .then(async (found) => {
+        if (!this.container || version !== this.chatNavigationVersion) return;
+        if (
+          found &&
+          this.returningPosition?.position.pinned &&
+          this.model.messagePagination.state.value.previous
+        ) {
+          await this.model.loadLatestMessages();
+          if (!this.container || version !== this.chatNavigationVersion) return;
+        }
+        this.openingMessage = false;
+        const history = this.container.querySelector<HTMLElement>('[data-message-history]');
+        this.restoreChatPosition(history);
+        if (this.returningPosition === pending) this.returningPosition = undefined;
+        if (!messageId) {
+          if (!found && channelResult) {
             eventBus.emit('snackbar:show', { text: 'Не удалось открыть канал', type: 'error' });
           }
-        });
-        return;
-      }
-      eventBus.emit('chats:select', { id: chatId });
-      return;
-    }
-
-    void this.model.selectChat(chatId, messageId).then((found) => {
-      if (!this.container || version !== this.chatNavigationVersion) {
-        return;
-      }
-
-      this.openingMessage = false;
-      const message = this.container.querySelector<HTMLElement>(
-        `[data-message-id="${CSS.escape(messageId)}"]`,
-      );
-      if (found && message) {
-        message.focus({ preventScroll: true });
-        message.scrollIntoView({ block: 'center' });
-        this.highlightMessage(message);
-      } else if (this.view === 'chat') {
-        eventBus.emit('snackbar:show', { text: 'Не удалось открыть сообщение', type: 'error' });
-      }
-    });
+          return;
+        }
+        const message = history?.querySelector<HTMLElement>(
+          `[data-message-id="${CSS.escape(messageId)}"]`,
+        );
+        if (found && message) {
+          message.focus({ preventScroll: true });
+          message.scrollIntoView({ block: 'center' });
+          this.highlightMessage(message);
+        } else if (this.view === 'chat') {
+          eventBus.emit('snackbar:show', { text: 'Не удалось открыть сообщение', type: 'error' });
+        }
+      });
   }
 
   private async jumpToMessage(messageId: string): Promise<void> {
@@ -850,8 +1927,7 @@ export class ChatsPage extends Page {
       `[data-message-id="${CSS.escape(messageId)}"]`,
     );
     if (visibleMessage) {
-      visibleMessage.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      this.highlightMessage(visibleMessage);
+      this.scrollToReply(visibleMessage);
       return;
     }
 
@@ -865,12 +1941,24 @@ export class ChatsPage extends Page {
       `[data-message-id="${CSS.escape(messageId)}"]`,
     );
     if (found && message) {
-      message.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      this.highlightMessage(message);
+      this.scrollToReply(message);
       return;
     }
 
     eventBus.emit('snackbar:show', { text: 'Не удалось открыть сообщение', type: 'error' });
+  }
+
+  private scrollToReply(message: HTMLElement): void {
+    const history = message.closest<HTMLElement>('[data-message-history]');
+    if (!history) return;
+    const rect = message.getBoundingClientRect();
+    const viewport = history.getBoundingClientRect();
+    const top =
+      history.scrollTop + rect.top - viewport.top - (history.clientHeight - rect.height) / 2;
+    const destination = Math.max(0, Math.min(top, history.scrollHeight - history.clientHeight));
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    history.scrollTo({ top: destination, behavior: reduceMotion ? 'instant' : 'smooth' });
+    this.highlightMessage(message);
   }
 
   private highlightMessage(message: HTMLElement): void {
@@ -888,6 +1976,7 @@ export class ChatsPage extends Page {
 
   bindEvents(): void {
     this.layout.bindEvents();
+    if (this.publicProfile && this.container) bindCopyValue(this.container);
     if (this.avatarCrop) {
       bindAvatarCrop(this.container, this.avatarCrop, {
         onConfirm: (file) => this.applyAvatarCropResult(file),
@@ -902,9 +1991,94 @@ export class ChatsPage extends Page {
     }
   }
 
+  private isProtectedCommentBackdrop(target: EventTarget | null): boolean {
+    return (
+      target instanceof Element &&
+      target.matches('[data-channel-comments-backdrop]') &&
+      (this.channelCommentDraft.length > 0 ||
+        this.channelCommentSending ||
+        this.messageActions.hasUnsavedChanges())
+    );
+  }
+
+  private readonly handleContainerPointerDown = (event: PointerEvent): void => {
+    if (this.isProtectedCommentBackdrop(event.target)) {
+      event.preventDefault();
+      return;
+    }
+    if (event.button !== 0 || event.pointerType === 'touch') return;
+    const target = event.target;
+    if (
+      target instanceof Element &&
+      target.closest('[data-message-picker] button, [data-message-emoji]')
+    ) {
+      event.preventDefault();
+    }
+  };
+
   private readonly handleContainerClick = (event: MouseEvent): void => {
     const target = event.target as HTMLElement | null;
-    if (!target) {
+    if (!target || this.isProtectedCommentBackdrop(target)) {
+      return;
+    }
+
+    const pickerTab = target.closest<HTMLElement>('[data-picker-tab]')?.dataset.pickerTab as
+      MessagePickerTab | undefined;
+    if (pickerTab === 'emoji' || pickerTab === 'stickers' || pickerTab === 'kaomoji') {
+      this.messagePickerTab = pickerTab;
+      this.update();
+      return;
+    }
+
+    const text = target.closest<HTMLElement>('[data-picker-text]')?.dataset.pickerText;
+    if (text) {
+      const owner = this.messagePickerOwner;
+      if (owner === 'edit') {
+        this.messageActions.insertTextAtSelection(text);
+        return;
+      }
+      if (owner !== 'comments' && owner !== 'composer') return;
+      const inputSelector =
+        owner === 'comments' ? '[data-channel-comment-input]' : '[data-message-input]';
+      const input = this.container?.querySelector<HTMLTextAreaElement>(inputSelector);
+      if (input) insertTextAtSelection(input, text);
+      return;
+    }
+
+    const stickerId = target.closest<HTMLElement>('[data-picker-sticker]')?.dataset.pickerSticker;
+    if (stickerId) {
+      const owner = this.messagePickerOwner;
+      this.messagePickerOpen = false;
+      this.messagePickerOwner = null;
+      if (owner === 'comments') {
+        this.sendChannelCommentSticker(stickerId);
+        return;
+      }
+      if (owner !== 'composer') return;
+      void this.model
+        .sendSticker(stickerId, this.messageActions.getReplyTargetId() ?? undefined)
+        .then((message) => {
+          if (!message) return;
+          this.messageActions.clearReplyTarget();
+          this.update();
+        });
+      return;
+    }
+
+    if (target.closest('[data-message-emoji]')) {
+      const owner = target.closest('[data-channel-comment-form]')
+        ? 'comments'
+        : target.closest('[data-message-edit-form]')
+          ? 'edit'
+          : 'composer';
+      if (this.messagePickerOpen && this.messagePickerOwner === owner) {
+        this.messagePickerOpen = false;
+        this.messagePickerOwner = null;
+      } else {
+        this.messagePickerOpen = true;
+        this.messagePickerOwner = owner;
+      }
+      this.update();
       return;
     }
 
@@ -924,8 +2098,116 @@ export class ChatsPage extends Page {
       return;
     }
 
+    if (handleAttachmentAction(event, target)) return;
+    const gallery = this.gallery;
+    const groupTab = target.closest<HTMLElement>('[data-group-info-tab]')?.dataset.groupInfoTab;
+    if (groupTab === 'members' || groupTab === 'media' || groupTab === 'file') {
+      const chatId = this.model.activeChat.value?.id;
+      if (
+        !chatId ||
+        this.view !== 'group-info' ||
+        !this.canReadGallery(chatId, 'group') ||
+        groupTab === this.groupInfoTab
+      )
+        return;
+      this.groupInfoTab = groupTab;
+      this.openMemberMenuId = null;
+      if (groupTab === 'members') {
+        if (gallery?.surface === 'group') this.pauseGalleryPane(gallery);
+        this.update();
+      } else if (gallery?.surface === 'group' && gallery.kind === groupTab && gallery.request) {
+        this.update();
+      } else {
+        void this.loadAttachmentGallery(chatId, groupTab, 'refresh', false, 'group');
+      }
+      this.container
+        ?.querySelector<HTMLButtonElement>(`[data-group-info-tab="${groupTab}"]`)
+        ?.focus({ preventScroll: true });
+      return;
+    }
+    const galleryKind = target.closest<HTMLElement>('[data-gallery-kind]')?.dataset.galleryKind;
+    if (gallery?.surface === 'profile' && (galleryKind === 'media' || galleryKind === 'file')) {
+      if (gallery.kind !== galleryKind) {
+        void this.loadAttachmentGallery(
+          gallery.chat,
+          galleryKind,
+          'refresh',
+          false,
+          'profile',
+          galleryKind,
+        );
+      }
+      return;
+    }
+    const galleryButton = target.closest('[data-gallery-more], [data-gallery-retry]');
+    if (gallery && galleryButton?.closest(`#${gallery.surface}-attachment-${gallery.kind}`)) {
+      const request = galleryButton.matches('[data-gallery-more]') ? 'append' : gallery.retry;
+      void this.loadAttachmentGallery(gallery.chat, gallery.kind, request, false, gallery.surface);
+      return;
+    }
+    const attach = target.closest<HTMLButtonElement>('[data-message-attach]');
+    const chat = this.model.activeChat.value;
+    if (attach && chat?.id) {
+      const chatId = chat.id;
+      const draft = this.messageDraft;
+      const reply =
+        chat.type === 'channel' ? undefined : (this.messageActions.getReplyTargetId() ?? undefined);
+      this.attachmentComposer.open(attach, chatId, draft, reply, (message) => {
+        if (this.messageDrafts.get(chatId) === draft) this.messageDrafts.set(chatId, '');
+        if (this.model.activeChat.value?.id === chatId) this.messageActions.clearReplyTarget();
+        this.model.acceptMessage(message);
+        this.update();
+        if (this.model.activeChat.value?.id === chatId && this.container)
+          this.chatArea.scrollToLatest(this.container, chatId);
+      });
+      return;
+    }
+
     if (this.messageActions.handleClick(target)) return;
 
+    if (target.closest('[data-channel-comments-close]')) {
+      this.closeChannelComments();
+      return;
+    }
+    const commentsBackdrop = target.closest<HTMLElement>('[data-channel-comments-backdrop]');
+    if (commentsBackdrop && target === commentsBackdrop) {
+      this.closeChannelComments();
+      return;
+    }
+    const commentPostId = target.closest<HTMLElement>('[data-channel-comment-open]')?.dataset
+      .channelCommentOpen;
+    if (commentPostId) {
+      this.openChannelComments(commentPostId);
+      return;
+    }
+    if (target.closest('[data-channel-comments-older]')) {
+      const before = this.channelComments[0]?.id;
+      if (before && !this.channelCommentsLoading) void this.loadChannelPostComments(before);
+      return;
+    }
+    const commentReplyId =
+      target.closest<HTMLElement>('[data-comment-reply]')?.dataset.commentReply;
+    if (commentReplyId) {
+      this.messageActions.closeMenu();
+      this.setChannelCommentReply(commentReplyId);
+      return;
+    }
+    if (target.closest('[data-cancel-comment-reply]')) {
+      this.channelCommentReply = null;
+      this.update();
+      this.container?.querySelector<HTMLTextAreaElement>('[data-channel-comment-input]')?.focus();
+      return;
+    }
+    const commentJumpId = target.closest<HTMLElement>('[data-channel-comment-jump]')?.dataset
+      .channelCommentJump;
+    if (commentJumpId && this.channelCommentsPostId) {
+      const row = this.container?.querySelector<HTMLElement>(
+        `[data-channel-comment-id="${CSS.escape(commentJumpId)}"]`,
+      );
+      row?.scrollIntoView({ block: 'nearest' });
+      row?.focus({ preventScroll: true });
+      return;
+    }
     if (target.closest('[data-public-profile-close]')) {
       this.closePublicProfile();
       return;
@@ -937,10 +2219,12 @@ export class ChatsPage extends Page {
       return;
     }
 
-    const profileUserId = target.closest<HTMLElement>('[data-open-user-profile]')?.dataset
-      .openUserProfile;
+    const profileButton = target.closest<HTMLElement>('[data-open-user-profile]');
+    const profileUserId = profileButton?.dataset.openUserProfile;
     if (profileUserId) {
-      void this.openPublicProfile(profileUserId);
+      const commentId = profileButton.closest<HTMLElement>('[data-channel-comment-id]')?.dataset
+        .channelCommentId;
+      void this.openPublicProfile(profileUserId, undefined, commentId);
       return;
     }
 
@@ -950,6 +2234,10 @@ export class ChatsPage extends Page {
       return;
     }
 
+    if (target.closest('[data-public-profile-remove-contact]')) {
+      void this.removePublicContact();
+      return;
+    }
     if (target.closest('[data-public-profile-add-contact]')) {
       void this.addPublicProfileToContacts();
       return;
@@ -1040,6 +2328,7 @@ export class ChatsPage extends Page {
       (['all', 'unread', 'dialog', 'group', 'channel'] as string[]).includes(selectedFilter)
     ) {
       this.chatFilter = selectedFilter as ChatFilter;
+      this.chatListEnter.play();
       this.model.setChatFilter(this.chatFilter);
       return;
     }
@@ -1060,8 +2349,7 @@ export class ChatsPage extends Page {
     }
 
     if (target.closest('#new-chat-button, [data-new-chat-toggle]')) {
-      this.createMenuOpen = !this.createMenuOpen;
-      this.update();
+      this.setCreateMenuOpen(!this.createMenuOpen);
       return;
     }
 
@@ -1196,6 +2484,7 @@ export class ChatsPage extends Page {
     }
 
     if (target.closest('[data-group-back]')) {
+      if (this.view === 'group-info' && this.gallery?.surface === 'group') this.resetGallery();
       switch (this.view) {
         case 'group-details':
           this.view = 'group-members';
@@ -1216,6 +2505,9 @@ export class ChatsPage extends Page {
 
     if (target.closest('[data-open-group-info]')) {
       if (this.model.activeChat.value?.type !== 'group') return;
+      this.groupMemberQuery = '';
+      this.groupInfoTab = 'members';
+      if (this.gallery?.surface === 'group') this.resetGallery();
       this.view = 'group-info';
       this.dialogMenuOpen = false;
       this.update();
@@ -1275,6 +2567,20 @@ export class ChatsPage extends Page {
     const roleTarget = target.closest<HTMLElement>('[data-member-set-role]');
     const roleTargetId = roleTarget?.dataset.memberSetRole;
     const nextRole = roleTarget?.dataset.memberRole;
+    if (roleTargetId && nextRole === 'creator') {
+      if (
+        this.actionPending ||
+        this.model.activeChat.value?.type !== 'group' ||
+        this.model.role.value !== 'creator' ||
+        roleTargetId === user.getId()
+      ) {
+        return;
+      }
+      this.openMemberMenuId = null;
+      this.groupAction = { leave: false, transfer: true, userId: roleTargetId };
+      this.update();
+      return;
+    }
     if (roleTargetId && (nextRole === 'admin' || nextRole === 'member')) {
       if (this.actionPending) return;
       this.actionPending = true;
@@ -1333,31 +2639,57 @@ export class ChatsPage extends Page {
     }
 
     if (target.closest('[data-group-leave]')) {
-      this.view = 'group-info';
-      this.leaveConfirmOpen = true;
-      this.update();
-      return;
-    }
-
-    if (target.closest('[data-group-leave-cancel]')) {
-      this.leaveConfirmOpen = false;
-      this.update();
-      return;
-    }
-
-    if (target.closest('[data-group-leave-confirm]')) {
-      if (this.actionPending) {
-        return;
+      const role = this.model.role.value;
+      if (!role || this.actionPending || this.model.activeChat.value?.type !== 'group') return;
+      if (
+        role === 'creator' &&
+        !this.model.members.value.length &&
+        !this.model.membersLoading.value
+      ) {
+        void this.model.loadMembers();
       }
-      this.actionPending = true;
+      this.view = 'group-info';
+      this.dialogMenuOpen = false;
+      this.openMemberMenuId = null;
+      this.groupAction = { leave: true, transfer: role === 'creator', userId: '' };
+      this.update();
+      return;
+    }
 
-      void this.model.leaveGroup().then((result) => {
+    if (target.closest('[data-group-action-cancel]')) {
+      if (this.actionPending) return;
+      this.groupAction = null;
+      this.update();
+      return;
+    }
+
+    if (target.closest('[data-group-action-confirm]')) {
+      const action = this.groupAction;
+      if (!action || this.actionPending) return;
+      const successorMissing = action.transfer && !action.userId;
+      if (successorMissing) return;
+      this.actionPending = true;
+      this.update();
+
+      const leavingGroupId = action.leave ? this.model.activeChat.value?.id : undefined;
+      const request = action.transfer
+        ? this.model.changeGroupCreator(action.userId, action.leave)
+        : this.model.leaveGroup();
+      void request.then((result) => {
         this.actionPending = false;
-        if (result instanceof ApiError) {
-          eventBus.emit('snackbar:show', { text: result.message, type: 'error' });
+        if (result?.success && leavingGroupId) {
+          forgetChatAttachmentCache(leavingGroupId, true);
+          this.invalidateGallery(leavingGroupId, true, false);
+        }
+        if (this.groupAction !== action) return;
+        if (result?.success) {
+          this.groupAction = null;
+          this.view = action.leave ? 'chat' : 'group-info';
         } else {
-          this.leaveConfirmOpen = false;
-          this.view = 'chat';
+          eventBus.emit('snackbar:show', {
+            text: result instanceof ApiError ? result.message : 'Не удалось изменить состав группы',
+            type: 'error',
+          });
         }
         this.update();
       });
@@ -1369,6 +2701,8 @@ export class ChatsPage extends Page {
       this.actionPending = true;
 
       const deletingChannel = this.model.activeChat.value?.type === 'channel';
+      const deletingGroupId =
+        this.model.activeChat.value?.type === 'group' ? this.model.activeChat.value.id : undefined;
       void (
         deletingChannel
           ? ChannelsApi.deleteChannel(this.model.activeChat.value?.id ?? '')
@@ -1378,6 +2712,10 @@ export class ChatsPage extends Page {
         if (result instanceof ApiError) {
           this.deleteError = result.message;
         } else {
+          if (deletingGroupId) {
+            forgetChatAttachmentCache(deletingGroupId, true);
+            this.invalidateGallery(deletingGroupId, true, false);
+          }
           this.deleteConfirmOpen = false;
           this.view = 'chat';
           if (deletingChannel) {
@@ -1393,10 +2731,7 @@ export class ChatsPage extends Page {
     }
 
     if (target.closest('[data-chat-back]')) {
-      this.chatNavigationVersion += 1;
-      this.model.stopTyping();
-      this.view = 'list';
-      this.update();
+      this.closeChat();
       return;
     }
 
@@ -1476,15 +2811,28 @@ export class ChatsPage extends Page {
       return;
     }
 
-    if (target.closest('[data-channel-mute-toggle]')) {
+    if (target.closest('[data-chat-mute-toggle]')) {
       const chat = this.model.activeChat.value;
-      if (chat?.type !== 'channel') return;
-      void ChannelsApi.setMuted(chat.id ?? '', !chat.isMuted).then((detail) => {
-        if (detail instanceof ApiError) {
-          eventBus.emit('snackbar:show', { text: detail.message, type: 'error' });
+      if (!chat?.id || chat.isMuted === undefined || this.actionPending) return;
+
+      this.actionPending = true;
+      this.dialogMenuOpen = false;
+      this.update();
+      this.container
+        ?.querySelector<HTMLButtonElement>('[data-dialog-menu-toggle]')
+        ?.focus({ preventScroll: true });
+
+      const request =
+        chat.type === 'channel'
+          ? ChannelsApi.setMuted(chat.id, !chat.isMuted)
+          : ChatsApi.setMuted(chat.id, !chat.isMuted);
+      void request.then((result) => {
+        this.actionPending = false;
+        if (result instanceof ApiError) {
+          eventBus.emit('snackbar:show', { text: result.message, type: 'error' });
           return;
         }
-        this.mergeChannelDetail(detail.data);
+        this.model.applyChatMute(result.data.chat_id, result.data.is_muted);
       });
       return;
     }
@@ -1550,7 +2898,9 @@ export class ChatsPage extends Page {
   private updateSearchMessage(message: ChatMessage): void {
     if (this.messageSearch?.chatId !== message.chat_id) return;
     this.messageSearch.items = this.messageSearch.items.map((item) =>
-      item.id === message.id ? message : item,
+      item.id === message.id
+        ? { ...message, reply_to: message.reply_to ?? item.reply_to }
+        : updateReplyPreview(item, message),
     );
   }
 
@@ -1569,17 +2919,105 @@ export class ChatsPage extends Page {
     this.container?.querySelector<HTMLButtonElement>(selector)?.focus();
   }
 
-  private readonly handleContainerKeydown = (event: KeyboardEvent): void => {
-    if (this.messageActions.handleKeydown(event) || handleMessageSendKeydown(event)) return;
-    if (event.key === 'Escape' && this.publicProfile) {
+  private setCreateMenuOpen(open: boolean): void {
+    this.createMenuOpen = open;
+    this.update();
+    this.container
+      ?.querySelector<HTMLButtonElement>(
+        open ? '#chat-create-menu [role="menuitem"]' : '#new-chat-button',
+      )
+      ?.focus({ preventScroll: true });
+  }
+
+  private closeChat(): boolean {
+    this.saveChatPosition();
+    const id = this.model.activeChat.value?.id;
+    this.chatNavigationVersion += 1;
+    this.openingMessage = false;
+    this.returningPosition = undefined;
+    if (!this.model.closeChat()) return false;
+    this.resetPublicProfile();
+    if (ROUTES.CHANNEL_PATTERN.test(window.location.pathname)) router.replaceState(ROUTES.HOME);
+    this.view = 'list';
+    this.messageDraft = '';
+    this.dialogMenuOpen = false;
+    this.update();
+    if (id) {
+      this.container
+        ?.querySelector<HTMLButtonElement>(`[data-chat-id="${CSS.escape(id)}"]`)
+        ?.focus({ preventScroll: true });
+    }
+    return true;
+  }
+
+  private readonly handleEscape = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+    if (document.querySelector('.attachment-dialog[open], .attachment-image-viewer[open]')) return;
+    if (this.avatarCrop) {
+      this.closeAvatarCrop();
+    } else if (this.publicProfile) {
+      const fromComment = Boolean(this.publicProfileOrigin?.comment);
       this.closePublicProfile();
-    } else if (this.deleteConfirmOpen && event.key === 'Escape') {
-      event.preventDefault();
+      if (!fromComment)
+        this.container
+          ?.querySelector<HTMLButtonElement>('.chat-area__identity[data-open-user-profile]')
+          ?.focus({ preventScroll: true });
+    } else if (this.messageActions.handleKeydown(event)) {
+      return;
+    } else if (this.channelCommentsPostId) {
+      this.closeChannelComments();
+    } else if (this.deleteConfirmOpen) {
       this.closeDeleteConfirm();
-    } else if (this.messageSearch && event.key === 'Escape') {
-      event.preventDefault();
+    } else if (this.groupAction || this.removeMemberId) {
+      this.container
+        ?.querySelector<HTMLButtonElement>(
+          '[data-group-action-cancel], [data-member-remove-cancel]',
+        )
+        ?.click();
+    } else if (this.messageSearch) {
       this.closeMessageSearch();
-    } else if (
+    } else if (this.createMenuOpen) {
+      this.setCreateMenuOpen(false);
+    } else if (this.dialogMenuOpen || this.openMemberMenuId) {
+      this.dialogMenuOpen = false;
+      this.openMemberMenuId = null;
+      this.update();
+    } else if (this.view !== 'chat' && this.view !== 'list') {
+      this.container
+        ?.querySelector<HTMLButtonElement>(
+          '[data-group-back], [data-channel-back], [data-contact-back]',
+        )
+        ?.click();
+    } else if (!this.closeChat()) {
+      return;
+    }
+    event.preventDefault();
+  };
+
+  private readonly handleContainerKeydown = (event: KeyboardEvent): void => {
+    if (event.key === 'Tab' && this.publicProfile && this.publicProfileOrigin?.comment) {
+      const controls = this.container?.querySelectorAll<HTMLButtonElement>(
+        '[data-public-profile-backdrop] button:enabled',
+      );
+      const first = controls?.[0];
+      const last = controls?.[controls.length - 1];
+      if (first && last && document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus({ preventScroll: true });
+        return;
+      }
+    }
+    if (
+      event.key === 'Enter' &&
+      event.target instanceof HTMLInputElement &&
+      event.target.name === 'group-member-search' &&
+      !event.isComposing
+    ) {
+      event.preventDefault();
+      return;
+    }
+    if (handleMessageSendKeydown(event)) return;
+    if (
       event.key === 'Enter' &&
       (event.target as HTMLElement)?.matches('[name="message-search"]') &&
       !event.isComposing
@@ -1589,9 +3027,27 @@ export class ChatsPage extends Page {
     }
   };
 
+  private readonly handleFilterWheel = (event: WheelEvent): void => {
+    const filters = (event.target as Element | null)?.closest<HTMLElement>('.chat-panel__filters');
+    if (!filters || event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+    const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? filters.clientWidth : 1;
+    const start = filters.scrollLeft;
+    filters.scrollLeft += event.deltaY * scale;
+    if (filters.scrollLeft !== start) event.preventDefault();
+  };
+
   private readonly handleContainerInput = (event: Event): void => {
     const input = event.target as HTMLInputElement | HTMLTextAreaElement | null;
     if (!input) {
+      return;
+    }
+
+    if (input.name === 'channel-comment') {
+      this.messageDrafts.set(this.commentDraftKey, input.value);
+      const send = this.container?.querySelector<HTMLButtonElement>(
+        '.channel-comments__composer .chat-area__send',
+      );
+      if (send) send.disabled = !input.value.trim() || this.channelCommentSending;
       return;
     }
 
@@ -1635,6 +3091,13 @@ export class ChatsPage extends Page {
       return;
     }
 
+    if (input.name === 'group-member-search') {
+      this.groupMemberQuery = input.value;
+      const section = input.closest('.group-view_info, .group-view_edit');
+      if (section) filterGroupMembers(section, input.value);
+      return;
+    }
+
     if (input.matches('[data-channel-subscriber-search]')) {
       this.channelSubscriberQuery = input.value;
       const query = this.channelSubscriberQuery.trim().toLocaleLowerCase('ru-RU');
@@ -1647,9 +3110,14 @@ export class ChatsPage extends Page {
     if (input.matches('[data-message-input]')) {
       this.messageDraft = input.value;
       this.model.updateTyping(input.value);
-      const sendButton = this.container?.querySelector<HTMLButtonElement>('.chat-area__send');
+      const sendButton = input
+        .closest('form')
+        ?.querySelector<HTMLButtonElement>('.chat-area__send');
       if (sendButton) {
-        sendButton.disabled = !input.value.trim();
+        sendButton.disabled =
+          !input.value.trim() ||
+          this.messageDrafts.pending(this.model.activeChat.value?.id) ||
+          this.model.sending.value;
       }
       return;
     }
@@ -1681,6 +3149,16 @@ export class ChatsPage extends Page {
 
   private readonly handleContainerChange = (event: Event): void => {
     if (this.messageActions.handleChange(event)) return;
+    const select = event.target;
+    if (
+      select instanceof HTMLSelectElement &&
+      select.matches('[data-group-creator]') &&
+      this.groupAction
+    ) {
+      this.groupAction.userId = select.value;
+      this.update();
+      return;
+    }
     const input = event.target as HTMLInputElement | null;
 
     if (input?.matches('[data-channel-avatar]')) {
@@ -1718,10 +3196,7 @@ export class ChatsPage extends Page {
   };
 
   /** Открывает модалку кадрирования для выбранного файла. */
-  private openAvatarCrop(
-    file: File,
-    target: 'group-create' | 'group-edit' | 'channel-create' | 'channel-edit',
-  ): void {
+  private openAvatarCrop(file: File, target: AvatarCropTarget): void {
     this.avatarCrop = {
       src: URL.createObjectURL(file),
       fileName: file.name,
@@ -1785,43 +3260,20 @@ export class ChatsPage extends Page {
       return;
     }
 
+    if (form.matches('[data-channel-comment-form]')) {
+      event.preventDefault();
+      this.messagePickerOpen = false;
+      this.messagePickerOwner = null;
+      void this.submitChannelComment();
+      return;
+    }
+
     if (form.matches('[data-message-form]')) {
       event.preventDefault();
+      this.messagePickerOpen = false;
+      this.messagePickerOwner = null;
 
-      const text = this.messageDraft;
-      if (!text.trim()) {
-        return;
-      }
-
-      if (this.model.activeChat.value?.type === 'channel') {
-        const channelId = this.model.activeChat.value.id;
-        if (!channelId) return;
-        void ChannelsApi.publishPost(channelId, text).then((result) => {
-          if (result instanceof ApiError) {
-            eventBus.emit('snackbar:show', { text: result.message, type: 'error' });
-            return;
-          }
-          this.messageDraft = '';
-          this.model.addChannelPost(result.data);
-          this.update();
-          if (this.container) {
-            this.chatArea.scrollToLatest(this.container, channelId);
-          }
-        });
-        return;
-      }
-
-      void this.model
-        .sendMessage(text, this.messageActions.getReplyTargetId() ?? undefined)
-        .then(async (message) => {
-          if (!message || this.model.activeChat.value?.id !== message.chat_id) return;
-          this.messageDraft = '';
-          this.messageActions.clearReplyTarget();
-          this.update();
-          if ((await this.model.loadLatestMessages()) && this.container) {
-            this.chatArea.scrollToLatest(this.container, message.chat_id);
-          }
-        });
+      void this.submitMessage();
       return;
     }
 
@@ -1890,43 +3342,49 @@ export class ChatsPage extends Page {
 
     if (form.matches('[data-channel-edit-form]')) {
       event.preventDefault();
-      if (this.channelForm.submitting) return;
-
+      const edit = this.channelForm;
       const chat = this.model.activeChat.value;
-      if (chat?.type !== 'channel') return;
-
-      const name = this.channelForm.name?.trim() ?? '';
+      if (edit.submitting || chat?.type !== 'channel' || !chat.id) return;
+      const id = chat.id;
+      const navigation = this.chatNavigationVersion;
+      const name = edit.name?.trim() ?? '';
       if (!name) {
-        this.channelForm.nameError = 'Введите название канала';
+        edit.nameError = 'Введите название канала';
         this.update();
         return;
       }
-      this.channelForm.nameError = '';
-      this.channelForm.submitting = true;
+      edit.nameError = '';
+      edit.submitting = true;
       this.update();
 
-      void ChannelsApi.updateChannel(chat.id ?? '', {
+      void ChannelsApi.updateChannel(id, {
         name,
-        description: this.channelForm.description?.trim() || null,
+        description: edit.description?.trim() || null,
         icon_url: this.channelAvatarObjectUrl ?? chat.icon_url ?? null,
-        is_public: this.channelForm.isPublic ?? false,
-        publish_policy: this.channelForm.publishPolicy ?? 'creator',
-        comments_enabled: this.channelForm.commentsEnabled ?? true,
+        is_public: edit.isPublic ?? false,
+        publish_policy: edit.publishPolicy ?? 'creator',
+        comments_enabled: edit.commentsEnabled ?? true,
       }).then((result) => {
-        this.channelForm.submitting = false;
+        edit.submitting = false;
+        if (
+          this.view !== 'channel-edit' ||
+          this.channelForm !== edit ||
+          this.chatNavigationVersion !== navigation ||
+          this.model.activeChat.value?.id !== id
+        )
+          return;
         if (result instanceof ApiError) {
-          this.channelForm.submitError = result.message;
+          edit.submitError = result.message;
           this.update();
           return;
         }
 
         this.view = 'channel-info';
-        this.channelForm = { ...this.channelForm, submitting: false };
         this.mergeChannelDetail(result.data);
         eventBus.emit('snackbar:show', { text: 'Изменения сохранены', type: 'success' });
         const avatarFile = this.channelAvatarFile;
-        if (avatarFile && (chat.id ?? '')) {
-          void ChannelsApi.uploadChannelAvatar(chat.id ?? '', avatarFile).then((avatarResult) => {
+        if (avatarFile) {
+          void ChannelsApi.uploadChannelAvatar(id, avatarFile).then((avatarResult) => {
             if (!(avatarResult instanceof ApiError)) {
               this.mergeChannelDetail(avatarResult.data);
             }
@@ -1997,41 +3455,52 @@ export class ChatsPage extends Page {
 
     if (form.matches('[data-group-edit-form]')) {
       event.preventDefault();
-      if (this.editForm.submitting) {
-        return;
-      }
+      const edit = this.editForm;
+      const chatId = this.model.activeChat.value?.id;
+      if (edit.submitting || !chatId) return;
+      const navigation = this.chatNavigationVersion;
+      const avatar = this.editAvatarFile;
+      const isCurrentEdit = () =>
+        this.view === 'group-edit' &&
+        this.editForm === edit &&
+        this.chatNavigationVersion === navigation &&
+        this.model.activeChat.value?.id === chatId;
 
-      const valid = validateGroupForm(
-        this.editForm,
-        this.model.members.value.length,
-        this.editAvatarFile,
-      );
+      const valid = validateGroupForm(edit, this.model.members.value.length, avatar);
 
       if (!valid) {
         this.update();
         return;
       }
 
-      this.editForm.submitting = true;
-      this.editForm.submitError = '';
+      edit.submitting = true;
+      edit.submitError = '';
       this.update();
 
       void this.model
-        .updateGroup(this.editForm.name!.trim(), (this.editForm.description ?? '').trim())
+        .updateGroup(edit.name!.trim(), (edit.description ?? '').trim())
         .then(async (result) => {
-          if (!(result instanceof ApiError) && this.editAvatarFile) {
-            const upload = await this.model.uploadGroupAvatar(this.editAvatarFile);
+          if (!isCurrentEdit()) {
+            edit.submitting = false;
+            return;
+          }
+          if (result?.success && avatar) {
+            const upload = await this.model.uploadGroupAvatar(avatar);
+            if (!isCurrentEdit()) {
+              edit.submitting = false;
+              return;
+            }
             if (upload instanceof ApiError) {
-              this.editForm.submitError = upload.message;
-              this.editForm.submitting = false;
+              edit.submitError = upload.message;
+              edit.submitting = false;
               this.update();
               return;
             }
           }
-          this.editForm.submitting = false;
+          edit.submitting = false;
 
           if (result instanceof ApiError) {
-            this.editForm.submitError = result.message;
+            edit.submitError = result.message;
           } else {
             this.view = 'group-info';
             this.editForm = {};
@@ -2110,19 +3579,94 @@ export class ChatsPage extends Page {
   }
 
   async afterMount(): Promise<void> {
+    this.container?.addEventListener('pointerdown', this.handleContainerPointerDown);
     this.container?.addEventListener('click', this.handleContainerClick);
+    this.container?.addEventListener('load', handleAttachmentMediaEvent, true);
+    this.container?.addEventListener('error', handleAttachmentMediaEvent, true);
     this.container?.addEventListener('contextmenu', this.handleContainerContextMenu);
+    if (this.container) {
+      this.messageActions.bindAttachmentGestures(this.container);
+      hydrateAttachmentMedia(this.container);
+    }
     this.container?.addEventListener('keydown', this.handleContainerKeydown);
+    document.addEventListener('keydown', this.handleEscape);
+    document.addEventListener('visibilitychange', this.handleTypingVisibility);
+    this.container?.addEventListener('wheel', this.handleFilterWheel, { passive: false });
     this.container?.addEventListener('input', this.handleContainerInput);
     this.container?.addEventListener('change', this.handleContainerChange);
     this.container?.addEventListener('submit', this.handleContainerSubmit);
+    if (this.container) this.chatArea.rememberRows(this.container);
+    this.offSelect = eventBus.on('chats:select', ({ id }) => this.openChat(id));
+    const clearGallery = () => {
+      this.messageDrafts.clear();
+      this.commentStickerSends.clear();
+      this.chatPositions.clear();
+      this.returningPosition = undefined;
+      this.forgetGalleryCache();
+      const hadProfile = this.publicProfile !== null;
+      this.resetPublicProfile();
+      if (this.gallery?.surface === 'group') {
+        this.resetGallery();
+        this.groupInfoTab = 'members';
+        this.update();
+      } else if (hadProfile) this.update();
+    };
+    this.galleryEventUnsubscribers = [
+      eventBus.on('user:login', clearGallery),
+      eventBus.on('user:logout', clearGallery),
+      eventBus.on('auth:unauthorized', clearGallery),
+      eventBus.on('chats:access-lost', ({ id }) => {
+        this.messageDrafts.clear(id);
+        this.chatPositions.delete(id);
+        if (this.returningPosition?.chatId === id) this.returningPosition = undefined;
+        forgetChatAttachmentCache(id, true);
+        this.invalidateGallery(id, true, false);
+      }),
+      eventBus.on('ws:event', ({ type, payload }) => {
+        if (
+          !payload ||
+          typeof payload !== 'object' ||
+          !('chat_id' in payload) ||
+          typeof payload.chat_id !== 'string'
+        )
+          return;
+        const member =
+          'member' in payload && payload.member && typeof payload.member === 'object'
+            ? payload.member
+            : payload;
+        if (
+          type === 'chat.deleted' ||
+          (type === 'member.deleted' && 'user_id' in member && member.user_id === user.getId())
+        ) {
+          this.messageDrafts.clear(payload.chat_id);
+          this.chatPositions.delete(payload.chat_id);
+          if (this.returningPosition?.chatId === payload.chat_id)
+            this.returningPosition = undefined;
+          this.invalidateGallery(payload.chat_id, true, false);
+        } else if (type === 'message.deleted') {
+          this.forgetGalleryCache(payload.chat_id);
+        }
+      }),
+    ];
     this.model.start();
     window.addEventListener('popstate', this.openChannelFromLocation);
     this.openChannelFromLocation();
   }
 
   unmount(): void {
+    this.messageDrafts.clear();
+    this.commentStickerSends.clear();
+    this.attachmentComposer.close();
+    closeAttachmentViewer();
+    this.messageActions.unbindAttachmentGestures();
+    if (this.container) releaseAttachmentBranch(this.container);
+    this.resetPublicProfile();
+    this.resetGallery();
+    this.forgetGalleryCache();
+    for (const unsubscribe of this.galleryEventUnsubscribers) unsubscribe();
+    this.galleryEventUnsubscribers = [];
     window.removeEventListener('popstate', this.openChannelFromLocation);
+    this.offSelect?.();
     window.clearTimeout(this.searchTimer);
     this.sidebarSearch = null;
     this.chatNavigationVersion += 1;
@@ -2131,13 +3675,22 @@ export class ChatsPage extends Page {
     this.highlightedMessage?.classList.remove('chat-area__message-row_reply-target');
     this.highlightedMessage = null;
     this.messageSearchVersion += 1;
+    this.container?.removeEventListener('pointerdown', this.handleContainerPointerDown);
     this.container?.removeEventListener('click', this.handleContainerClick);
+    this.container?.removeEventListener('load', handleAttachmentMediaEvent, true);
+    this.container?.removeEventListener('error', handleAttachmentMediaEvent, true);
     this.container?.removeEventListener('contextmenu', this.handleContainerContextMenu);
     this.container?.removeEventListener('keydown', this.handleContainerKeydown);
+    document.removeEventListener('keydown', this.handleEscape);
+    document.removeEventListener('visibilitychange', this.handleTypingVisibility);
+    this.container?.removeEventListener('wheel', this.handleFilterWheel);
     this.container?.removeEventListener('input', this.handleContainerInput);
     this.container?.removeEventListener('change', this.handleContainerChange);
     this.container?.removeEventListener('submit', this.handleContainerSubmit);
+    this.model.typingUsers.unsubscribe(this.handleTypingChange);
     this.model.messageMutation.unsubscribe(this.handleMessageMutation);
+    this.model.channelCommentMutation.unsubscribe(this.handleChannelCommentMutation);
+    document.body.style.overflow = this.previousBodyOverflow;
     if (this.createAvatarObjectUrl) {
       URL.revokeObjectURL(this.createAvatarObjectUrl);
     }

@@ -1,5 +1,7 @@
+import type { Attachment } from '@/api/chats/attachments/AttachmentsApi.ts';
+
 export type ChatType = 'dialog' | 'group' | 'channel';
-export type MessageType = 'text' | 'sticker';
+export type MessageType = 'text' | 'sticker' | 'attachment';
 export type MessageDeleteScope = 'me' | 'everyone';
 
 /** Кто может публиковать записи в канале. */
@@ -15,6 +17,7 @@ export interface MessagePreview {
   created_at?: string;
   user_id?: string;
   is_read?: boolean;
+  sticker_id?: string | null;
 }
 
 /**
@@ -27,6 +30,7 @@ export interface Chat {
   description?: string | null;
   icon_url?: string | null;
   is_online?: boolean;
+  is_muted?: boolean;
   unread_count?: number;
   members_count?: number;
   last_message?: MessagePreview | null;
@@ -57,6 +61,21 @@ export interface GetChatsParams {
 export interface ChatDetailResponse {
   chat: Chat;
   role: 'creator' | 'admin' | 'member';
+  is_public?: boolean;
+  is_subscribed?: boolean;
+  is_muted?: boolean;
+  comments_enabled?: boolean;
+}
+
+export interface MessageNotificationPreview {
+  title: string;
+  body: string;
+  avatar_url?: string;
+}
+
+export interface ChatMuteResponse {
+  chat_id: string;
+  is_muted: boolean;
 }
 
 export interface ChatMember {
@@ -80,6 +99,7 @@ export interface ListMembersResponse {
 }
 
 export interface ChatMessage {
+  attachments?: Attachment[];
   id: string;
   user_id: string;
   chat_id: string;
@@ -93,6 +113,14 @@ export interface ChatMessage {
   is_deleted: boolean;
   deleted_for_me: boolean;
   views_count?: number;
+  comments_count?: number;
+  author?: {
+    user_id: string;
+    nickname: string;
+    first_name: string;
+    last_name?: string | null;
+    icon_url?: string | null;
+  };
   created_at: string;
   updated_at: string;
 }
@@ -102,12 +130,16 @@ export interface ChatMessageReply {
   user_id?: string;
   nickname?: string;
   content?: string | null;
+  sticker_id?: string | null;
   is_deleted?: boolean;
 }
 
 export interface ListMessagesResponse {
   items: ChatMessage[];
   first_unread_id?: string;
+  context_included?: boolean;
+  has_more_older?: boolean;
+  has_more_newer?: boolean;
   has_more?: boolean;
 }
 
@@ -127,6 +159,7 @@ export interface UpdateGroupRequest {
   name: string;
   description: string | null;
   set_description: true;
+  comments_enabled?: boolean;
 }
 
 /**
@@ -151,8 +184,10 @@ export interface DisplayChat extends Chat {
  * Параметры одного сообщения.
  */
 export interface Message {
+  attachments?: Attachment[];
   id: string | number;
   text: string;
+  stickerId?: string;
   isOutgoing: boolean;
   isRead?: boolean;
   time: string;
@@ -163,9 +198,11 @@ export interface Message {
     initials?: string;
   };
   replyTo?: {
+    thumbnail?: string;
     id: string;
     authorName: string;
     text: string;
+    stickerId?: string;
   };
   dateLabel?: string;
   canEdit?: boolean;
@@ -176,5 +213,7 @@ export interface Message {
   isEdited?: boolean;
   viewsLabel?: string;
   isChannel?: boolean;
+  commentsCount?: number;
+  commentsEnabled?: boolean;
   trackView?: boolean;
 }

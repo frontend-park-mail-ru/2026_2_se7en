@@ -1,3 +1,6 @@
+import type { Attachment } from '@/api/chats/attachments/AttachmentsApi.ts';
+import type { MessageType } from '@/api/chats/chats.types.ts';
+
 /**
  * Действия, которые клиент может отправить через WebSocket.
  *
@@ -71,7 +74,9 @@ export interface WsMessage {
   is_read: boolean;
   is_deleted: boolean;
   deleted_for_me: boolean;
-  type: 'text' | 'sticker';
+  comments_count?: number;
+  type: MessageType;
+  attachments?: Attachment[];
   created_at: string;
   updated_at: string;
 }

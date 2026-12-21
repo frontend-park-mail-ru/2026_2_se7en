@@ -8,7 +8,6 @@
 
   &__header {
     padding: 0.875rem 1rem;
-    border-bottom: 1px solid $gray-100;
   }
 
   &__title {
@@ -80,8 +79,10 @@
     background-color $transition-fast $transition-easing,
     color $transition-fast $transition-easing;
 
-  &:hover {
-    background-color: $gray-50;
+  @media (hover: hover) and (pointer: fine) {
+    &:has(> .contact-item:enabled:hover) {
+      background-color: var(--control-hover-surface);
+    }
   }
 
   &_active {
@@ -98,16 +99,14 @@
   padding: 0.5rem;
   text-align: left;
 
-  &:hover {
-    background: transparent;
-  }
-
   &__avatar-box {
     position: relative;
     flex-shrink: 0;
   }
 
   &__avatar {
+    outline: 1px solid #aebed0;
+    outline-offset: -1px;
     position: relative;
     @include flex-center;
     @include size(2.5rem);
@@ -176,7 +175,13 @@
     font-size: 20px;
     line-height: 1;
 
-    &:hover,
+    @include transition-colors;
+
+    @include control-hover {
+      color: var(--control-hover-text);
+      background-color: var(--control-hover-surface);
+    }
+
     &_active {
       color: $gray-900;
       background: $blue-50;
@@ -200,13 +205,15 @@
     width: 100%;
     min-height: 36px;
     padding: 0 10px;
-    color: $red-500;
+    color: var(--control-danger-text);
     border-radius: $radius-sm;
     font-size: 0.75rem;
     text-align: left;
 
-    &:hover {
-      background: $red-50;
+    @include transition-colors;
+
+    @include control-hover {
+      background-color: var(--control-hover-danger);
     }
   }
 }
@@ -227,5 +234,12 @@
     padding: 0.5rem 0;
     font-size: 0.875rem;
     color: $blue-600;
+    text-decoration: underline transparent;
+    text-underline-offset: 0.14em;
+    @include transition-colors;
+
+    @include control-hover {
+      text-decoration-color: currentColor;
+    }
   }
 }

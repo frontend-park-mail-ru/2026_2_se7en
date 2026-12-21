@@ -1,11 +1,19 @@
 .profile-security {
-  @include flex-column;
-  gap: 1.5rem;
+  --account-action-width: 10.5rem;
+
+  &__title {
+    margin-bottom: 0.5rem;
+    color: $gray-900;
+    font-size: 1rem;
+    font-weight: 700;
+  }
 
   &__row {
-    @include flex-align-center;
-    justify-content: space-between;
-    padding-bottom: 1rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--account-action-width);
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 0;
     border-bottom: 1px solid $gray-100;
 
     &:last-child {
@@ -14,32 +22,120 @@
     }
   }
 
-  &__info {
-    @include flex-column;
-    gap: 0.25rem;
-    min-width: 0;
+  &__rows > &__row:last-child {
+    border-bottom: 0;
   }
 
-  &__label {
+  &__info {
+    @include flex-column;
+    min-width: 0;
+    gap: 0.25rem;
     font-size: 0.875rem;
-    color: $gray-500;
+    color: $gray-600;
   }
 
   &__value {
-    @include truncate;
-    font-size: 1rem;
     color: $gray-900;
+    font-size: 1rem;
     font-weight: 500;
+    @include wrap-long-words;
   }
 
   &__btn {
+    display: grid;
+    place-items: center;
+    width: min(100%, var(--account-action-width));
+    border-radius: $radius-sm;
+  }
+
+  &__edit-icon {
+    display: none;
+  }
+
+  &__btn-text.button {
+    min-height: 44px;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--dark-border, #{$slate-200});
     font-size: 0.875rem;
     font-weight: 600;
-    color: $gray-900;
-    padding: 0.5rem;
+    text-align: center;
+    transition:
+      background-color $transition-fast ease-in-out,
+      border-color $transition-fast ease-in-out;
 
-    &:hover {
-      color: $gray-600;
+    &:active {
+      border-color: var(--dark-placeholder, #{$slate-400});
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+}
+
+@include mobile {
+  .profile-security {
+    &__row {
+      grid-template-columns: fit-content(calc(100% - 44px)) minmax(0, 1fr);
+      gap: 0;
+      padding-block: 0.5rem;
+    }
+
+    &__info {
+      display: contents;
+    }
+
+    &__label {
+      grid-area: 1 / 1;
+    }
+
+    &__value {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+
+    &__btn {
+      grid-area: 1 / 2;
+      justify-self: start;
+      @include size(44px);
+      margin-inline-start: -4px;
+      border-radius: 50%;
+      color: var(--dark-placeholder, #{$gray-600});
+
+      .profile-page .profile-security &:focus-visible {
+        outline-offset: -7px;
+      }
+
+      @include control-hover {
+        .profile-security__edit-icon {
+          color: var(--control-hover-text);
+          background-color: var(--control-hover-surface);
+        }
+      }
+
+      &:active .profile-security__edit-icon {
+        color: var(--dark-strong-text, #{$slate-800});
+        background-color: var(--dark-hover-bg, #{$slate-200});
+      }
+    }
+
+    &__btn-text.button {
+      display: none;
+    }
+
+    &__edit-icon {
+      display: grid;
+      place-items: center;
+      @include size(28px);
+      border-radius: 50%;
+      transition:
+        background-color $transition-fast ease-in-out,
+        color $transition-fast ease-in-out;
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
     }
   }
 }

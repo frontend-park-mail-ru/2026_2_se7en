@@ -7,9 +7,12 @@
   gap: 0.5rem;
   font-weight: 500;
   cursor: pointer;
-  transition: all $transition-base $transition-easing;
+  transition:
+    color $transition-fast $transition-easing,
+    background-color $transition-fast $transition-easing,
+    box-shadow $transition-fast $transition-easing;
 
-  &:focus {
+  &:focus-visible {
     @include focus-outline-none;
     @include focus-ring(currentColor, 2px, 1px);
   }
@@ -26,12 +29,12 @@
     color: $white;
     box-shadow: $shadow-md;
 
-    &:hover {
-      background-color: $gray-900;
+    @include control-hover {
+      background-color: var(--control-hover-primary);
       box-shadow: $shadow-lg;
     }
 
-    &:focus {
+    &:focus-visible {
       @include focus-ring($gray-500, 2px, 1px);
     }
   }
@@ -42,11 +45,11 @@
     background-color: $slate-100;
     color: $slate-800;
 
-    &:hover {
-      background-color: $slate-200;
+    @include control-hover {
+      background-color: var(--control-hover-secondary);
     }
 
-    &:focus {
+    &:focus-visible {
       @include focus-ring($slate-400, 2px, 1px);
     }
   }
@@ -56,11 +59,11 @@
     color: $gray-900;
     border-style: none;
 
-    &:hover {
-      color: $gray-600;
+    @include control-hover {
+      color: var(--control-hover-ghost-text);
     }
 
-    &:focus {
+    &:focus-visible {
       @include focus-ring($gray-300, 2px, 1px);
     }
   }
@@ -74,8 +77,8 @@
     background-color: $slate-100;
     color: $slate-700;
 
-    &:hover {
-      background-color: $slate-200;
+    @include control-hover {
+      background-color: var(--control-hover-secondary);
     }
   }
 
@@ -86,12 +89,12 @@
     border-radius: $radius-sm;
     color: $gray-900;
 
-    &:hover {
-      background-color: $gray-100;
-      color: $gray-900;
+    @include control-hover {
+      background-color: var(--control-hover-surface);
+      color: var(--control-hover-text);
     }
 
-    &:focus {
+    &:focus-visible {
       @include focus-ring($gray-500, 2px, 1px);
     }
 
@@ -112,6 +115,24 @@
   }
 }
 
+[data-copy-value]:not([data-copy-feedback='icon']),
+[data-copy-link] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  &::before {
+    content: '';
+    display: block;
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='8' y='8' width='12' height='12' rx='2' fill='none' stroke='black' stroke-width='1.75'/%3E%3Cpath d='M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2' fill='none' stroke='black' stroke-width='1.75'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+}
+
 // Кнопка сабмита формы входа (собственная разметка, без кольца фокуса)
 .submit-button {
   @include flex-center;
@@ -124,14 +145,29 @@
   color: $white;
   font-weight: 500;
   cursor: pointer;
-  transition: all $transition-base $transition-easing;
+  transition:
+    color $transition-fast $transition-easing,
+    background-color $transition-fast $transition-easing,
+    box-shadow $transition-fast $transition-easing;
 
-  &:hover {
-    background-color: $gray-800;
+  @include control-hover {
+    background-color: var(--control-hover-primary);
   }
 
   &:disabled {
     background-color: $gray-400;
     cursor: not-allowed;
+  }
+}
+
+.pagination-control {
+  @include transition-colors;
+  border-radius: $radius-sm;
+  @include control-hover {
+    color: var(--control-hover-text);
+    background-color: var(--control-hover-surface);
+  }
+  &:disabled {
+    cursor: default;
   }
 }

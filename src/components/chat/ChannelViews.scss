@@ -39,12 +39,18 @@
     padding: 0 20px;
     color: #142033;
     background: #f5faff;
+    border: 1px solid #718cac;
     border-radius: 10px;
     font-size: 13px;
     font-weight: 600;
 
-    &:hover {
-      background: #eaf3fb;
+    @include transition-colors;
+    @include control-hover {
+      background-color: color-mix(
+        in srgb,
+        var(--control-hover-surface) 92%,
+        var(--control-hover-text)
+      );
     }
   }
 
@@ -67,6 +73,8 @@
     cursor: pointer;
 
     &-avatar {
+      outline: 1px solid #aebed0;
+      outline-offset: -1px;
       @include flex-center;
       @include size(56px);
       flex: 0 0 56px;
@@ -115,13 +123,18 @@
       padding: 12px 16px;
       color: #142033;
       background: #f5faff;
-      border: 0;
+      border: 1px solid #b8c8d9;
       border-radius: 12px;
       font-size: 14px;
       outline: none;
 
       &:focus-visible {
         outline: 2px solid #307df4;
+      }
+
+      &[aria-invalid='true'] {
+        border-color: #d12639;
+        box-shadow: inset 0 0 0 1px #d12639;
       }
     }
 
@@ -156,7 +169,7 @@
       padding: 10px 36px 10px 16px;
       color: #142033;
       background: #f5faff;
-      border: 0;
+      border: 1px solid #b8c8d9;
       border-radius: 12px;
       font-size: 14px;
       text-align: left;
@@ -167,8 +180,13 @@
         font-size: 11px;
       }
 
-      &:hover {
-        background: #eaf3fb;
+      @include transition-colors;
+      @include control-hover {
+        background-color: color-mix(
+          in srgb,
+          var(--control-hover-surface) 92%,
+          var(--control-hover-text)
+        );
       }
 
       &:focus-visible {
@@ -177,15 +195,8 @@
     }
   }
 
-  &__chevron {
-    position: absolute;
-    right: 16px;
-    top: 50%;
-    width: 8px;
-    height: 8px;
-    border-right: 2px solid #6c7b91;
-    border-bottom: 2px solid #6c7b91;
-    transform: translateY(-50%) rotate(-45deg);
+  [data-channel-setting='type'] {
+    padding-inline: 16px;
   }
 
   &__footer {
@@ -215,12 +226,33 @@
 
     &-secondary {
       color: #142033;
-      background: #f5faff;
+      background: #eaf3fb;
+      border: 1px solid #718cac;
+
+      @include transition-colors;
+      @include control-hover {
+        background-color: color-mix(
+          in srgb,
+          var(--control-hover-surface) 92%,
+          var(--control-hover-text)
+        );
+      }
+      &:focus-visible {
+        background: #d7e9fc;
+      }
     }
 
     &-primary {
       color: #fff;
       background: #000;
+
+      @include transition-colors;
+      @include control-hover {
+        background-color: var(--control-hover-primary);
+      }
+      &:focus-visible {
+        background: #23466a;
+      }
 
       &:disabled {
         opacity: 0.6;
@@ -239,6 +271,14 @@
     font-weight: 600;
     cursor: pointer;
 
+    @include transition-colors;
+    @include control-hover {
+      background-color: var(--control-hover-primary);
+    }
+    &:focus-visible {
+      background: #23466a;
+    }
+
     &:disabled {
       opacity: 0.6;
       cursor: wait;
@@ -252,12 +292,18 @@
     padding: 10px 16px;
     color: #142033;
     background: #f5faff;
+    border: 1px solid #718cac;
     border-radius: 10px;
     font-size: 13px;
     font-weight: 600;
 
-    &:hover {
-      background: #eaf3fb;
+    @include transition-colors;
+    @include control-hover {
+      background-color: color-mix(
+        in srgb,
+        var(--control-hover-surface) 92%,
+        var(--control-hover-text)
+      );
     }
   }
 
@@ -313,7 +359,16 @@
     }
   }
 
+  &__subscriber-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+  }
+
   &__subscriber-avatar {
+    outline: 1px solid #aebed0;
+    outline-offset: -1px;
     position: relative;
     @include flex-center;
     @include size(44px);
@@ -416,6 +471,7 @@
     margin-top: 4px;
     padding: 12px 16px;
     background: #f5faff;
+    border: 1px solid #dceaf7;
     border-radius: 12px;
   }
 
@@ -436,18 +492,18 @@
     font-size: 11px;
     cursor: pointer;
 
-    &:hover {
-      background: #eaf3fb;
+    @include transition-colors;
+    @include control-hover {
+      background-color: color-mix(
+        in srgb,
+        var(--control-hover-surface) 92%,
+        var(--control-hover-text)
+      );
     }
   }
 
-  &__leave {
-    color: #ff4b55;
-    font-size: 14px;
-
-    &:hover {
-      text-decoration: underline;
-    }
+  &__footer-spacer {
+    margin-top: auto;
   }
 
   &__channel-subscribe {
@@ -462,14 +518,15 @@
     font-weight: 600;
     cursor: pointer;
 
-    &:hover {
-      background: #1d2531;
+    @include transition-colors;
+    @include control-hover {
+      background-color: var(--control-hover-primary);
     }
   }
 }
 
 // Мобильная версия каналов.
-@media (max-width: 700px) {
+@include mobile {
   .layout_channel-screen .chat-panel,
   .layout_group-create .channel-view {
     display: none;
@@ -479,27 +536,26 @@
     border-left: 0;
 
     &__header {
-      position: relative;
-      justify-content: center;
+      display: grid;
+      grid-template-columns: 36px minmax(0, 1fr) auto;
       flex-basis: 64px;
-      padding: 0 10px;
+      padding: 0 16px;
       border-bottom: 0;
 
       h2 {
-        font-size: 18px;
-        line-height: 24px;
+        min-width: 0;
+        font-size: 16px;
+        line-height: 20px;
+        overflow-wrap: anywhere;
       }
     }
 
     &__back {
-      position: absolute;
-      left: 10px;
+      width: 36px;
       background: none;
     }
 
     &__header-edit {
-      position: absolute;
-      right: 10px;
       min-width: 0;
       height: 36px;
       padding: 0 14px;
@@ -531,4 +587,54 @@
       margin: 0 auto 16px;
     }
   }
+}
+
+.channel-view_info {
+  .channel-view__body {
+    gap: 16px;
+    scrollbar-gutter: stable;
+
+    @include mobile {
+      padding-block-start: 16px;
+      scrollbar-gutter: auto;
+    }
+  }
+
+  .channel-view__body > * {
+    flex: none;
+    min-width: 0;
+    margin-block: 0;
+  }
+
+  .channel-view__description:has(.channel-view__link) {
+    gap: 8px;
+  }
+
+  .channel-view__link {
+    margin-top: 0;
+  }
+
+  .channel-view__subscriber {
+    padding-inline: 0;
+  }
+
+  .channel-view__subscribers-heading {
+    gap: 8px;
+
+    span:last-child {
+      flex: none;
+    }
+  }
+}
+
+.channel-view__back {
+  @include transition-colors;
+
+  @include control-hover {
+    background-color: var(--control-hover-surface);
+  }
+}
+
+label.channel-view__photo {
+  border-radius: $radius-sm;
 }

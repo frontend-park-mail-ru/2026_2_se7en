@@ -1,0 +1,64 @@
+.message-notification-card {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) max-content;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 2px;
+  width: 100%;
+  max-width: 380px;
+  margin-inline: auto;
+  padding: 12px;
+  border-radius: $radius-md;
+  background: var(--dark-input-bg, #{$blue-50});
+  color: var(--dark-strong-text, #{$gray-900});
+  text-align: left;
+
+  &__avatar {
+    display: grid;
+    grid-row: span 2;
+    place-items: center;
+    @include size(40px);
+    overflow: hidden;
+    border-radius: $radius-full;
+    background: var(--dark-avatar-bg, #{$gray-900});
+    color: $white;
+    font-weight: 600;
+
+    img {
+      @include size(100%);
+      object-fit: cover;
+    }
+  }
+
+  &__title,
+  &__body {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__title {
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+
+  &__time,
+  &__body {
+    color: var(--dark-placeholder, #5c6e84);
+    font-weight: 400;
+  }
+
+  &__time {
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  &__body {
+    grid-column: 2 / -1;
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+}

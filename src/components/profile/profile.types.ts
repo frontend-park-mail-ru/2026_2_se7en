@@ -2,10 +2,10 @@ import type {
   ProfileData,
   ProfileFieldErrors,
   ProfileFormValues,
+  PublicProfileData,
 } from '@/api/profile/profile.types';
 
-export type ProfileTab =
-  'overview' | 'public' | 'security' | 'email' | 'phone' | 'password' | 'menu';
+export type ProfileTab = 'overview' | 'public' | 'security' | 'email' | 'phone' | 'password';
 
 export interface ProfileCardParams {
   name: string;
@@ -13,19 +13,13 @@ export interface ProfileCardParams {
   avatarUrl?: string | null;
   initials?: string;
   canChangeAvatar?: boolean;
+  viewAvatarOwnerId?: string;
   isAvatarUploading?: boolean;
-}
-
-export interface SecurityRow {
-  label: string;
-  value: string;
-  target: ProfileTab;
 }
 
 export interface ProfileSecurityParams {
   email: string;
   phone: string;
-  passwordMask: string;
 }
 
 export interface FormFieldParams {
@@ -60,6 +54,7 @@ export interface ProfileFormParams {
 }
 
 export interface ProfileContentParams {
+  overview?: PublicProfileData | null;
   profile: ProfileData | null;
   activeTab: ProfileTab;
   formValues: ProfileFormValues;

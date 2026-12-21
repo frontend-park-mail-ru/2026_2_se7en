@@ -1,4 +1,5 @@
 import type { ProfileField } from '@/api/profile/profile.types.ts';
+import type { WsServerEvent } from '@/api/ws/ws.types.ts';
 import type { LoginField, RegisterField } from '@/api/auth/auth.types.ts';
 
 /** Тип уведомления для Snackbar. */
@@ -9,14 +10,21 @@ type BaseEvents = {
   /** Пользователь успешно вошёл в аккаунт. */
   'user:login': { id: string; name: string };
 
-  /** Пользователь нажал «Выйти». */
+  /** Сессия пользователя завершилась. */
   'user:logout': void;
+
+  'ws:event': WsServerEvent;
+  'ws:reconnected': void;
+  'ws:disconnected': void;
 
   /** Сервер вернул 401 — сессия истекла, нужен редирект на логин. */
   'auth:unauthorized': void;
 
   /** Показать всплывающее уведомление. */
   'snackbar:show': { text: string; type: SnackbarType };
+
+  /** Изменились настройки уведомлений (browser / sound / showText). */
+  'notifications:settings': { browser: boolean; sound: boolean; showText: boolean };
 };
 
 /** События страницы регистрации. */
@@ -50,6 +58,7 @@ type LoginEvents = {
 type ChatsEvents = {
   /** View: загрузить или перезагрузить список чатов (initial load + retry). */
   'chats:load': void;
+  'chats:access-lost': { id: string };
 
   /** View: пользователь выбрал чат. */
   'chats:select': { id: string };

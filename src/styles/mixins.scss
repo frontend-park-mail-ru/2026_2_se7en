@@ -81,3 +81,27 @@
     @content;
   }
 }
+
+// Свойства только для телефона.
+@mixin mobile {
+  @media (max-width: 700px) {
+    @content;
+  }
+}
+
+// Появление содержимого при переходе между экранами.
+@mixin content-enter {
+  animation: content-enter 220ms ease-out both;
+  animation-delay: var(--enter-delay, 0ms);
+}
+
+@mixin control-hover {
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 0s;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:where(:not(:disabled, [aria-disabled='true'])):hover {
+      @content;
+    }
+  }
+}

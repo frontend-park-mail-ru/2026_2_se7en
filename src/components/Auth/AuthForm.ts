@@ -1,4 +1,5 @@
 import './AuthForm.scss';
+import { APP_LOGO_URL } from '@/helpers/PublicArt.ts';
 import { Button } from '@/components/core/Button.ts';
 import { Image } from '@/components/core/Image.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
@@ -56,7 +57,7 @@ export function AuthForm({
   <div class="auth-form">
     <div class="auth-form__card">
       <div class="auth-form__brand">
-        ${Image({ src: '/pictures/icon.png', alt: 'Логотип', className: 'auth-form__brand-logo' })}
+        ${Image({ src: APP_LOGO_URL, alt: 'Логотип', className: 'auth-form__brand-logo' })}
         <span class="auth-form__brand-name">Связь</span>
       </div>
 

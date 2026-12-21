@@ -7,6 +7,7 @@ import type {
   ChatDetailResponse,
   ChatMember,
   ChatMessage,
+  ChatMuteResponse,
   ChatsResponse,
   CreateGroupRequest,
   GetChatsParams,
@@ -14,6 +15,7 @@ import type {
   ListMessagesResponse,
   MessageCursor,
   MessageDeleteScope,
+  MessageNotificationPreview,
   UpdateGroupRequest,
 } from '@/api/chats/chats.types.ts';
 import {
@@ -38,8 +40,22 @@ export class ChatsApi extends ServerApi {
     return this._request<ChatsResponse>(`${GET_CHATS_URL}?${joinSearchParams(paramsWithDefaults)}`);
   }
 
-  static getChat(id: string): Promise<ApiResult<ChatDetailResponse>> {
-    return this._request<ChatDetailResponse>(chatUrl(id));
+  static getChat(id: string, signal?: AbortSignal): Promise<ApiResult<ChatDetailResponse>> {
+    return this._request<ChatDetailResponse>(chatUrl(id), { signal });
+  }
+
+  static setMuted(id: string, muted: boolean): Promise<ApiResult<ChatMuteResponse>> {
+    return this._request<ChatMuteResponse>(`${chatUrl(id)}/mute`, {
+      method: 'PATCH',
+      body: { is_muted: muted },
+    });
+  }
+
+  static getNotificationPreview(chatId: string, messageId: string, signal: AbortSignal) {
+    return this._request<MessageNotificationPreview>(
+      `${chatMessagesUrl(chatId)}/${encodeURIComponent(messageId)}/notification-preview`,
+      { cache: 'no-store', signal },
+    );
   }
 
   static getMessages(
@@ -47,11 +63,17 @@ export class ChatsApi extends ServerApi {
     before?: string | MessageCursor,
     search?: string,
     limit = 50,
+    signal?: AbortSignal,
   ): Promise<ApiResult<ListMessagesResponse>> {
     const cursor = typeof before === 'string' ? { before } : before;
-    const query = joinSearchParams({ limit, ...cursor, q: search });
+    const query = joinSearchParams({
+      limit,
+      ...cursor,
+      ...(cursor?.from_unread && { context: true }),
+      q: search,
+    });
 
-    return this._request<ListMessagesResponse>(`${chatMessagesUrl(id)}?${query}`);
+    return this._request<ListMessagesResponse>(`${chatMessagesUrl(id)}?${query}`, { signal });
   }
 
   static searchMessages(
@@ -79,16 +101,32 @@ export class ChatsApi extends ServerApi {
     });
   }
 
+  static sendSticker(
+    id: string,
+    stickerId: string,
+    replyToMessageId?: string,
+  ): Promise<ApiResult<ChatMessage>> {
+    return this._request<ChatMessage>(chatMessagesUrl(id), {
+      method: 'POST',
+      body: {
+        type: 'sticker',
+        sticker_id: stickerId,
+        ...(replyToMessageId ? { reply_to_message_id: replyToMessageId } : {}),
+      },
+    });
+  }
+
   static updateMessage(
     chatId: string,
     messageId: string,
     content: string,
+    attachmentCaption = false,
   ): Promise<ApiResult<ChatMessage>> {
     return this._request<ChatMessage>(
       `${chatMessagesUrl(chatId)}/${encodeURIComponent(messageId)}`,
       {
         method: 'PATCH',
-        body: { content },
+        body: { content, ...(attachmentCaption ? { attachment_caption: true } : {}) },
       },
     );
   }
@@ -105,8 +143,8 @@ export class ChatsApi extends ServerApi {
     );
   }
 
-  static getMembers(id: string): Promise<ApiResult<ListMembersResponse>> {
-    return this._request<ListMembersResponse>(chatMembersUrl(id));
+  static getMembers(id: string, signal?: AbortSignal): Promise<ApiResult<ListMembersResponse>> {
+    return this._request<ListMembersResponse>(chatMembersUrl(id), { signal });
   }
 
   static createGroup(data: CreateGroupRequest): Promise<ApiResult<ChatDetailResponse>> {
@@ -130,6 +168,17 @@ export class ChatsApi extends ServerApi {
   static leaveGroup(id: string): Promise<ApiResult<void>> {
     return this._request<void>(`${chatUrl(id)}/leave`, {
       method: 'DELETE',
+    });
+  }
+
+  static changeGroupCreator(
+    chatId: string,
+    userId: string,
+    leave: boolean,
+  ): Promise<ApiResult<void>> {
+    return this._request<void>(`${chatUrl(chatId)}/transfer-creator`, {
+      method: 'POST',
+      body: { user_id: userId, leave },
     });
   }
 

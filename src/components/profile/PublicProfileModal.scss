@@ -39,10 +39,22 @@
     font-size: 28px;
     line-height: 1;
 
-    &:hover,
+    transition:
+      background-color $transition-fast ease,
+      color $transition-fast ease;
+
+    @include control-hover {
+      color: var(--control-hover-text);
+      background-color: var(--control-hover-surface);
+    }
+
     &:focus-visible {
-      color: $gray-900;
-      background: $gray-50;
+      outline: 2px solid var(--dark-focus-border, #{$blue-600});
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
     }
   }
 
@@ -53,6 +65,26 @@
   &__details {
     @include flex-column;
     gap: 12px;
+  }
+
+  &__nickname {
+    @include flex-align-center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  &__copy {
+    display: inline-flex;
+    flex: 0 0 164px;
+    align-items: center;
+    align-self: center;
+    justify-content: center;
+    gap: 6px;
+    width: 164px;
+    min-height: 38px;
+    padding: 8px 16px;
+    white-space: nowrap;
   }
 
   &__actions {
@@ -91,4 +123,141 @@
       padding: 20px;
     }
   }
+}
+
+.public-profile-modal__actions .button {
+  min-height: 44px;
+  min-width: min(100%, 12rem);
+}
+
+.public-profile-modal__actions .public-profile-modal__remove {
+  --remove-ink: #ab2935;
+  color: var(--remove-ink);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--remove-ink) 45%, transparent);
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+
+  @include control-hover {
+    background-color: var(--control-hover-danger);
+    border-color: var(--remove-ink);
+    color: var(--remove-ink);
+  }
+
+  &:active:not(:disabled) {
+    background-color: var(--control-hover-danger);
+    border-color: var(--remove-ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+  &:disabled {
+    cursor: wait;
+    opacity: 0.65;
+  }
+}
+
+html[data-theme='dark'] .public-profile-modal__actions .public-profile-modal__remove {
+  --remove-ink: #ff9aa1;
+  color: var(--remove-ink);
+}
+
+@media (max-width: 480px) {
+  .public-profile-modal__actions .button {
+    width: 100%;
+  }
+}
+
+.public-profile-modal_dialog-gallery {
+  justify-items: end;
+  align-items: stretch;
+  padding: 0;
+  background: transparent;
+  pointer-events: none;
+
+  [data-profile-gallery] {
+    min-block-size: min(100dvh, var(--profile-gallery-min-block-size, 0px));
+  }
+
+  .message-attachments.gallery > .attachment-row {
+    width: 100%;
+  }
+
+  .public-profile-modal__dialog {
+    pointer-events: auto;
+    width: min(100%, max(58vw, calc(100vw - 420px)));
+    max-height: 100dvh;
+    scrollbar-gutter: stable;
+    border-radius: 0;
+    padding: clamp(20px, 5vw, 72px);
+    background: var(--dark-page-bg, #f6f7f9);
+    color: var(--dark-text, #162238);
+  }
+  .public-profile-modal__header {
+    flex-direction: row-reverse;
+    align-items: start;
+  }
+  .public-profile-modal__header h2 {
+    color: inherit;
+  }
+  .profile-card {
+    background: var(--dark-surface, white);
+  }
+}
+
+@media (max-width: 767px) {
+  .public-profile-modal_dialog-gallery .public-profile-modal__dialog {
+    width: 100%;
+    padding: 16px;
+  }
+}
+
+.public-profile-modal_dialog-gallery {
+  .public-profile-modal__dialog {
+    width: min(100%, max(58vw, calc(100vw - 495px)));
+  }
+
+  .public-profile-modal__header {
+    display: grid;
+    gap: 8px;
+  }
+  .public-profile-modal__back {
+    grid-row: 1;
+  }
+  .profile-card {
+    display: grid;
+    position: relative;
+    border-radius: 16px;
+    padding: 48px 20px 16px;
+    overflow: hidden;
+    gap: 12px;
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      height: 74px;
+      background: var(--dark-input-bg, linear-gradient(110deg, #d9eaff, #edf5fd));
+    }
+    > * {
+      position: relative;
+    }
+  }
+  .public-profile-modal__actions {
+    justify-content: flex-start;
+    margin-block: 12px;
+  }
+}
+
+@media (max-width: 767px) {
+  .public-profile-modal_dialog-gallery .public-profile-modal__dialog {
+    width: 100%;
+  }
+}
+
+html[data-theme='dark'] .public-profile-modal__field {
+  background-color: var(--dark-input-bg);
+  box-shadow: inset 0 0 0 1px var(--dark-border);
 }

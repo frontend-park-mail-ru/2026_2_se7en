@@ -21,7 +21,7 @@
       @include wrap-long-words;
       font-size: 0.875rem;
       line-height: 1.25rem;
-      font-weight: 500;
+      font-weight: 700;
       color: $red-800;
     }
 
@@ -30,7 +30,7 @@
       @include wrap-long-words;
       font-size: 0.75rem;
       line-height: 1rem;
-      color: $red-600;
+      color: $red-800;
     }
   }
 
@@ -80,8 +80,12 @@
       color: $gray-900;
       font-weight: 600;
 
-      &:hover {
-        text-decoration: underline;
+      text-decoration: underline transparent;
+      text-underline-offset: 0.14em;
+      @include transition-colors;
+
+      @include control-hover {
+        text-decoration-color: currentColor;
       }
     }
   }
@@ -110,7 +114,7 @@
     }
   }
 
-  @media (max-width: 700px) {
+  @include mobile {
     .auth-form__alert {
       position: static;
       padding: 0;

@@ -1,0 +1,72 @@
+// Строка «Уведомления» с переключателем на инфо-экранах.
+
+.chat-mute-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: $radius-md;
+  background: $blue-50;
+  cursor: pointer;
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    color: #6c7b91;
+  }
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__title {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  &__hint {
+    margin: 2px 0 0;
+    color: #6c7b91;
+    font-size: 0.8rem;
+  }
+
+  &__switch {
+    pointer-events: none;
+  }
+}
+
+:where(.group-view_info, .channel-view_info) .chat-mute-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  flex: none;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 16px;
+
+  .chat-mute-row__icon {
+    @include size(24px);
+  }
+
+  .chat-mute-row__title {
+    font-size: 15px;
+    line-height: 20px;
+  }
+
+  .chat-mute-row__hint {
+    margin-top: 4px;
+    line-height: 16px;
+  }
+}
+
+.chat-mute-row {
+  @include transition-colors;
+
+  @include control-hover {
+    background-color: color-mix(
+      in srgb,
+      var(--control-hover-surface) 92%,
+      var(--control-hover-text)
+    );
+  }
+}

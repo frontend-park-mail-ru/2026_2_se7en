@@ -5,7 +5,7 @@
   display: none;
 }
 
-@media (max-width: 700px) {
+@include mobile {
   .layout_chat-list .bottom-bar,
   .layout_contacts .bottom-bar,
   .layout_users .bottom-bar {
@@ -39,8 +39,27 @@
     font-size: 11px;
     cursor: pointer;
 
+    &:active {
+      background-color: transparent;
+    }
+
     .icon {
       @include size(24px);
+    }
+  }
+
+  .bottom-bar__tab,
+  .bottom-bar__menu-item,
+  .bottom-bar__modal-cancel,
+  .bottom-bar__modal-confirm {
+    @include transition-colors;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .bottom-bar__tab {
+    @include control-hover {
+      color: var(--control-hover-text);
+      background-color: var(--control-hover-surface);
     }
   }
 
@@ -87,9 +106,26 @@
       @include size(20px);
     }
 
-    &:hover {
-      background: #f1f8fe;
+    @include control-hover {
+      background-color: var(--control-hover-surface);
     }
+  }
+
+  .bottom-bar__theme-button .sidebar__theme-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .bottom-bar__theme-label_dark {
+    display: none;
+  }
+
+  :root[data-theme='dark'] .bottom-bar__theme-label_light {
+    display: none;
+  }
+
+  :root[data-theme='dark'] .bottom-bar__theme-label_dark {
+    display: inline;
   }
 
   // Подтверждение выхода.
@@ -149,11 +185,17 @@
   .bottom-bar__modal-cancel {
     color: #142033;
     background: #f5faff;
+    @include control-hover {
+      background-color: var(--control-hover-secondary);
+    }
   }
 
   .bottom-bar__modal-confirm {
     color: #fff;
     background: #142033;
+    @include control-hover {
+      background-color: var(--control-hover-primary);
+    }
 
     &:disabled {
       cursor: wait;

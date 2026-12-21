@@ -1,10 +1,12 @@
 import './ChannelViews.scss';
+import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
 import { ChannelFormView } from '@/components/chat/chat.types.ts';
 import { ChannelSubscriber } from '@/api/channels/channels.types.ts';
 import type { DisplayChat } from '@/api/chats/chats.types.ts';
-import { Image } from '@/components/core/Image.ts';
 import { Input } from '@/components/core/Input.ts';
+import { chatMuteRow } from '@/components/chat/ChatMuteRow.ts';
+import { designAsset } from '@/helpers/PublicArt.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { formatSubscriberCount } from '@/helpers/chat.ts';
 import { getChatInitials } from '@/helpers/chat.ts';
@@ -20,7 +22,7 @@ function channelTypeLabel(isPublic?: boolean): { title: string; hint: string } {
 /** Кнопка «назад» с указанием действия. */
 function backButton(action: string): string {
   return Button({
-    text: `<img src="/design-assets/63b18.svg" alt="" width="20" height="20">`,
+    text: `<img src="${designAsset('63b18.svg')}" alt="" width="20" height="20">`,
     mode: 'unstyled',
     className: 'channel-view__back',
     ariaLabel: 'Назад',
@@ -41,7 +43,7 @@ function avatarPicker(
     <div class="channel-view__avatar-field">
       <label class="channel-view__photo" for="${id}">
         <span class="channel-view__photo-avatar">
-          ${imageUrl ? Image({ src: imageUrl, alt: '', className: 'channel-view__photo-preview' }) : escapeHtml(initials)}
+          ${AvatarImage(imageUrl, initials, 'channel-view__photo-preview')}
         </span>
         <span>
           <strong>${mode === 'create' ? 'Добавить фото канала' : 'Изменить фото канала'}</strong>
@@ -81,10 +83,24 @@ function channelTypeField(isPublic?: boolean): string {
     <div class="channel-view__setting">
       <span>Тип канала</span>
       ${Button({
-        text: `${title}<small>${hint}</small><span class="channel-view__chevron" aria-hidden="true"></span>`,
+        text: `${title}<small>${hint}</small>`,
         mode: 'unstyled',
         className: 'channel-view__setting-value',
         attrs: { 'data-channel-setting': 'type' },
+      })}
+    </div>
+  `;
+}
+
+function channelCommentsField(enabled = true): string {
+  return `
+    <div class="channel-view__setting">
+      <span>Комментарии к публикациям</span>
+      ${Button({
+        text: `${enabled ? 'Включены' : 'Выключены'}<small>Подписчики смогут обсуждать посты</small><span class="channel-view__setting-state${enabled ? ' channel-view__setting-state_enabled' : ''}" aria-hidden="true"></span>`,
+        mode: 'unstyled',
+        className: 'channel-view__setting-value',
+        attrs: { 'data-channel-setting': 'comments', 'aria-pressed': String(enabled) },
       })}
     </div>
   `;
@@ -117,7 +133,7 @@ function subscribersBlock(
     .map(
       (subscriber) => `
       <div class="channel-view__subscriber" data-subscriber-name="${escapeHtml(subscriber.name.toLocaleLowerCase('ru-RU'))}" ${query && !subscriber.name.toLocaleLowerCase('ru-RU').includes(query) ? 'hidden' : ''}>
-        <span class="channel-view__subscriber-avatar">${escapeHtml(subscriber.initials)}${subscriber.status === 'в сети' ? '<span class="channel-view__subscriber-online"></span>' : ''}</span>
+        <span class="channel-view__subscriber-avatar">${AvatarImage(subscriber.avatarUrl, subscriber.initials, 'channel-view__subscriber-photo')}${subscriber.status === 'в сети' ? '<span class="channel-view__subscriber-online"></span>' : ''}</span>
         <span class="channel-view__subscriber-text">
           <strong>${escapeHtml(subscriber.name)}</strong>
           <small>${escapeHtml(subscriber.status)}</small>
@@ -190,6 +206,7 @@ export function renderChannelCreate(form: ChannelFormView): string {
         ${nameField('channel-create-name', form.name, form.nameError)}
         ${descriptionField('channel-create-description', form.description)}
         ${channelTypeField(form.isPublic)}
+        ${channelCommentsField(form.commentsEnabled)}
         <p class="channel-view__error" role="status">${escapeHtml(form.submitError)}</p>
         <footer class="channel-view__footer channel-view__footer_create">
           ${Button({ text: form.submitting ? 'Создание…' : 'Создать канал', type: 'submit', mode: 'unstyled', className: 'channel-view__submit', disabled: form.submitting, attrs: { 'data-channel-create-submit': '' } })}
@@ -218,6 +235,7 @@ export function renderChannelEdit(
         ${nameField('channel-edit-name', form.name ?? chat.name, form.nameError)}
         ${descriptionField('channel-edit-description', form.description ?? chat.description)}
         ${channelTypeField(form.isPublic)}
+        ${channelCommentsField(form.commentsEnabled ?? chat.commentsEnabled ?? true)}
         ${subscribersBlock(chat.members_count ?? 0, options)}
         <p class="channel-view__error" role="status">${escapeHtml(form.submitError)}</p>
         <footer class="channel-view__footer">
@@ -240,8 +258,8 @@ export function renderChannelInfo(
   const footer =
     options.role === 'subscriber'
       ? `
-      <footer class="channel-view__footer channel-view__footer_info">
-        ${Button({ text: 'Покинуть канал', mode: 'unstyled', className: 'channel-view__leave', attrs: { 'data-channel-leave': '' } })}
+      <footer class="group-view__footer group-view__footer_info channel-view__footer-spacer">
+        ${Button({ text: `<img src="${designAsset('1df05.svg')}" alt="" width="19" height="19"> Покинуть канал`, mode: 'unstyled', attrs: { 'data-channel-leave': '' } })}
       </footer>
     `
       : options.role === 'guest' && chat.isPublic
@@ -261,7 +279,7 @@ export function renderChannelInfo(
       </header>
       <div class="channel-view__body">
         <div class="channel-view__summary">
-          <span class="channel-view__photo-avatar">${chat.icon_url ? `<img class="channel-view__photo-preview" src="${escapeHtml(chat.icon_url)}" alt="">` : escapeHtml(chat.initials)}</span>
+          <span class="channel-view__photo-avatar">${AvatarImage(chat.icon_url, chat.initials, 'channel-view__photo-preview')}</span>
           <span>
             <strong>${escapeHtml(chat.name)}</strong>
             <small>${formatSubscriberCount(chat.members_count ?? 0)}</small>
@@ -271,6 +289,7 @@ export function renderChannelInfo(
           <span>Описание</span>
           <p>${escapeHtml(chat.description || 'Описание канала не добавлено')}</p>
         </div>
+        ${chatMuteRow({ entity: 'этого канала', isMuted: chat.isMuted })}
         ${
           chat.link
             ? `
