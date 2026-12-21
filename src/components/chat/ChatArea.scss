@@ -563,7 +563,6 @@ $picker-item-hover-bg: #edf4fb;
       gap: 8px;
     }
 
-    &_reply-target,
     &_context-open {
       --message-highlight-on-dark: #3a566b;
       --reply-highlight: #d9efff;
@@ -580,7 +579,8 @@ $picker-item-hover-bg: #edf4fb;
         @media (prefers-reduced-motion: reduce) {
           animation: none;
           transition: none;
-          background-color: var(--reply-highlight) !important;
+          outline: 2px solid #4388d5;
+          outline-offset: 3px;
         }
       }
     }
@@ -1828,8 +1828,14 @@ $picker-item-hover-bg: #edf4fb;
 
 @keyframes message-reply-highlight {
   0%,
-  65% {
-    background-color: var(--reply-highlight);
+  55% {
+    outline: 2px solid #4388d5;
+    outline-offset: 3px;
+  }
+
+  100% {
+    outline: 2px solid transparent;
+    outline-offset: 3px;
   }
 }
 
