@@ -12,7 +12,7 @@ const __dirname = dirname(__filename);
 
 export default defineConfig(({ mode }) => {
   const { VITE_BACKEND_URL: backendUrl } = loadEnv(mode, process.cwd(), 'VITE_');
-  const gatewayProxy = { target: backendUrl, changeOrigin: true };
+  const gatewayProxy = { target: backendUrl || 'http://127.0.0.1:8080', changeOrigin: true };
 
   return {
     plugins: [
@@ -80,39 +80,10 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 3000,
       open: true,
-      // Docker Compose exposes the gateway. The VM also supports direct service ports.
-      proxy: backendUrl
-        ? {
-            '/api/v1': { ...gatewayProxy, ws: true },
-            '/uploads/': gatewayProxy,
-          }
-        : {
-            '^/api/v1/ws': {
-              target: 'http://127.0.0.1:8020',
-              changeOrigin: true,
-              ws: true,
-              rewrite: (path) => path.replace(/^\/api\/v1/, ''),
-            },
-            '^/api/v1/(auth|profile|contacts|users|csrf)(/|\\?|$)': {
-              target: 'http://127.0.0.1:8010',
-              changeOrigin: true,
-              rewrite: (path) => path.replace(/^\/api\/v1/, ''),
-            },
-            '^/api/v1/(chats(/|\\?|$)|messages(/|\\?|$)|channels(/|\\?|$))': {
-              target: 'http://127.0.0.1:8020',
-              changeOrigin: true,
-              rewrite: (path) => path.replace(/^\/api\/v1/, ''),
-            },
-            '^/api/v1': {
-              target: 'http://127.0.0.1:8020',
-              changeOrigin: true,
-              rewrite: (path) => path.replace(/^\/api\/v1/, ''),
-            },
-            '/uploads/': {
-              target: 'http://127.0.0.1:8030',
-              changeOrigin: true,
-            },
-          },
+      proxy: {
+        '^/api(?:[/?]|$)': { ...gatewayProxy, ws: true },
+        '/uploads/': gatewayProxy,
+      },
     },
 
     build: {
