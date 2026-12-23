@@ -1,7 +1,6 @@
 import './ChannelViews.scss';
 import { AvatarImage } from '@/components/core/AvatarImage';
 import { Button } from '@/components/core/Button.ts';
-import type { ChannelFormView, GroupMemberView } from '@/components/chat/chat.types.ts';
 import type { DisplayChat } from '@/api/chats/chats.types.ts';
 import { Input } from '@/components/core/Input.ts';
 import { chatMuteRow } from '@/components/chat/ChatMuteRow.ts';
@@ -9,6 +8,7 @@ import { designAsset } from '@/helpers/PublicArt.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { formatSubscriberCount } from '@/helpers/chat.ts';
 import { getChatInitials } from '@/helpers/chat.ts';
+import type { ChannelFormView, GroupMemberView } from '@/components/chat/chat.types.ts';
 import { renderMemberIdentity, renderMemberRemoveConfirm } from '@/components/chat/GroupViews.ts';
 
 /** Подпись типа канала: заголовок + пояснение. */

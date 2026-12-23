@@ -6,6 +6,7 @@ import { AvatarCropModal } from '@/components/profile/AvatarCropModal.ts';
 import { Button } from '@/components/core/Button.ts';
 import type { ChannelCommentView } from '@/components/chat/ChannelCommentsModal.ts';
 import { ChannelCommentsModal } from '@/components/chat/ChannelCommentsModal.ts';
+import type { ChannelDetailResponse } from '@/api/channels/channels.types.ts';
 import { ChannelsApi } from '@/api/channels/ChannelsApi.ts';
 import { ChatArea } from '@/components/chat/ChatArea.ts';
 import { ChatMessageActions } from '@/components/chat/ChatMessageActions.ts';
@@ -57,7 +58,6 @@ import type {
   ReturningChatPosition,
 } from './ChatsPage.types.ts';
 import { CHAT_HISTORY_LIMIT, GALLERY_LOADER_DELAY_MS } from './chats.constants.ts';
-import type { ChannelDetailResponse } from '@/api/channels/channels.types.ts';
 import type {
   ChannelFormView,
   ContactPreview,

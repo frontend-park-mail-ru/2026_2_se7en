@@ -40,11 +40,11 @@ const MOCK_SUBSCRIBERS: ChatMember[] = [
   ['mock-2', 'mikhail', 'Михаил', 'Соколов'],
   ['mock-3', 'nikita', 'Никита', 'Волков'],
   ['mock-4', 'timur', 'Тимур', 'Сулейманов'],
-].map(([id, nickname, first_name, last_name], index) => ({
+].map(([id, nickname, firstName, lastName], index) => ({
   user_id: id,
   role: 'member',
   is_online: index < 2,
-  profile: { id, user_id: id, nickname, first_name, last_name },
+  profile: { id, user_id: id, nickname, first_name: firstName, last_name: lastName },
 }));
 
 const todayAt = (hours: number, minutes: number): string => {

@@ -1,11 +1,11 @@
 import { AuthLayout } from '@/components/Auth/AuthLayout.ts';
-import { bindAuthThemeButton } from '@/components/Auth/AuthTheme.ts';
 import { ChatsPage } from '@/pages/ChatsPage/ChatsPage.ts';
 import type { LoginFieldConfig } from '@/api/auth/auth.types.ts';
 import { LoginPageModel } from './LoginPage.model.ts';
 import { Page } from '@/pages/Page.ts';
 import { ROUTES } from '@/constants/Routes.ts';
 import { SpinnerIcon } from '@/components/core/Icons.ts';
+import { bindAuthThemeButton } from '@/components/Auth/AuthTheme.ts';
 import { bindPasswordToggles } from '@/helpers/PasswordToggle.ts';
 import { eventBus } from '@/helpers/EventBus.ts';
 import { renderFieldError } from '@/helpers/FieldError.ts';

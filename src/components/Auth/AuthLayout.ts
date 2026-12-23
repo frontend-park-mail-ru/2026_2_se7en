@@ -1,6 +1,6 @@
 import './AuthLayout.scss';
-import { renderAuthThemeButton } from './AuthTheme.ts';
 import { APP_LOGO_URL } from '@/helpers/PublicArt.ts';
+import { renderAuthThemeButton } from './AuthTheme.ts';
 
 export interface AuthLayoutParams {
   title: string;

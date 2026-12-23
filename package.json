@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "prepare": "husky",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test"
   },
   "lint-staged": {
     "*.{js,ts,json,css,scss}": [
