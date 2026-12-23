@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Run as root on the existing systemd host. Never write into a server checkout.
 set -Eeuo pipefail
 release=${1:?}
 sha=${2:?}
@@ -11,7 +10,6 @@ if [[ -f $state ]] && (( run <= $(cat "$state") )); then echo 'Already supersede
 test -s "$release/dist/index.html"
 test -s "$release/dist/sw.js"
 
-# Discover the active Nginx prefix instead of assuming the default nginx.service.
 conf=$(systemctl show se7en-frontend -p ExecStart --value | grep -oE '/opt/se7en/releases/[^ ]+/nginx/nginx\.conf' | head -1)
 spa=${conf%/*}/spa.locations.conf
 host=$(awk '$1 == "server_name" {gsub(/;/, "", $2); print $2; exit}' "$conf")
