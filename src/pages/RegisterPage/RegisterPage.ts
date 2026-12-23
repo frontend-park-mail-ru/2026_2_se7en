@@ -1,5 +1,4 @@
 import './RegisterPage.scss';
-import { bindAuthThemeButton, renderAuthThemeButton } from '@/components/Auth/AuthTheme.ts';
 import { ChatsPage } from '@/pages/ChatsPage/ChatsPage.js';
 import { Page } from '@/pages/Page.js';
 import { ROUTES } from '@/constants/Routes.js';
@@ -14,6 +13,7 @@ import { renderRegisterHeader } from '@/components/register/registerHeader.js';
 import { renderRegisterVerification } from '@/components/register/registerVerification.ts';
 import { showPage } from '@/helpers/ShowPage.js';
 import { ELEMENT_IDS, ERROR_MESSAGES } from '@/pages/RegisterPage/register.constants.js';
+import { bindAuthThemeButton, renderAuthThemeButton } from '@/components/Auth/AuthTheme.ts';
 import { formatDuration, secondsUntil } from '@/helpers/Time.ts';
 
 /**
