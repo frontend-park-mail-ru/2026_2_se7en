@@ -3,46 +3,19 @@ import type { ChatMessage } from '@/api/chats/chats.types.ts';
 import { STATUSES } from '@/constants/Statuses.ts';
 import { pauseVoicePlayback } from './VoicePlayer.ts';
 import {
+  FORMATS,
   MAX_VOICE_BYTES,
   MAX_VOICE_DURATION_MS,
+  RECORDING_CHUNK_INTERVAL_MS,
+  RECORDING_STOP_MARGIN_MS,
+  RECORDING_TIMER_INTERVAL_MS,
+  VOICE_BIT_RATE,
   VOICE_MP4_MIME,
   VOICE_WEBM_MIME,
 } from './voice.constants.ts';
+import type { Recording, VoiceRecordingView } from './voice.types.ts';
 
-const FORMATS = [
-  `${VOICE_WEBM_MIME};codecs=opus`,
-  `${VOICE_MP4_MIME};codecs=mp4a.40.2`,
-  VOICE_MP4_MIME,
-];
-const VOICE_BIT_RATE = 48000;
-const RECORDING_CHUNK_INTERVAL_MS = 250;
-const RECORDING_TIMER_INTERVAL_MS = 200;
-const RECORDING_STOP_MARGIN_MS = 100;
-
-type VoicePhase = 'requesting' | 'recording' | 'finishing' | 'preview' | 'sending';
-
-export interface VoiceRecordingView {
-  phase: VoicePhase;
-  duration: number;
-  url?: string;
-}
-
-interface Recording extends VoiceRecordingView {
-  chat: string;
-  reply?: string;
-  clientId: string;
-  recorder?: MediaRecorder;
-  stream?: MediaStream;
-  timer?: number;
-  limitTimer?: number;
-  started?: number;
-  file?: File;
-  uploadId?: string;
-  uploadExpiresAt?: number;
-  transfer?: AbortController;
-  error?: string;
-}
-
+/** Управляет записью, предпросмотром и отправкой голосового сообщения. */
 export class VoiceRecorder {
   private recording?: Recording;
   private readonly submitted = new Map<string, Recording>();

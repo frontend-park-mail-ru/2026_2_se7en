@@ -1,12 +1,12 @@
 import { Button } from '@/components/core/Button.ts';
 import { MessageReplyPreview } from './MessageReplyPreview.ts';
-import type { VoiceRecordingView } from './VoiceRecorder.ts';
 import { attachmentIcon } from './attachments/AttachmentIcons.ts';
 import { designAsset } from '@/helpers/PublicArt.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { renderStickerImage } from './stickers.ts';
 import { EMOJI_OPTIONS, KAOMOJI_OPTIONS, STICKER_OPTIONS } from '@/constants/Picker.ts';
 import type { MessagePickerTab, MessageReplyView } from './chat.types.ts';
+import type { VoiceButtonIcon, VoiceRecordingView } from './voice.types.ts';
 import { VoicePlayer, voiceTime } from './VoicePlayer.ts';
 export { stickerEmoji } from './stickers.ts';
 
@@ -148,7 +148,7 @@ export function MessageSendButton({
 }
 
 function voiceButton(
-  icon: 'mic' | 'stop' | 'trash' | 'send',
+  icon: VoiceButtonIcon,
   action: string,
   label: string,
   disabled = false,

@@ -113,6 +113,12 @@ import {
 } from '@/components/chat/ChannelViews.ts';
 import { validateAvatar, validateGroupForm } from '@/components/chat/GroupValidation.ts';
 
+function isMediaAttachment(
+  item: Attachment,
+): item is Extract<Attachment, { kind: 'image' | 'video' }> {
+  return item.kind === 'image' || item.kind === 'video';
+}
+
 /** Преобразует участника из ответа API для отображения. */
 function toGroupMemberView(member: ChatMember): GroupMemberView {
   const fullName = [member.profile.first_name, member.profile.last_name].filter(Boolean).join(' ');
@@ -399,9 +405,7 @@ export class ChatsPage extends Page {
       const quote = message.reply_to;
       const replyAuthorId = quote?.user_id ?? replySource?.user_id;
       const replyDeleted = Boolean(quote?.is_deleted || replySource?.is_deleted);
-      const replyAttachment = replySource?.attachments?.find(
-        (item) => item.kind === 'image' || item.kind === 'video',
-      );
+      const replyAttachment = replySource?.attachments?.find(isMediaAttachment);
       return {
         id: message.id,
         text: message.content ?? '',
@@ -473,9 +477,7 @@ export class ChatsPage extends Page {
           text: replyTarget.is_deleted ? 'Сообщение удалено' : attachmentCaption(replyTarget),
           thumbnail: replyTarget.is_deleted
             ? undefined
-            : replyTarget.attachments?.find(
-                (item) => item.kind === 'image' || item.kind === 'video',
-              )?.preview_url,
+            : replyTarget.attachments?.find(isMediaAttachment)?.preview_url,
           stickerId: replyTarget.is_deleted ? undefined : (replyTarget.sticker_id ?? undefined),
         }
       : undefined;
