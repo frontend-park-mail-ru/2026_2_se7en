@@ -14,6 +14,7 @@ interface AttachmentBase {
 export type Attachment = AttachmentBase &
   (
     | { kind: 'document' }
+    | { kind: 'voice'; duration_ms: number }
     | { kind: 'image'; preview_url: string; width: number; height: number }
     | { kind: 'video'; preview_url: string; width: number; height: number; duration_ms: number }
   );
@@ -32,7 +33,7 @@ export class AttachmentsApi extends ServerApi {
   ) {
     const body = new FormData();
     body.append('file', file);
-    return this._request<{ upload_id: string }>(`${chatUrl(chat)}/uploads`, {
+    return this._request<{ upload_id: string; expires_at: string }>(`${chatUrl(chat)}/uploads`, {
       method: 'POST',
       body,
       signal,

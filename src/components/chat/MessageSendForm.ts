@@ -1,15 +1,21 @@
 import { Button } from '@/components/core/Button.ts';
 import { MessageReplyPreview } from './MessageReplyPreview.ts';
+import { attachmentIcon } from './attachments/AttachmentIcons.ts';
 import { designAsset } from '@/helpers/PublicArt.ts';
 import { escapeHtml } from '@/helpers/EscapeHtml.ts';
 import { renderStickerImage } from './stickers.ts';
 import { EMOJI_OPTIONS, KAOMOJI_OPTIONS, STICKER_OPTIONS } from '@/constants/Picker.ts';
 import type { MessagePickerTab, MessageReplyView } from './chat.types.ts';
+import type { VoiceButtonIcon, VoiceRecordingView } from './voice.types.ts';
+import { VoicePlayer, voiceTime } from './VoicePlayer.ts';
 export { stickerEmoji } from './stickers.ts';
+
+const SEND_ICON = `<img src="${designAsset('1dc80.svg')}" alt="" width="20" height="20">`;
 
 interface MessageSendFormOptions {
   draft?: string;
   sending?: boolean;
+  voice?: VoiceRecordingView;
   replyingTo?: MessageReplyView;
   placeholder?: string;
   pickerOpen?: boolean;
@@ -120,32 +126,76 @@ export function handleMessageSendKeydown(event: KeyboardEvent): boolean {
     return false;
 
   event.preventDefault();
-  const send = input.form?.querySelector<HTMLButtonElement>('.chat-area__send');
-  if (send && !send.disabled) input.form?.requestSubmit(send);
+  const send = input.form?.querySelector<HTMLButtonElement>('button[type=submit].chat-area__send');
+  if (send && !send.disabled && !send.hidden) input.form?.requestSubmit(send);
   return true;
 }
 
 /** Та же кнопка отправки используется в форме сообщения и комментария. */
-export function MessageSendButton({ disabled = false }: { disabled?: boolean } = {}): string {
+export function MessageSendButton({
+  disabled = false,
+  hidden = false,
+}: { disabled?: boolean; hidden?: boolean } = {}): string {
   return Button({
-    text: `<img src="${designAsset('1dc80.svg')}" alt="" width="20" height="20">`,
+    text: SEND_ICON,
     type: 'submit',
     mode: 'unstyled',
     className: 'chat-area__send',
     ariaLabel: 'Отправить сообщение',
+    attrs: hidden ? { hidden: '' } : undefined,
     disabled,
   });
+}
+
+function voiceButton(
+  icon: VoiceButtonIcon,
+  action: string,
+  label: string,
+  disabled = false,
+  hidden = false,
+): string {
+  return Button({
+    mode: 'unstyled',
+    className: icon === 'trash' ? 'chat-area__attach voice-composer__cancel' : 'chat-area__send',
+    ariaLabel: label,
+    title: label,
+    disabled,
+    attrs: { 'data-voice-action': action, ...(hidden ? { hidden: '' } : {}) },
+    text: icon === 'send' ? SEND_ICON : attachmentIcon(icon),
+  });
+}
+
+function voiceComposer(voice: VoiceRecordingView, reply?: MessageReplyView): string {
+  const preview = voice.phase === 'preview' || voice.phase === 'sending';
+  const recording = voice.phase === 'recording';
+  const status =
+    voice.phase === 'requesting'
+      ? 'Подключение микрофона…'
+      : voice.phase === 'finishing'
+        ? 'Подготовка записи…'
+        : 'Запись…';
+  return `<form class="chat-area__composer voice-composer${reply ? ' chat-area__composer_reply' : ''}" data-message-form>
+    ${reply ? MessageReplyPreview({ replyingTo: reply }) : ''}
+    <div class="voice-composer__row">
+      ${voiceButton('trash', 'cancel', 'Удалить запись')}
+      ${preview && voice.url ? VoicePlayer(voice.url, voice.duration, true) : `<div class="voice-composer__record"><span class="voice-composer__dot"></span>${status}<strong data-voice-timer>${voiceTime(voice.duration)}</strong></div>`}
+      ${preview ? voiceButton('send', 'send', voice.phase === 'sending' ? 'Отправка голосового' : 'Отправить голосовое', voice.phase === 'sending') : voiceButton('stop', 'stop', 'Остановить запись', !recording)}
+    </div>
+  </form>`;
 }
 
 /** Формирует HTML-разметку формы отправки сообщения. */
 export function MessageSendForm({
   draft = '',
   sending,
+  voice,
   replyingTo,
   placeholder = 'Напишите сообщение…',
   pickerOpen = false,
   pickerTab = 'emoji',
 }: MessageSendFormOptions): string {
+  if (voice) return voiceComposer(voice, replyingTo);
+  const hasText = Boolean(draft.trim());
   return `
     <form class="chat-area__composer${replyingTo ? ' chat-area__composer_reply' : ''}" data-message-form>
       ${replyingTo ? MessageReplyPreview({ replyingTo }) : ''}
@@ -155,7 +205,8 @@ export function MessageSendForm({
 ${escapeHtml(draft)}</textarea>
       </div>
       ${MessagePickerButton(pickerOpen)}
-      ${MessageSendButton({ disabled: !draft.trim() || Boolean(sending) })}
+      ${MessageSendButton({ disabled: !hasText || Boolean(sending), hidden: !hasText })}
+      ${voiceButton('mic', 'start', 'Записать голосовое', Boolean(sending), hasText)}
       ${renderMessagePicker(pickerOpen, pickerTab)}
     </form>
   `;

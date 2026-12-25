@@ -10,11 +10,17 @@ import { formatDurationFromMilliseconds } from '@/helpers/Time.ts';
 import { formatFileSize } from '@/helpers/FileSize.ts';
 import {
   ATTACHMENT_DOCUMENT_WIDTH,
+  ATTACHMENT_VOICE_WIDTH,
   FALLBACK_DIMENSIONS,
   attachmentRowGeometry,
   layoutAttachmentAlbum,
   mediaGeometry,
 } from './AttachmentMediaLayout.ts';
+import {
+  VoicePlayer,
+  bindVoicePlayers,
+  releaseVoicePlayers,
+} from '@/components/chat/VoicePlayer.ts';
 import {
   attachmentCacheGeneration,
   attachmentSource,
@@ -107,7 +113,7 @@ function attachmentRows(items: Attachment[]): AttachmentRow[] {
     media = [];
   };
   for (const item of items) {
-    if (item.kind === 'document') {
+    if (item.kind === 'document' || item.kind === 'voice') {
       flush();
       rows.push({ file: item });
     } else {
@@ -123,7 +129,9 @@ function preferredAttachmentWidth(rows: AttachmentRow[]): number {
     0,
     ...rows.map((row) =>
       'file' in row
-        ? ATTACHMENT_DOCUMENT_WIDTH
+        ? row.file.kind === 'voice'
+          ? ATTACHMENT_VOICE_WIDTH
+          : ATTACHMENT_DOCUMENT_WIDTH
         : attachmentRowGeometry(
             row.tiles.map((tile) => tile.dimensions),
             row.album,
@@ -144,7 +152,10 @@ export function MessageAttachments(items: Attachment[], gallery = false): string
   const preferred = preferredAttachmentWidth(rows);
   const body = rows
     .map((row) => {
-      if ('file' in row) return fileAttachment(row.file);
+      if ('file' in row)
+        return row.file.kind === 'voice'
+          ? VoicePlayer(attachmentSource(row.file.url) ?? '', row.file.duration_ms)
+          : fileAttachment(row.file);
       const { width, columns } = attachmentRowGeometry(
         row.tiles.map((tile) => tile.dimensions),
         row.album,
@@ -161,8 +172,10 @@ export function MessageAttachments(items: Attachment[], gallery = false): string
         item.name,
         item.mime_type,
         item.size_bytes,
-        ...(item.kind !== 'document' ? [item.preview_url, item.width, item.height] : []),
-        ...(item.kind === 'video' ? [item.duration_ms] : []),
+        ...(item.kind === 'image' || item.kind === 'video'
+          ? [item.preview_url, item.width, item.height]
+          : []),
+        ...(item.kind === 'video' || item.kind === 'voice' ? [item.duration_ms] : []),
       ]),
     ),
   );
@@ -447,6 +460,7 @@ export function releaseAttachmentImages(root: ParentNode): void {
 }
 
 export function releaseAttachmentBranch(root: Element): void {
+  releaseVoicePlayers(root);
   if (root instanceof HTMLImageElement && root.hasAttribute('data-attachment-source'))
     parkPreview(root);
   if (root instanceof HTMLVideoElement) releaseAttachmentPlayer(root);
@@ -531,6 +545,7 @@ async function loadPreview(image: HTMLImageElement): Promise<void> {
 }
 
 export function hydrateAttachmentMedia(root: ParentNode): void {
+  bindVoicePlayers(root);
   for (const image of root.querySelectorAll<HTMLImageElement>('img[data-attachment-source]')) {
     if (
       !image.dataset.attachmentSource ||

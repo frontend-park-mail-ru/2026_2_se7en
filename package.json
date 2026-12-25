@@ -39,5 +39,8 @@
     "vite-imagetools": "^12.0.1",
     "vite-plugin-compression2": "^2.5.3",
     "vite-plugin-image-optimizer": "^2.0.3"
+  },
+  "dependencies": {
+    "fix-webm-duration": "1.0.6"
   }
 }
