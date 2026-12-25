@@ -17,6 +17,9 @@ const ATTACHMENT_GLYPHS = {
   more: '<circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
   music:
     '<path d="M10 17V5l10-2v12M10 9l10-2"/><ellipse cx="7" cy="17" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/>',
+  mic: '<rect x="9" y="2.5" width="6" height="13" rx="3"/><path d="M5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v3.5m-4 0h8"/>',
+  stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/>',
+  trash: '<path d="M4 6h16M9 6V3.5h6V6M7 6l1 14h8l1-14M10 10v6m4-6v6"/>',
   mute: '<path d="M11 5 6 9H3v6h3l5 4zm5 4 5 6m0-6-5 6"/>',
   paperclip: '<path d="m16 6-8 8a2 2 0 0 0 3 3l8-8a4 4 0 0 0-6-6l-9 9a6 6 0 0 0 8.5 8.5l8-8"/>',
   pause: '<path d="M9 5v14m6-14v14" stroke-width="2.5"/>',

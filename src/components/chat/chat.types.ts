@@ -1,4 +1,5 @@
 import type { PaginationState } from '@/helpers/PagedWindow.ts';
+import type { VoiceRecordingView } from './VoiceRecorder.ts';
 import type { ChannelPublishPolicy, Message, MessageDeleteScope } from '@/api/chats/chats.types.ts';
 
 /** Вкладка общего пикера эмодзи, стикеров и текстовых смайликов. */
@@ -41,6 +42,7 @@ export interface ChatAreaOptions {
   messagesError?: string;
   sendError?: string;
   sending?: boolean;
+  voice?: VoiceRecordingView;
   draft?: string;
   replyingTo?: MessageReplyView;
   dateLabel?: string;

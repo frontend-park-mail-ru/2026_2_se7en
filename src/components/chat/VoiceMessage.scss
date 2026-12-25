@@ -1,0 +1,114 @@
+.chat-area__send[hidden] {
+  display: none;
+}
+
+.chat-area__composer.voice-composer {
+  flex: 0 0 auto;
+  min-height: 82px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+@media (max-width: 760px) {
+  .chat-area__composer.voice-composer {
+    min-height: 70px;
+  }
+}
+
+.voice-composer__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.chat-area__attach.voice-composer__cancel {
+  color: var(--dark-danger-text, #e43e49);
+}
+.voice-composer__record {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px;
+  background: var(--dark-input-bg, #f5faff);
+  color: var(--dark-text, #142033);
+  border-radius: 14px;
+  font-size: 13px;
+}
+.voice-composer__record strong {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.voice-composer__dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: #e43e49;
+}
+
+.voice-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  color: inherit;
+
+  &__play {
+    display: grid;
+    place-items: center;
+    flex: 0 0 35px;
+    height: 35px;
+    border-radius: 50%;
+    background: var(--dark-avatar-bg, #e5f1ff);
+    color: var(--dark-text, #142033);
+    &:disabled {
+      opacity: 0.4;
+    }
+  }
+  &__track {
+    display: grid;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+    input {
+      width: 100%;
+      accent-color: #648aaa;
+      height: 12px;
+      cursor: pointer;
+    }
+  }
+  &__time {
+    display: flex;
+    justify-content: space-between;
+    opacity: 0.8;
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  [data-voice-play-error] {
+    font-size: 11px;
+    color: var(--dark-danger-text, #e43e49);
+  }
+  &_draft {
+    flex: 1;
+    width: auto;
+    min-height: 48px;
+    padding: 6px 12px;
+    background: var(--dark-input-bg, #f5faff);
+    color: var(--dark-text, #142033);
+    border-radius: 14px;
+  }
+}
+.chat-area__message_outgoing .voice-player__play {
+  background: #fff;
+  color: #000;
+}
+.chat-area__message_outgoing .voice-player__track input {
+  accent-color: #fff;
+}

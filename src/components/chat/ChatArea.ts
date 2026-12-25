@@ -682,6 +682,7 @@ export class ChatArea {
               : MessageSendForm({
                   draft,
                   sending: options.sending,
+                  voice: options.voice,
                   replyingTo: options.replyingTo,
                   pickerOpen: options.messagePickerOpen,
                   pickerTab: options.messagePickerTab,
@@ -714,6 +715,7 @@ export class ChatArea {
     return MessageSendForm({
       draft: options.draft ?? '',
       sending: options.sending,
+      voice: options.voice,
       placeholder: 'Опубликуйте запись…',
       pickerOpen: options.messagePickerOpen,
       pickerTab: options.messagePickerTab,

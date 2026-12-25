@@ -3,6 +3,7 @@ type SizedTile = { dimensions?: MediaGeometry };
 
 export const ATTACHMENT_ALBUM_GAP = 6;
 export const ATTACHMENT_DOCUMENT_WIDTH = 240;
+export const ATTACHMENT_VOICE_WIDTH = 226;
 const SINGLE_MEDIA_WIDTH = 322;
 const ALBUM_MEDIA_WIDTH = 396;
 const MAX_MEDIA_HEIGHT = 320;
