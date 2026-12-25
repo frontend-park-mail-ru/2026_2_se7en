@@ -167,6 +167,7 @@ export class ChatMessageActions {
       if (
         !message ||
         message.is_deleted ||
+        message.attachments?.some((attachment) => attachment.kind === 'voice') ||
         (message.type !== 'text' && message.type !== 'attachment')
       )
         return true;
@@ -307,6 +308,7 @@ export class ChatMessageActions {
     this.cancelAttachmentPress();
     if (event.pointerType !== 'touch') return;
     const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('[data-voice-player] button, [data-voice-player] input')) return;
     const bubble = target?.closest('.chat-area__message_attachments');
     const row = this.getActionRow(bubble);
     const id = row?.dataset.messageId;

@@ -291,7 +291,7 @@ html[data-theme='dark'] {
 
     input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']):not(
         [type='reset']
-      ):not([type='hidden']):not([type='file']):not([type='search']),
+      ):not([type='hidden']):not([type='file']):not([type='search']):not([data-voice-progress]),
     textarea:not([hidden]):not([data-message-input]),
     select:not([hidden]),
     .profile-field__input textarea.input__field {

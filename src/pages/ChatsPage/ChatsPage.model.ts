@@ -76,11 +76,16 @@ function updatedAttachments(
   const previous = current.attachments ?? [];
   return (
     message.attachments?.map((attachment) => {
-      if (attachment.kind === 'document') return attachment;
+      if (attachment.kind === 'document' || attachment.kind === 'voice') return attachment;
       const existing = previous.find(
         ({ id, url }) => id === attachment.id && url === attachment.url,
       );
-      if (!existing || existing.kind === 'document' || existing.kind !== attachment.kind)
+      if (
+        !existing ||
+        existing.kind === 'document' ||
+        existing.kind === 'voice' ||
+        existing.kind !== attachment.kind
+      )
         return attachment;
       const media = {
         ...attachment,

@@ -6,6 +6,7 @@ import { AvatarCropModal } from '@/components/profile/AvatarCropModal.ts';
 import { Button } from '@/components/core/Button.ts';
 import type { ChannelCommentView } from '@/components/chat/ChannelCommentsModal.ts';
 import { ChannelCommentsModal } from '@/components/chat/ChannelCommentsModal.ts';
+import type { ChannelDetailResponse } from '@/api/channels/channels.types.ts';
 import { ChannelsApi } from '@/api/channels/ChannelsApi.ts';
 import { ChatArea } from '@/components/chat/ChatArea.ts';
 import { ChatMessageActions } from '@/components/chat/ChatMessageActions.ts';
@@ -25,6 +26,7 @@ import { PublicProfileView } from '@/components/profile/PublicProfileModal.ts';
 import { ROUTES } from '@/constants/Routes.ts';
 import { STATUSES } from '@/constants/Statuses.ts';
 import { SidebarSearchModel } from './SidebarSearch.model.ts';
+import { VoiceRecorder } from '@/components/chat/VoiceRecorder.ts';
 import { afterSignalBatch } from '@/reactive/Signal.ts';
 import { bindAvatarCrop } from '@/components/profile/AvatarCropModal.ts';
 import { bindCopyValue } from '@/helpers/CopyValue.ts';
@@ -38,7 +40,11 @@ import { restoreProfileGalleryAnchor } from '@/components/profile/PublicProfileM
 import { router } from '@/helpers/Router.ts';
 import { toDisplayChat } from '@/helpers/chat.ts';
 import { user } from '@/store/User.ts';
-import type { Attachment, AttachmentsPage } from '@/api/chats/attachments/AttachmentsApi.ts';
+import type {
+  Attachment,
+  AttachmentsPage,
+  GalleryAttachment,
+} from '@/api/chats/attachments/AttachmentsApi.ts';
 import type {
   AvatarCropState,
   AvatarCropTarget,
@@ -57,7 +63,6 @@ import type {
   ReturningChatPosition,
 } from './ChatsPage.types.ts';
 import { CHAT_HISTORY_LIMIT, GALLERY_LOADER_DELAY_MS } from './chats.constants.ts';
-import type { ChannelDetailResponse } from '@/api/channels/channels.types.ts';
 import type {
   ChannelFormView,
   ContactPreview,
@@ -100,6 +105,7 @@ import {
   renderGroupInfo,
   updateMemberRowState,
 } from '@/components/chat/GroupViews.ts';
+import { forgetVoiceMessage, pauseVoiceDraft, voiceTime } from '@/components/chat/VoicePlayer.ts';
 import {
   preserveAttachmentBranches,
   updateChatList,
@@ -110,6 +116,12 @@ import {
   renderChannelInfo,
 } from '@/components/chat/ChannelViews.ts';
 import { validateAvatar, validateGroupForm } from '@/components/chat/GroupValidation.ts';
+
+function isMediaAttachment(
+  item: Attachment,
+): item is Extract<Attachment, { kind: 'image' | 'video' }> {
+  return item.kind === 'image' || item.kind === 'video';
+}
 
 /** Преобразует участника из ответа API для отображения. */
 function toGroupMemberView(member: ChatMember): GroupMemberView {
@@ -147,6 +159,13 @@ export class ChatsPage extends Page {
     void this.model.loadMoreChats(direction);
   });
   private readonly attachmentComposer = new AttachmentComposer();
+  private readonly voiceRecorder = new VoiceRecorder(
+    () => this.update(),
+    (duration) => {
+      const timer = this.container?.querySelector<HTMLElement>('[data-voice-timer]');
+      if (timer) timer.textContent = voiceTime(duration);
+    },
+  );
   private gallery: GalleryState | null = null;
   private groupInfoTab: GroupGalleryTab = 'members';
   private groupMemberQuery = '';
@@ -322,6 +341,7 @@ export class ChatsPage extends Page {
     if (!message) return;
     const deleted = message.is_deleted || message.deleted_for_me;
     if (deleted) {
+      forgetVoiceMessage(message.id);
       forgetChatAttachmentCache(message.chat_id);
       this.invalidateGallery(message.chat_id);
     } else if (message.type === 'attachment') {
@@ -389,7 +409,7 @@ export class ChatsPage extends Page {
       const quote = message.reply_to;
       const replyAuthorId = quote?.user_id ?? replySource?.user_id;
       const replyDeleted = Boolean(quote?.is_deleted || replySource?.is_deleted);
-      const replyAttachment = replySource?.attachments?.find((item) => item.kind !== 'document');
+      const replyAttachment = replySource?.attachments?.find(isMediaAttachment);
       return {
         id: message.id,
         text: message.content ?? '',
@@ -426,6 +446,7 @@ export class ChatsPage extends Page {
         canEdit:
           isOutgoing &&
           (message.type === 'text' || message.type === 'attachment') &&
+          !message.attachments?.some((attachment) => attachment.kind === 'voice') &&
           !message.is_deleted,
         canDelete: !message.is_deleted,
         canCopy: !message.is_deleted && message.type === 'text' && Boolean(message.content),
@@ -460,7 +481,7 @@ export class ChatsPage extends Page {
           text: replyTarget.is_deleted ? 'Сообщение удалено' : attachmentCaption(replyTarget),
           thumbnail: replyTarget.is_deleted
             ? undefined
-            : replyTarget.attachments?.find((item) => item.kind !== 'document')?.preview_url,
+            : replyTarget.attachments?.find(isMediaAttachment)?.preview_url,
           stickerId: replyTarget.is_deleted ? undefined : (replyTarget.sticker_id ?? undefined),
         }
       : undefined;
@@ -483,7 +504,11 @@ export class ChatsPage extends Page {
             ? 'Не удалось найти сообщения'
             : ''
           : this.model.messagesError.value,
-        sendError: this.messageDrafts.error(chat?.id) || this.model.sendError.value,
+        sendError:
+          this.voiceRecorder.error ||
+          this.messageDrafts.error(chat?.id) ||
+          this.model.sendError.value,
+        voice: this.voiceRecorder.view,
         sending: this.model.sending.value || this.messageDrafts.pending(chat?.id),
         messagePagination: searchingMessages ? undefined : this.model.messagePagination.state.value,
         moreSearchResults: Boolean(
@@ -892,7 +917,7 @@ export class ChatsPage extends Page {
   private async submitMessage(): Promise<void> {
     const chat = this.model.activeChat.value;
     const id = chat?.id;
-    if (!id || this.model.sending.value) return;
+    if (!id || this.model.sending.value || this.voiceRecorder.view) return;
     const submitted = this.messageDrafts.begin(id);
     if (!submitted) return;
     const reply = this.messageActions.getReplyTargetId();
@@ -1164,6 +1189,11 @@ export class ChatsPage extends Page {
         mode: 'unstyled',
         attrs: { 'data-gallery-kind': 'file', 'aria-pressed': String(gallery.kind === 'file') },
       })}
+      ${Button({
+        text: 'Голосовые',
+        mode: 'unstyled',
+        attrs: { 'data-gallery-kind': 'voice', 'aria-pressed': String(gallery.kind === 'voice') },
+      })}
       </div>
       ${this.renderGalleryPanes(gallery)}
     </section>`;
@@ -1183,7 +1213,7 @@ export class ChatsPage extends Page {
 
   private renderGalleryPanes(gallery: GalleryState): string {
     const background = this.backgroundGallery;
-    return (['media', 'file'] as const)
+    return (['media', 'file', 'voice'] as const)
       .map((kind) => {
         const state =
           gallery.kind === kind
@@ -1210,7 +1240,7 @@ export class ChatsPage extends Page {
   }
 
   private renderGalleryPane(gallery: GalleryState): string {
-    const items: Attachment[] = [];
+    const items: GalleryAttachment[] = [];
     const seen = new Set<string>();
     for (const { items: page } of gallery.pages) {
       for (const item of page) {
@@ -1221,18 +1251,36 @@ export class ChatsPage extends Page {
     }
     const cursor = gallery.pages[gallery.pages.length - 1]?.next_cursor;
     const emptyText =
-      gallery.surface === 'group'
-        ? gallery.kind === 'media'
-          ? 'В группе пока нет медиа'
-          : 'В группе пока нет документов'
-        : 'Здесь пока нет вложений';
+      gallery.kind === 'voice'
+        ? 'Пока нет голосовых сообщений'
+        : gallery.surface === 'group'
+          ? gallery.kind === 'media'
+            ? 'В группе пока нет медиа'
+            : 'В группе пока нет документов'
+          : 'Здесь пока нет вложений';
     return `
-      ${items.length ? MessageAttachments(items, true) : ''}
+      ${items.length ? (gallery.kind === 'voice' ? this.renderGalleryVoices(items, gallery.surface) : MessageAttachments(items, true)) : ''}
       ${gallery.loadingVisible ? '<p role="status">Загрузка…</p>' : ''}
       ${gallery.error ? `<p role="alert">${escapeHtml(gallery.error)}</p><button type="button" data-gallery-retry>Повторить</button>` : ''}
       ${gallery.ready && !gallery.error && !items.length ? `<p>${emptyText}</p>` : ''}
       ${!gallery.error && cursor ? `<button type="button" data-gallery-more${gallery.request ? ' disabled' : ''}>Показать ещё</button>` : ''}
     `;
+  }
+
+  private renderGalleryVoices(items: GalleryAttachment[], surface: GallerySurface): string {
+    return `<div class="voice-gallery">${items
+      .filter((item) => item.kind === 'voice')
+      .map((item) => {
+        const date = item.created_at ? new Date(item.created_at) : null;
+        return `<div class="voice-gallery__item" id="voice-${surface}-${escapeHtml(item.id)}" data-voice-message-id="${escapeHtml(item.message_id ?? '')}">
+          <div class="voice-gallery__meta">
+            <span>${escapeHtml(formatMessageDate(date))}</span>
+            ${item.message_id ? Button({ text: 'К сообщению', mode: 'unstyled', attrs: { 'data-voice-gallery-jump': item.message_id } }) : ''}
+          </div>
+          ${MessageAttachments([item], true)}
+        </div>`;
+      })
+      .join('')}</div>`;
   }
 
   private async loadAttachmentGallery(
@@ -1449,6 +1497,12 @@ export class ChatsPage extends Page {
     }
     if (this.attachmentComposer.chat && this.attachmentComposer.chat !== active?.id)
       this.attachmentComposer.close();
+    const canRecordVoice =
+      this.view === 'chat' &&
+      !this.channelCommentsPostId &&
+      (active?.type !== 'channel' || this.model.role.value === 'creator') &&
+      !this.messageActions.getOptions(user.getId()).editingMessageId;
+    this.voiceRecorder.setChat(canRecordVoice ? active?.id : undefined);
     if (!this.container) {
       return;
     }
@@ -2118,10 +2172,61 @@ export class ChatsPage extends Page {
       return;
     }
 
+    const voiceAction =
+      target.closest<HTMLButtonElement>('[data-voice-action]')?.dataset.voiceAction;
+    if (voiceAction) {
+      const chat = this.model.activeChat.value;
+      if (voiceAction === 'cancel') {
+        this.voiceRecorder.close();
+        this.update();
+      } else if (voiceAction === 'stop') this.voiceRecorder.stop();
+      else if (
+        voiceAction === 'start' &&
+        chat?.id &&
+        !this.messageDraft.trim() &&
+        !this.model.sending.value &&
+        !this.messageDrafts.pending(chat.id) &&
+        (chat.type !== 'channel' || this.model.role.value === 'creator')
+      ) {
+        this.attachmentComposer.close();
+        this.messagePickerOpen = false;
+        this.messagePickerOwner = null;
+        const reply =
+          chat.type === 'channel'
+            ? undefined
+            : (this.messageActions.getReplyTargetId() ?? undefined);
+        void this.voiceRecorder.start(chat.id, reply);
+      } else if (voiceAction === 'send' && chat?.id === this.voiceRecorder.chat && chat?.id) {
+        const chatId = chat.id;
+        const reply = this.messageActions.getReplyTargetId();
+        pauseVoiceDraft();
+        void this.voiceRecorder.send(
+          chat.type === 'channel' ? undefined : (reply ?? undefined),
+          (message, sentReply) => {
+            if (
+              this.model.activeChat.value?.id === chatId &&
+              (this.messageActions.getReplyTargetId() ?? undefined) === sentReply
+            )
+              this.messageActions.clearReplyTarget();
+            this.model.acceptMessage(message);
+            this.update();
+            if (this.model.activeChat.value?.id === chatId && this.container)
+              this.chatArea.scrollToLatest(this.container, chatId);
+          },
+        );
+      }
+      return;
+    }
+
     if (handleAttachmentAction(event, target)) return;
     const gallery = this.gallery;
     const groupTab = target.closest<HTMLElement>('[data-group-info-tab]')?.dataset.groupInfoTab;
-    if (groupTab === 'members' || groupTab === 'media' || groupTab === 'file') {
+    if (
+      groupTab === 'members' ||
+      groupTab === 'media' ||
+      groupTab === 'file' ||
+      groupTab === 'voice'
+    ) {
       const chatId = this.model.activeChat.value?.id;
       if (
         !chatId ||
@@ -2146,7 +2251,10 @@ export class ChatsPage extends Page {
       return;
     }
     const galleryKind = target.closest<HTMLElement>('[data-gallery-kind]')?.dataset.galleryKind;
-    if (gallery?.surface === 'profile' && (galleryKind === 'media' || galleryKind === 'file')) {
+    if (
+      gallery?.surface === 'profile' &&
+      (galleryKind === 'media' || galleryKind === 'file' || galleryKind === 'voice')
+    ) {
       if (gallery.kind !== galleryKind) {
         void this.loadAttachmentGallery(
           gallery.chat,
@@ -2157,6 +2265,24 @@ export class ChatsPage extends Page {
           galleryKind,
         );
       }
+      return;
+    }
+    const voiceJump = target.closest<HTMLElement>('[data-voice-gallery-jump]');
+    const voiceMessageId = voiceJump?.dataset.voiceGalleryJump;
+    if (
+      voiceMessageId &&
+      gallery?.kind === 'voice' &&
+      this.canReadGallery(gallery.chat, gallery.surface) &&
+      voiceJump.closest(`#${gallery.surface}-attachment-voice`)
+    ) {
+      if (gallery.surface === 'profile') this.closePublicProfile();
+      else {
+        this.resetGallery();
+        this.groupInfoTab = 'members';
+        this.view = 'chat';
+        this.update();
+      }
+      void this.jumpToMessage(voiceMessageId);
       return;
     }
     const galleryButton = target.closest('[data-gallery-more], [data-gallery-retry]');
@@ -2974,6 +3100,12 @@ export class ChatsPage extends Page {
   private readonly handleEscape = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
     if (document.querySelector('.attachment-dialog[open], .attachment-image-viewer[open]')) return;
+    if (this.voiceRecorder.view) {
+      event.preventDefault();
+      this.voiceRecorder.close();
+      this.update();
+      return;
+    }
     if (this.avatarCrop) {
       this.closeAvatarCrop();
     } else if (this.publicProfile) {
@@ -3129,16 +3261,27 @@ export class ChatsPage extends Page {
     }
 
     if (input.matches('[data-message-input]')) {
+      if (this.voiceRecorder.error && !this.voiceRecorder.view) {
+        this.voiceRecorder.close();
+        this.container?.querySelector('.chat-area__send-error')?.remove();
+      }
       this.messageDraft = input.value;
       this.model.updateTyping(input.value);
-      const sendButton = input
-        .closest('form')
-        ?.querySelector<HTMLButtonElement>('.chat-area__send');
+      const form = input.closest('form');
+      const sendButton = form?.querySelector<HTMLButtonElement>(
+        'button[type=submit].chat-area__send',
+      );
+      const micButton = form?.querySelector<HTMLButtonElement>('[data-voice-action="start"]');
+      const hasText = Boolean(input.value.trim());
+      const sending =
+        this.messageDrafts.pending(this.model.activeChat.value?.id) || this.model.sending.value;
       if (sendButton) {
-        sendButton.disabled =
-          !input.value.trim() ||
-          this.messageDrafts.pending(this.model.activeChat.value?.id) ||
-          this.model.sending.value;
+        sendButton.disabled = !hasText || sending;
+        sendButton.hidden = !hasText;
+      }
+      if (micButton) {
+        micButton.hidden = hasText;
+        micButton.disabled = sending;
       }
       return;
     }
@@ -3619,6 +3762,7 @@ export class ChatsPage extends Page {
     if (this.container) this.chatArea.rememberRows(this.container);
     this.offSelect = eventBus.on('chats:select', ({ id }) => this.openChat(id));
     const clearGallery = () => {
+      this.voiceRecorder.closeAll();
       this.messageDrafts.clear();
       this.commentStickerSends.clear();
       this.chatPositions.clear();
@@ -3675,6 +3819,7 @@ export class ChatsPage extends Page {
   }
 
   unmount(): void {
+    this.voiceRecorder.closeAll();
     this.messageDrafts.clear();
     this.commentStickerSends.clear();
     this.attachmentComposer.close();

@@ -126,6 +126,7 @@ export function attachmentCaption(
 ): string {
   if (message.content) return message.content;
   if (message.type !== 'attachment') return '';
+  if (message.attachments?.[0]?.kind === 'voice') return 'Голосовое сообщение';
   const count = message.attachments?.length ?? 0;
   if (count > 1) return `Альбом · ${count} ${count < 5 ? 'файла' : 'файлов'}`;
   const item = message.attachments?.[0];
