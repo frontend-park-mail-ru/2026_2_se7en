@@ -92,6 +92,10 @@ function refresh(): void {
     const playback = active?.url === view.url ? active : undefined;
     const time = playback?.seekTo ?? positions.get(view.url)?.time ?? 0;
     view.progress.value = String(time);
+    if (!view.draft) {
+      const fraction = view.duration > 0 ? Number(view.progress.value) / view.duration : 0;
+      view.progress.style.setProperty('--voice-slider-position', `${fraction * 100}%`);
+    }
     view.current.textContent = voiceTime(time * MS_IN_SECOND);
     const label = playback?.playing ? 'Пауза' : VOICE_PLAY_LABEL;
     if (view.button.getAttribute('aria-label') !== label) {
@@ -367,7 +371,9 @@ export function bindVoicePlayers(root: ParentNode): void {
       url: draft ? (url.startsWith('blob:') ? url : '') : (attachmentSource(url) ?? ''),
       draft,
       duration: Number(progress.max),
-      messageId: player.closest<HTMLElement>('[data-message-id]')?.dataset.messageId,
+      messageId:
+        player.closest<HTMLElement>('[data-message-id]')?.dataset.messageId ??
+        player.closest<HTMLElement>('[data-voice-message-id]')?.dataset.voiceMessageId,
       button: player.querySelector<HTMLButtonElement>('[data-voice-play]')!,
       progress,
       current: player.querySelector<HTMLElement>('[data-voice-current]')!,

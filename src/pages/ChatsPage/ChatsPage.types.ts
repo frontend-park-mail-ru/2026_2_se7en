@@ -24,7 +24,7 @@ export type ChatPosition = {
   pinned: boolean;
 };
 
-export type GalleryKind = 'media' | 'file';
+export type GalleryKind = 'media' | 'file' | 'voice';
 export type GallerySurface = 'profile' | 'group';
 export type GalleryRequest = 'refresh' | 'append';
 export type GalleryState = {

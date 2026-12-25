@@ -1,6 +1,6 @@
-import { ATTACHMENT_UPLOAD_TIMEOUT_MS } from '@/api/api.constants.ts';
 import type { ChatMessage } from '@/api/chats/chats.types.ts';
 import { ServerApi } from '@/api/ServerApi.ts';
+import { ATTACHMENT_UPLOAD_TIMEOUT_MS, BASE_URL } from '@/api/api.constants.ts';
 import { chatAttachmentsUrl, chatMessagesUrl, chatUrl } from '@/api/chats/chats.constants.ts';
 
 interface AttachmentBase {
@@ -19,12 +19,29 @@ export type Attachment = AttachmentBase &
     | { kind: 'video'; preview_url: string; width: number; height: number; duration_ms: number }
   );
 
+export type GalleryAttachment = Attachment & { message_id?: string; created_at?: string };
+
 export interface AttachmentsPage {
-  items: Attachment[];
+  items: GalleryAttachment[];
   next_cursor: string | null;
 }
 
+export interface VoiceTranscriptionResult {
+  state: 'idle' | 'pending' | 'ready' | 'failed' | 'busy' | 'rate_limited' | 'unavailable';
+  text?: string;
+}
+
 export class AttachmentsApi extends ServerApi {
+  static transcription(source: string, start: boolean, signal: AbortSignal) {
+    return this._request<VoiceTranscriptionResult>(
+      `${source.slice(BASE_URL.length)}/transcription`,
+      {
+        method: start ? 'POST' : 'GET',
+        signal,
+      },
+    );
+  }
+
   static upload(
     chat: string,
     file: File,
@@ -63,7 +80,7 @@ export class AttachmentsApi extends ServerApi {
     });
   }
 
-  static list(chat: string, kind: 'media' | 'file', cursor?: string) {
+  static list(chat: string, kind: 'media' | 'file' | 'voice', cursor?: string) {
     const query = new URLSearchParams({ kind });
     if (cursor) query.set('cursor', cursor);
     return this._request<AttachmentsPage>(`${chatAttachmentsUrl(chat)}?${query}`);

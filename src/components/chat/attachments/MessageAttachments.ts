@@ -17,10 +17,10 @@ import {
   mediaGeometry,
 } from './AttachmentMediaLayout.ts';
 import {
-  VoicePlayer,
-  bindVoicePlayers,
-  releaseVoicePlayers,
-} from '@/components/chat/VoicePlayer.ts';
+  VoiceMessage,
+  bindVoiceTranscriptions,
+  releaseVoiceTranscriptions,
+} from '@/components/chat/VoiceTranscription.ts';
 import {
   attachmentCacheGeneration,
   attachmentSource,
@@ -31,6 +31,7 @@ import {
   releaseAttachmentObjectUrl,
   retainAttachmentImageUrl,
 } from './AttachmentMediaCache.ts';
+import { bindVoicePlayers, releaseVoicePlayers } from '@/components/chat/VoicePlayer.ts';
 
 import { closeAttachmentViewer, openAttachmentImage } from './AttachmentImageViewer.ts';
 
@@ -152,10 +153,11 @@ export function MessageAttachments(items: Attachment[], gallery = false): string
   const preferred = preferredAttachmentWidth(rows);
   const body = rows
     .map((row) => {
-      if ('file' in row)
-        return row.file.kind === 'voice'
-          ? VoicePlayer(attachmentSource(row.file.url) ?? '', row.file.duration_ms)
-          : fileAttachment(row.file);
+      if ('file' in row) {
+        if (row.file.kind !== 'voice') return fileAttachment(row.file);
+        const source = attachmentSource(row.file.url) ?? '';
+        return VoiceMessage(source, row.file.duration_ms);
+      }
       const { width, columns } = attachmentRowGeometry(
         row.tiles.map((tile) => tile.dimensions),
         row.album,
@@ -461,6 +463,7 @@ export function releaseAttachmentImages(root: ParentNode): void {
 
 export function releaseAttachmentBranch(root: Element): void {
   releaseVoicePlayers(root);
+  releaseVoiceTranscriptions(root);
   if (root instanceof HTMLImageElement && root.hasAttribute('data-attachment-source'))
     parkPreview(root);
   if (root instanceof HTMLVideoElement) releaseAttachmentPlayer(root);
@@ -546,6 +549,7 @@ async function loadPreview(image: HTMLImageElement): Promise<void> {
 
 export function hydrateAttachmentMedia(root: ParentNode): void {
   bindVoicePlayers(root);
+  bindVoiceTranscriptions(root);
   for (const image of root.querySelectorAll<HTMLImageElement>('img[data-attachment-source]')) {
     if (
       !image.dataset.attachmentSource ||

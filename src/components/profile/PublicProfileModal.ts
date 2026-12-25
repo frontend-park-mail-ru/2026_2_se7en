@@ -82,7 +82,7 @@ export function restoreProfileGalleryAnchor(
   if (Math.abs(dialog.scrollTop - target) >= 1) dialog.scrollTop = target;
 
   const tab = activatedTab ?? anchor.focusedTab;
-  if (tab === 'media' || tab === 'file') {
+  if (tab === 'media' || tab === 'file' || tab === 'voice') {
     const button = tabs.querySelector<HTMLButtonElement>(`[data-gallery-kind="${tab}"]`);
     if (button && document.activeElement !== button) button.focus({ preventScroll: true });
   }

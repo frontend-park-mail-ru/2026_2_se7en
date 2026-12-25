@@ -40,7 +40,11 @@ import { restoreProfileGalleryAnchor } from '@/components/profile/PublicProfileM
 import { router } from '@/helpers/Router.ts';
 import { toDisplayChat } from '@/helpers/chat.ts';
 import { user } from '@/store/User.ts';
-import type { Attachment, AttachmentsPage } from '@/api/chats/attachments/AttachmentsApi.ts';
+import type {
+  Attachment,
+  AttachmentsPage,
+  GalleryAttachment,
+} from '@/api/chats/attachments/AttachmentsApi.ts';
 import type {
   AvatarCropState,
   AvatarCropTarget,
@@ -112,6 +116,12 @@ import {
   renderChannelInfo,
 } from '@/components/chat/ChannelViews.ts';
 import { validateAvatar, validateGroupForm } from '@/components/chat/GroupValidation.ts';
+
+function isMediaAttachment(
+  item: Attachment,
+): item is Extract<Attachment, { kind: 'image' | 'video' }> {
+  return item.kind === 'image' || item.kind === 'video';
+}
 
 /** Преобразует участника из ответа API для отображения. */
 function toGroupMemberView(member: ChatMember): GroupMemberView {
@@ -399,9 +409,7 @@ export class ChatsPage extends Page {
       const quote = message.reply_to;
       const replyAuthorId = quote?.user_id ?? replySource?.user_id;
       const replyDeleted = Boolean(quote?.is_deleted || replySource?.is_deleted);
-      const replyAttachment = replySource?.attachments?.find(
-        (item) => item.kind === 'image' || item.kind === 'video',
-      );
+      const replyAttachment = replySource?.attachments?.find(isMediaAttachment);
       return {
         id: message.id,
         text: message.content ?? '',
@@ -473,9 +481,7 @@ export class ChatsPage extends Page {
           text: replyTarget.is_deleted ? 'Сообщение удалено' : attachmentCaption(replyTarget),
           thumbnail: replyTarget.is_deleted
             ? undefined
-            : replyTarget.attachments?.find(
-                (item) => item.kind === 'image' || item.kind === 'video',
-              )?.preview_url,
+            : replyTarget.attachments?.find(isMediaAttachment)?.preview_url,
           stickerId: replyTarget.is_deleted ? undefined : (replyTarget.sticker_id ?? undefined),
         }
       : undefined;
@@ -1183,6 +1189,11 @@ export class ChatsPage extends Page {
         mode: 'unstyled',
         attrs: { 'data-gallery-kind': 'file', 'aria-pressed': String(gallery.kind === 'file') },
       })}
+      ${Button({
+        text: 'Голосовые',
+        mode: 'unstyled',
+        attrs: { 'data-gallery-kind': 'voice', 'aria-pressed': String(gallery.kind === 'voice') },
+      })}
       </div>
       ${this.renderGalleryPanes(gallery)}
     </section>`;
@@ -1202,7 +1213,7 @@ export class ChatsPage extends Page {
 
   private renderGalleryPanes(gallery: GalleryState): string {
     const background = this.backgroundGallery;
-    return (['media', 'file'] as const)
+    return (['media', 'file', 'voice'] as const)
       .map((kind) => {
         const state =
           gallery.kind === kind
@@ -1229,7 +1240,7 @@ export class ChatsPage extends Page {
   }
 
   private renderGalleryPane(gallery: GalleryState): string {
-    const items: Attachment[] = [];
+    const items: GalleryAttachment[] = [];
     const seen = new Set<string>();
     for (const { items: page } of gallery.pages) {
       for (const item of page) {
@@ -1240,18 +1251,36 @@ export class ChatsPage extends Page {
     }
     const cursor = gallery.pages[gallery.pages.length - 1]?.next_cursor;
     const emptyText =
-      gallery.surface === 'group'
-        ? gallery.kind === 'media'
-          ? 'В группе пока нет медиа'
-          : 'В группе пока нет документов'
-        : 'Здесь пока нет вложений';
+      gallery.kind === 'voice'
+        ? 'Пока нет голосовых сообщений'
+        : gallery.surface === 'group'
+          ? gallery.kind === 'media'
+            ? 'В группе пока нет медиа'
+            : 'В группе пока нет документов'
+          : 'Здесь пока нет вложений';
     return `
-      ${items.length ? MessageAttachments(items, true) : ''}
+      ${items.length ? (gallery.kind === 'voice' ? this.renderGalleryVoices(items, gallery.surface) : MessageAttachments(items, true)) : ''}
       ${gallery.loadingVisible ? '<p role="status">Загрузка…</p>' : ''}
       ${gallery.error ? `<p role="alert">${escapeHtml(gallery.error)}</p><button type="button" data-gallery-retry>Повторить</button>` : ''}
       ${gallery.ready && !gallery.error && !items.length ? `<p>${emptyText}</p>` : ''}
       ${!gallery.error && cursor ? `<button type="button" data-gallery-more${gallery.request ? ' disabled' : ''}>Показать ещё</button>` : ''}
     `;
+  }
+
+  private renderGalleryVoices(items: GalleryAttachment[], surface: GallerySurface): string {
+    return `<div class="voice-gallery">${items
+      .filter((item) => item.kind === 'voice')
+      .map((item) => {
+        const date = item.created_at ? new Date(item.created_at) : null;
+        return `<div class="voice-gallery__item" id="voice-${surface}-${escapeHtml(item.id)}" data-voice-message-id="${escapeHtml(item.message_id ?? '')}">
+          <div class="voice-gallery__meta">
+            <span>${escapeHtml(formatMessageDate(date))}</span>
+            ${item.message_id ? Button({ text: 'К сообщению', mode: 'unstyled', attrs: { 'data-voice-gallery-jump': item.message_id } }) : ''}
+          </div>
+          ${MessageAttachments([item], true)}
+        </div>`;
+      })
+      .join('')}</div>`;
   }
 
   private async loadAttachmentGallery(
@@ -2192,7 +2221,12 @@ export class ChatsPage extends Page {
     if (handleAttachmentAction(event, target)) return;
     const gallery = this.gallery;
     const groupTab = target.closest<HTMLElement>('[data-group-info-tab]')?.dataset.groupInfoTab;
-    if (groupTab === 'members' || groupTab === 'media' || groupTab === 'file') {
+    if (
+      groupTab === 'members' ||
+      groupTab === 'media' ||
+      groupTab === 'file' ||
+      groupTab === 'voice'
+    ) {
       const chatId = this.model.activeChat.value?.id;
       if (
         !chatId ||
@@ -2217,7 +2251,10 @@ export class ChatsPage extends Page {
       return;
     }
     const galleryKind = target.closest<HTMLElement>('[data-gallery-kind]')?.dataset.galleryKind;
-    if (gallery?.surface === 'profile' && (galleryKind === 'media' || galleryKind === 'file')) {
+    if (
+      gallery?.surface === 'profile' &&
+      (galleryKind === 'media' || galleryKind === 'file' || galleryKind === 'voice')
+    ) {
       if (gallery.kind !== galleryKind) {
         void this.loadAttachmentGallery(
           gallery.chat,
@@ -2228,6 +2265,24 @@ export class ChatsPage extends Page {
           galleryKind,
         );
       }
+      return;
+    }
+    const voiceJump = target.closest<HTMLElement>('[data-voice-gallery-jump]');
+    const voiceMessageId = voiceJump?.dataset.voiceGalleryJump;
+    if (
+      voiceMessageId &&
+      gallery?.kind === 'voice' &&
+      this.canReadGallery(gallery.chat, gallery.surface) &&
+      voiceJump.closest(`#${gallery.surface}-attachment-voice`)
+    ) {
+      if (gallery.surface === 'profile') this.closePublicProfile();
+      else {
+        this.resetGallery();
+        this.groupInfoTab = 'members';
+        this.view = 'chat';
+        this.update();
+      }
+      void this.jumpToMessage(voiceMessageId);
       return;
     }
     const galleryButton = target.closest('[data-gallery-more], [data-gallery-retry]');

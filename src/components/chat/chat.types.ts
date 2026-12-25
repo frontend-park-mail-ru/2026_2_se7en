@@ -1,5 +1,5 @@
 import type { PaginationState } from '@/helpers/PagedWindow.ts';
-import type { VoiceRecordingView } from './VoiceRecorder.ts';
+import type { VoiceRecordingView } from './voice.types.ts';
 import type { ChannelPublishPolicy, Message, MessageDeleteScope } from '@/api/chats/chats.types.ts';
 
 /** Вкладка общего пикера эмодзи, стикеров и текстовых смайликов. */
